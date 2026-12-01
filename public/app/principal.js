@@ -1,0 +1,99 @@
+// Point d'entrée de l'appli : session, navigation entre écrans, installation sur le téléphone.
+import { render } from "preact";
+import { useState, useEffect } from "preact/hooks";
+import { html, Toast, toast } from "./composants.js";
+import { api } from "./api.js";
+import { Connexion } from "./ecrans/connexion.js";
+import { Accueil } from "./ecrans/accueil.js";
+import { Profil } from "./ecrans/profil.js";
+import { Parties, Regles } from "./ecrans/autres.js";
+
+const lireRoute = () => (location.hash.replace(/^#\/?/, "").split("/")[0] || "accueil");
+const STATS_VIDES = { parties: 0, victoires: 0, meilleurScore: null, secteurPrefere: null };
+
+// Écran d'attente : le serveur gratuit s'endort et met jusqu'à une minute à se réveiller.
+function Attente({ lent, erreur, reessayer }) {
+  return html`<div class="ecran" style="background:var(--nuit);color:var(--sur-nuit);justify-content:center;align-items:center;text-align:center;padding:24px">
+    <h1 class="logo" style="font-size:40px">Monte ta <span>boîte</span></h1>
+    <p style="color:var(--sur-nuit-2);max-width:30ch;margin:18px auto 0;min-height:3em" role="status">
+      ${erreur ? erreur : lent ? "Le serveur se réveille, ça peut prendre jusqu'à une minute…" : ""}
+    </p>
+    ${erreur && html`<button class="btn btn-or" type="button" onClick=${reessayer} style="margin-top:12px">Réessayer</button>`}
+  </div>`;
+}
+
+function Appli() {
+  const [route, setRoute] = useState(lireRoute());
+  const [session, setSession] = useState({ etat: "chargement" });
+  const [lent, setLent] = useState(false);
+
+  async function charger() {
+    setSession({ etat: "chargement" }); setLent(false);
+    const minuteur = setTimeout(() => setLent(true), 2500);
+    try {
+      const r = await api("/moi");
+      setSession({ etat: "connecte", joueur: r.joueur, stats: r.stats });
+    } catch (e) {
+      if (e.statut === 401) setSession({ etat: "deconnecte" });
+      else setSession({ etat: "erreur", message: e.message });
+    }
+    clearTimeout(minuteur);
+  }
+  useEffect(() => {
+    charger();
+    const surHash = () => { setRoute(lireRoute()); window.scrollTo(0, 0); };
+    addEventListener("hashchange", surHash);
+    return () => removeEventListener("hashchange", surHash);
+  }, []);
+
+  async function deconnecter() {
+    try { await api("/deconnexion", {}); } catch (e) { toast(e.message); return; }
+    setSession({ etat: "deconnecte" });
+    location.hash = "#/accueil";
+  }
+
+  if (session.etat === "chargement") return html`<${Attente} lent=${lent} />`;
+  if (session.etat === "erreur") return html`<${Attente} erreur=${session.message} reessayer=${charger} />`;
+  if (session.etat === "deconnecte")
+    return html`<${Connexion} connecte=${(joueur) => { setSession({ etat: "connecte", joueur, stats: STATS_VIDES }); location.hash = "#/accueil"; }} />`;
+
+  const p = { joueur: session.joueur, stats: session.stats || STATS_VIDES, deconnecter };
+  const ecran = route === "profil" ? html`<${Profil} ...${p} />`
+    : route === "parties" ? html`<${Parties} ...${p} />`
+    : route === "regles" ? html`<${Regles} ...${p} />`
+    : html`<${Accueil} ...${p} />`;
+  return html`${ecran}<${BulleInstall} /><${Toast} />`;
+}
+
+// ---------- Installation sur l'écran d'accueil ----------
+const installee = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let invite = null; // proposition d'installation d'Android
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); invite = e; dispatchEvent(new Event("mtb-installable")); });
+
+function BulleInstall() {
+  const vu = () => { try { return localStorage.getItem("mtb-bulle-install") === "1"; } catch (e) { return false; } };
+  const [ouverte, setOuverte] = useState(!installee() && iOS && !vu());
+  useEffect(() => {
+    const f = () => { if (!installee() && !vu()) setOuverte(true); };
+    addEventListener("mtb-installable", f);
+    if (invite) f();
+    return () => removeEventListener("mtb-installable", f);
+  }, []);
+  if (!ouverte) return null;
+  const fermer = () => { setOuverte(false); try { localStorage.setItem("mtb-bulle-install", "1"); } catch (e) {} };
+  const installer = async () => { if (!invite) return; invite.prompt(); await invite.userChoice; invite = null; fermer(); };
+  return html`<div class="bulle-install" role="dialog" aria-label="Installer l'appli">
+    <div style="flex:1">
+      ${iOS
+        ? html`Installe l'appli : touche <b>Partager</b> en bas de Safari, puis <b>Sur l'écran d'accueil</b>.`
+        : html`<div>Installe l'appli sur ton téléphone pour l'ouvrir comme une vraie appli.</div>
+               <button type="button" class="btn btn-or" style="margin:10px 0 0;min-height:44px;font-size:14px" onClick=${installer}>Installer</button>`}
+    </div>
+    <button type="button" aria-label="Fermer" onClick=${fermer}>×</button>
+  </div>`;
+}
+
+render(html`<${Appli} />`, document.getElementById("appli"));
+
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));

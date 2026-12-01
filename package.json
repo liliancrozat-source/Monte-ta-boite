@@ -1,0 +1,24 @@
+{
+  "name": "monte-ta-boite",
+  "version": "0.1.0",
+  "description": "Monte ta boîte, l'appli : jeu de gestion de commerce entre amis",
+  "main": "serveur/index.js",
+  "scripts": {
+    "start": "node serveur/index.js"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/space-grotesk": "^5.3.0",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.22.3",
+    "htm": "^3.1.1",
+    "pg": "^8.23.1",
+    "preact": "^10.29.8"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}
