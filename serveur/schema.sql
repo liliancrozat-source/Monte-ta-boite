@@ -17,3 +17,30 @@ create table if not exists sessions (
   vu_le       timestamptz not null default now()
 );
 create index if not exists sessions_joueur on sessions (joueur_id);
+
+-- Parties : réglages choisis à la création, état d'avancement, et (plus tard) l'état du jeu.
+create table if not exists parties (
+  id          bigserial primary key,
+  code        text not null,
+  hote_id     bigint references joueurs(id) on delete set null,
+  etat        text not null default 'attente',      -- attente | en_cours | terminee | abandonnee
+  reglages    jsonb not null,
+  jeu         jsonb,                                  -- état du jeu, calculé par le serveur
+  cree_le     timestamptz not null default now(),
+  lance_le    timestamptz,
+  maj_le      timestamptz not null default now()
+);
+-- un code n'est réservé que tant que la partie n'est pas finie
+create unique index if not exists parties_code_actif on parties (code) where etat in ('attente', 'en_cours');
+
+-- Participants : un joueur humain (joueur_id) ou un bot (bot_nom), à une place de la partie.
+create table if not exists participants (
+  partie_id   bigint not null references parties(id) on delete cascade,
+  place       smallint not null,
+  joueur_id   bigint references joueurs(id) on delete cascade,
+  bot_nom     text,
+  rejoint_le  timestamptz not null default now(),
+  primary key (partie_id, place)
+);
+create unique index if not exists participants_joueur on participants (partie_id, joueur_id) where joueur_id is not null;
+create index if not exists participants_par_joueur on participants (joueur_id);

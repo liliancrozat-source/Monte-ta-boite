@@ -15,7 +15,11 @@ const TRACES = {
   retour: html`<path d="M15 18l-6-6 6-6"/>`,
   cadenas: html`<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`,
   sortie: html`<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>`,
-  partager: html`<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v14"/>`
+  partager: html`<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v14"/>`,
+  lieu: html`<path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>`,
+  bot: html`<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/>`,
+  croix: html`<path d="M18 6L6 18M6 6l12 12"/>`,
+  fleche: html`<path d="M9 18l6-6-6-6"/>`
 };
 export function Icone({ nom, taille = 22 }) {
   return html`<svg width=${taille} height=${taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

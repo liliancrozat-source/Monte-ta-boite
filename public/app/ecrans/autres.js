@@ -1,14 +1,15 @@
 // Écrans encore simples : la liste des parties et les règles (remplis aux étapes suivantes).
 import { html, Barre, EnteteSimple } from "../composants.js";
+import { ListeParties } from "./liste-parties.js";
 
 export function Parties() {
   return html`<div class="ecran">
     <${EnteteSimple} surtitre="Mes parties" titre="Parties" />
     <main class="contenu">
       <section class="rubrique" aria-labelledby="t-cours"><h2 id="t-cours" class="surtitre" style="color:var(--encre-2);margin:0">En cours</h2>
-        <div class="carte vide">Aucune partie en cours.</div></section>
+        <${ListeParties} quoi="actives" vide="Aucune partie en cours." /></section>
       <section class="rubrique" aria-labelledby="t-finies"><h2 id="t-finies" class="surtitre" style="color:var(--encre-2);margin:0">Terminées</h2>
-        <div class="carte vide">Ton historique apparaîtra ici.</div></section>
+        <${ListeParties} quoi="terminees" vide="Ton historique apparaîtra ici." /></section>
     </main>
     <${Barre} actif="parties" />
   </div>`;

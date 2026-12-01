@@ -7,8 +7,15 @@ import { Connexion } from "./ecrans/connexion.js";
 import { Accueil } from "./ecrans/accueil.js";
 import { Profil } from "./ecrans/profil.js";
 import { Parties, Regles } from "./ecrans/autres.js";
+import { Creer } from "./ecrans/creer.js";
+import { Rejoindre } from "./ecrans/rejoindre.js";
+import { Partie } from "./ecrans/partie.js";
+import { couper } from "./temps-reel.js";
 
-const lireRoute = () => (location.hash.replace(/^#\/?/, "").split("/")[0] || "accueil");
+// Route lue dans l'adresse : #/accueil, #/partie/ABCD…
+const lireRoute = () => { const [nom, arg] = location.hash.replace(/^#\/?/, "").split("/"); return { nom: nom || "accueil", arg: arg || "" }; };
+// Un lien d'invitation ouvert sans être connecté : on y retourne après la connexion.
+const routeVoulue = location.hash;
 const STATS_VIDES = { parties: 0, victoires: 0, meilleurScore: null, secteurPrefere: null };
 
 // Écran d'attente : le serveur gratuit s'endort et met jusqu'à une minute à se réveiller.
@@ -48,6 +55,7 @@ function Appli() {
 
   async function deconnecter() {
     try { await api("/deconnexion", {}); } catch (e) { toast(e.message); return; }
+    couper();
     setSession({ etat: "deconnecte" });
     location.hash = "#/accueil";
   }
@@ -55,14 +63,18 @@ function Appli() {
   if (session.etat === "chargement") return html`<${Attente} lent=${lent} />`;
   if (session.etat === "erreur") return html`<${Attente} erreur=${session.message} reessayer=${charger} />`;
   if (session.etat === "deconnecte")
-    return html`<${Connexion} connecte=${(joueur) => { setSession({ etat: "connecte", joueur, stats: STATS_VIDES }); location.hash = "#/accueil"; }} />`;
+    return html`<${Connexion} connecte=${(joueur) => { setSession({ etat: "connecte", joueur, stats: STATS_VIDES }); location.hash = /^#\/partie\//.test(routeVoulue) ? routeVoulue : "#/accueil"; }} />`;
 
   const p = { joueur: session.joueur, stats: session.stats || STATS_VIDES, deconnecter };
-  const ecran = route === "profil" ? html`<${Profil} ...${p} />`
-    : route === "parties" ? html`<${Parties} ...${p} />`
-    : route === "regles" ? html`<${Regles} ...${p} />`
+  const r = route.nom;
+  const ecran = r === "profil" ? html`<${Profil} ...${p} />`
+    : r === "parties" ? html`<${Parties} ...${p} />`
+    : r === "regles" ? html`<${Regles} ...${p} />`
+    : r === "creer" ? html`<${Creer} ...${p} />`
+    : r === "rejoindre" ? html`<${Rejoindre} ...${p} />`
+    : r === "partie" && route.arg ? html`<${Partie} ...${p} code=${route.arg.toUpperCase()} key=${route.arg} />`
     : html`<${Accueil} ...${p} />`;
-  return html`${ecran}<${BulleInstall} /><${Toast} />`;
+  return html`${ecran}${r === "accueil" && html`<${BulleInstall} />`}<${Toast} />`;
 }
 
 // ---------- Installation sur l'écran d'accueil ----------

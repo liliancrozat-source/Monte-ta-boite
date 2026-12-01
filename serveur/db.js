@@ -28,4 +28,18 @@ async function preparer() {
   await pool.query(sql);
 }
 
-module.exports = { q, pool, preparer };
+// Plusieurs requêtes en une seule transaction : tout passe, ou rien ne change.
+async function transaction(fn) {
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    const r = await fn((texte, valeurs) => c.query(texte, valeurs));
+    await c.query("commit");
+    return r;
+  } catch (e) {
+    try { await c.query("rollback"); } catch (x) {}
+    throw e;
+  } finally { c.release(); }
+}
+
+module.exports = { q, pool, preparer, transaction };

@@ -112,3 +112,46 @@ a { color: inherit; }
 .bulle-install button { border: 0; background: transparent; color: var(--sur-nuit-2); min-width: 44px; min-height: 44px; margin: -10px -10px -10px 0; font-size: 20px; }
 .texte p { margin: 0 0 12px; }
 .texte h2 { font-family: var(--titre); font-size: 18px; margin: 8px 0 6px; }
+
+/* ---------- Créer / rejoindre / salle d'attente ---------- */
+.choix-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.choix { min-height: 74px; border: 1px solid var(--trait); border-radius: 14px; background: #fff; font-weight: 700; font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.choix span { font-weight: 500; font-size: 12px; color: var(--encre-2); }
+.choix[aria-pressed="true"] { background: var(--nuit); border: 2px solid var(--nuit); color: #fff; }
+.choix[aria-pressed="true"] span { color: var(--sur-nuit-2); }
+.compteur { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
+.compteur button { width: 44px; height: 44px; border-radius: 12px; font-size: 20px; font-weight: 700; }
+.compteur .moins { border: 1.5px solid var(--nuit); background: transparent; color: var(--nuit); }
+.compteur .plus { border: 0; background: var(--nuit); color: #fff; }
+.compteur button:disabled { opacity: .35; cursor: default; }
+.compteur .nombre { font-family: var(--titre); font-weight: 700; font-size: 26px; }
+.options { padding: 0; }
+.options label { display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 64px; }
+.options label + label { border-top: 1px solid var(--trait-2); }
+.options label div { flex: 1; display: flex; flex-direction: column; }
+.options label b { font-size: 15px; }
+.options label span { font-size: 13px; color: var(--encre-2); margin-top: 2px; }
+.options input { width: 22px; height: 22px; accent-color: var(--nuit); flex-shrink: 0; }
+.carte.nuit { background: var(--nuit); color: var(--sur-nuit); border-color: var(--nuit); }
+.aide-petite { font-size: 12px; color: var(--encre-2); margin: 0; }
+.pied { position: sticky; bottom: 0; z-index: 4; padding: 18px 20px calc(20px + var(--bas)); background: linear-gradient(to bottom, rgba(244,241,232,0), var(--papier) 28%); }
+.code-saisie { text-transform: uppercase; letter-spacing: .4em; text-align: center; font-family: var(--titre) !important; font-weight: 700 !important; font-size: 28px !important; height: 64px !important; }
+.code-lettres { display: flex; gap: 8px; }
+.code-lettres span { width: 56px; height: 64px; border-radius: 12px; background: var(--papier); color: var(--nuit); display: grid; place-items: center; font-family: var(--titre); font-weight: 700; font-size: 32px; box-shadow: 0 4px 0 var(--or); }
+.joueur { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; }
+.joueur .sous { font-size: 12px; color: var(--encre-2); }
+.avatar.bot { width: 40px; height: 40px; background: var(--trait-2); color: var(--nuit); }
+.retirer { width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--encre-2); display: grid; place-items: center; }
+.place-libre { border: 1.5px dashed #CFC6B0; border-radius: 16px; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: var(--encre-2); background: transparent; width: 100%; }
+.place-libre.ajout { color: var(--nuit); font-weight: 600; border-color: var(--nuit); }
+.lien-discret { border: 0; background: transparent; color: var(--encre-2); font-size: 14px; font-weight: 600; min-height: 44px; text-decoration: underline; }
+.reseau { position: sticky; top: 0; z-index: 30; background: var(--rouge); color: #fff; text-align: center; font-size: 13px; font-weight: 600; padding: calc(6px + var(--haut)) 12px 6px; }
+
+/* ---------- Listes de parties ---------- */
+.ligne-partie { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.ligne-partie b { font-size: 16px; }
+.ligne-partie .sous { font-size: 13px; color: var(--encre-2); margin-top: 2px; }
+.ligne-partie.a-toi { border: 1.5px solid var(--or); }
+.pastille { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 10px; white-space: nowrap; }
+.pastille.nuit { background: var(--nuit); color: var(--papier); }
+.pastille.douce { color: var(--encre-2); padding-right: 0; }

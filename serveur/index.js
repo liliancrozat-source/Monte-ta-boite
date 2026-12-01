@@ -5,6 +5,8 @@ const express = require("express");
 const cookieParser = require("cookie-parser");
 const db = require("./db");
 const comptes = require("./comptes");
+const parties = require("./parties");
+const tempsReel = require("./temps-reel");
 
 const PROD = process.env.NODE_ENV === "production" || !!process.env.RENDER;
 const PORT = process.env.PORT || 3100;
@@ -24,6 +26,7 @@ app.use(cookieParser());
 const nm = (p) => path.join(__dirname, "..", "node_modules", p);
 app.use("/vendor/preact", express.static(nm("preact"), { maxAge: "7d" }));
 app.use("/vendor/htm", express.static(nm("htm"), { maxAge: "7d" }));
+app.use("/vendor/socket.io", express.static(nm("socket.io/client-dist"), { maxAge: "7d" }));
 app.use("/vendor/fonts/inter", express.static(nm("@fontsource/inter"), { maxAge: "30d" }));
 app.use("/vendor/fonts/space-grotesk", express.static(nm("@fontsource/space-grotesk"), { maxAge: "30d" }));
 app.use("/vendor/fonts/jetbrains-mono", express.static(nm("@fontsource/jetbrains-mono"), { maxAge: "30d" }));
@@ -31,6 +34,7 @@ app.use("/vendor/fonts/jetbrains-mono", express.static(nm("@fontsource/jetbrains
 // API
 app.use("/api", comptes.identifier);
 app.use("/api", comptes.routes(PROD));
+app.use("/api/parties", parties.routes());
 app.get("/api/sante", (req, res) => res.json({ ok: true }));
 app.use("/api", (req, res) => res.status(404).json({ erreur: "Introuvable." }));
 
@@ -47,5 +51,8 @@ app.use((err, req, res, next) => {
 });
 
 db.preparer()
-  .then(() => app.listen(PORT, () => console.log("Monte ta boîte en ligne sur le port " + PORT)))
+  .then(() => {
+    const serveur = app.listen(PORT, () => console.log("Monte ta boîte en ligne sur le port " + PORT));
+    tempsReel.brancher(serveur);
+  })
   .catch((e) => { console.error("Impossible de préparer la base :", e.message); process.exit(1); });

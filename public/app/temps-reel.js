@@ -1,0 +1,35 @@
+// Connexion en direct au serveur, pour la salle d'attente et (bientôt) la partie.
+// Si le réseau coupe, Socket.io se reconnecte tout seul ; on se réabonne alors à la partie affichée.
+import { io } from "/vendor/socket.io/socket.io.esm.min.js";
+
+let socket = null, suivie = null;
+const ecouteurs = new Set();
+
+function connecter() {
+  if (socket) return socket;
+  socket = io({ transports: ["websocket", "polling"], withCredentials: true });
+  socket.on("connect", () => { if (suivie) reabonner(); signaler(); });
+  socket.on("disconnect", signaler);
+  socket.on("partie", (v) => { if (suivie && v && v.code === suivie.code) suivie.fn(v); });
+  return socket;
+}
+function reabonner() {
+  const s = suivie;
+  socket.emit("suivre", { code: s.code }, (r) => { if (suivie === s && r && r.partie) s.fn(r.partie); });
+}
+
+// Suit une partie : fn(vue) est appelée à chaque changement. Renvoie de quoi arrêter.
+export function suivrePartie(code, fn) {
+  connecter();
+  suivie = { code, fn };
+  if (socket.connected) reabonner();
+  return () => { if (suivie && suivie.code === code) { suivie = null; socket.emit("ne-plus-suivre"); } };
+}
+
+// État de la connexion, pour afficher un bandeau « reconnexion… ».
+export const estConnecte = () => !!(socket && socket.connected);
+export function surConnexion(fn) { ecouteurs.add(fn); return () => ecouteurs.delete(fn); }
+function signaler() { ecouteurs.forEach((f) => f(estConnecte())); }
+
+// À la déconnexion du compte : on coupe le direct (le prochain compte se reconnectera avec son cookie).
+export function couper() { if (socket) { socket.disconnect(); socket = null; } suivie = null; }

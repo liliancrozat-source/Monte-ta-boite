@@ -1,0 +1,179 @@
+// Parties : création, entrée par code ou lien, salle d'attente, bots, lancement.
+// Toute modification passe par une transaction qui verrouille la partie : deux joueurs qui
+// rejoignent au même instant ne peuvent pas prendre la même place.
+"use strict";
+const crypto = require("crypto");
+const express = require("express");
+const { q, transaction } = require("./db");
+const { exigerConnexion } = require("./comptes");
+
+const LETTRES = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sans I, L, O, 0, 1 : impossibles à confondre
+const DUREES = { rapide: 3, normale: 5, longue: 8 };
+const MIN_JOUEURS = 2, MAX_JOUEURS = 6;
+const MAX_PARTIES_ACTIVES = 10; // par joueur, pour éviter les abus
+const NOMS_BOTS = ["Gérard", "Josiane", "Kevin", "Mireille", "Bernard", "Nadia", "Yvon", "Sabrina", "Marcel", "Inès", "Fabrice", "Chantal"];
+
+// Fonction appelée après chaque changement, pour prévenir les téléphones en direct (temps-reel.js).
+let prevenir = () => {};
+function brancherPrevenir(fn) { prevenir = fn; }
+
+const nettoyerCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+function nouveauCode() { let c = ""; for (let i = 0; i < 4; i++) c += LETTRES[crypto.randomInt(LETTRES.length)]; return c; }
+class ErreurJeu extends Error { constructor(statut, msg) { super(msg); this.statut = statut; } }
+
+// Ce que voit un joueur d'une partie.
+async function vue(code, joueurId, sql = q) {
+  const p = (await sql("select id, code, hote_id, etat, reglages, cree_le, lance_le from parties where code = $1 and etat in ('attente','en_cours') order by id desc limit 1", [code])).rows[0]
+    || (await sql("select id, code, hote_id, etat, reglages, cree_le, lance_le from parties where code = $1 order by id desc limit 1", [code])).rows[0];
+  if (!p) return null;
+  const parts = (await sql(
+    `select pa.place, pa.joueur_id, pa.bot_nom, j.pseudo, j.couleur from participants pa
+     left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
+  const moi = joueurId != null ? String(joueurId) : null;
+  return {
+    code: p.code, etat: p.etat, reglages: p.reglages, creeLe: p.cree_le, lanceLe: p.lance_le,
+    hote: p.hote_id != null ? String(p.hote_id) : null,
+    jeSuisDedans: parts.some((x) => x.joueur_id != null && String(x.joueur_id) === moi),
+    participants: parts.map((x) => x.bot_nom
+      ? { place: x.place, bot: true, pseudo: x.bot_nom, couleur: x.place }
+      : { place: x.place, bot: false, joueurId: String(x.joueur_id), pseudo: x.pseudo, couleur: x.couleur, moi: String(x.joueur_id) === moi })
+  };
+}
+
+// Verrouille la partie (attente ou en cours) pour la durée de la transaction.
+async function verrouiller(sql, code) {
+  const p = (await sql("select * from parties where code = $1 and etat in ('attente','en_cours') for update", [code])).rows[0];
+  if (!p) throw new ErreurJeu(404, "Aucune partie en cours avec le code " + code + ".");
+  const parts = (await sql("select place, joueur_id, bot_nom from participants where partie_id = $1 order by place", [p.id])).rows;
+  return { p, parts };
+}
+const placeLibre = (parts) => { const prises = new Set(parts.map((x) => x.place)); let i = 0; while (prises.has(i)) i++; return i; };
+
+function routes() {
+  const r = express.Router();
+  r.use(exigerConnexion);
+  const action = (fn) => async (req, res, next) => {
+    try { await fn(req, res); }
+    catch (e) { if (e instanceof ErreurJeu) return res.status(e.statut).json({ erreur: e.message }); next(e); }
+  };
+
+  // Mes parties : en attente et en cours d'abord, puis les dernières terminées.
+  r.get("/", action(async (req, res) => {
+    const rows = (await q(
+      `select p.code, p.etat, p.reglages, p.cree_le, p.lance_le, p.hote_id,
+              (select count(*) from participants x where x.partie_id = p.id) as nb
+       from parties p join participants pa on pa.partie_id = p.id and pa.joueur_id = $1
+       where p.etat <> 'abandonnee'
+       order by (p.etat = 'terminee'), p.maj_le desc limit 30`, [req.joueur.id])).rows;
+    res.json({ parties: rows.map((x) => ({ code: x.code, etat: x.etat, reglages: x.reglages, nb: Number(x.nb), hote: String(x.hote_id) === String(req.joueur.id), creeLe: x.cree_le })) });
+  }));
+
+  r.post("/", action(async (req, res) => {
+    const b = req.body || {};
+    const duree = DUREES[b.duree] ? b.duree : "normale";
+    const maxJoueurs = Math.max(MIN_JOUEURS, Math.min(MAX_JOUEURS, parseInt(b.maxJoueurs, 10) || 4));
+    const reglages = { duree, exercices: DUREES[duree], maxJoueurs, coups: !!b.coups, victoireSurprise: !!b.victoireSurprise };
+    const actives = (await q(
+      `select count(*) n from participants pa join parties p on p.id = pa.partie_id
+       where pa.joueur_id = $1 and p.etat in ('attente','en_cours')`, [req.joueur.id])).rows[0].n;
+    if (Number(actives) >= MAX_PARTIES_ACTIVES) throw new ErreurJeu(429, "Tu as déjà " + MAX_PARTIES_ACTIVES + " parties en cours. Termine ou quitte-en une avant d'en créer une autre.");
+    let code = null;
+    for (let essai = 0; essai < 20 && !code; essai++) {
+      const c = nouveauCode();
+      try {
+        await transaction(async (sql) => {
+          const p = (await sql("insert into parties (code, hote_id, reglages) values ($1, $2, $3) returning id", [c, req.joueur.id, reglages])).rows[0];
+          await sql("insert into participants (partie_id, place, joueur_id) values ($1, 0, $2)", [p.id, req.joueur.id]);
+        });
+        code = c;
+      } catch (e) { if (e.code !== "23505") throw e; } // code déjà pris : on en tire un autre
+    }
+    if (!code) throw new ErreurJeu(503, "Réessaie dans un instant.");
+    res.json({ partie: await vue(code, req.joueur.id) });
+  }));
+
+  r.get("/:code", action(async (req, res) => {
+    const v = await vue(nettoyerCode(req.params.code), req.joueur.id);
+    if (!v) throw new ErreurJeu(404, "Aucune partie avec ce code.");
+    res.json({ partie: v });
+  }));
+
+  r.post("/:code/rejoindre", action(async (req, res) => {
+    const code = nettoyerCode(req.params.code);
+    if (code.length !== 4) throw new ErreurJeu(400, "Le code fait 4 caractères.");
+    await transaction(async (sql) => {
+      const { p, parts } = await verrouiller(sql, code);
+      if (parts.some((x) => String(x.joueur_id) === String(req.joueur.id))) return; // déjà dedans
+      if (p.etat !== "attente") throw new ErreurJeu(409, "Cette partie a déjà commencé.");
+      if (parts.length >= p.reglages.maxJoueurs) throw new ErreurJeu(409, "La partie est complète.");
+      await sql("insert into participants (partie_id, place, joueur_id) values ($1, $2, $3)", [p.id, placeLibre(parts), req.joueur.id]);
+      await sql("update parties set maj_le = now() where id = $1", [p.id]);
+    });
+    prevenir(code);
+    res.json({ partie: await vue(code, req.joueur.id) });
+  }));
+
+  r.post("/:code/quitter", action(async (req, res) => {
+    const code = nettoyerCode(req.params.code);
+    await transaction(async (sql) => {
+      const { p, parts } = await verrouiller(sql, code);
+      if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a commencé : on ne peut plus la quitter.");
+      await sql("delete from participants where partie_id = $1 and joueur_id = $2", [p.id, req.joueur.id]);
+      const humains = parts.filter((x) => x.joueur_id != null && String(x.joueur_id) !== String(req.joueur.id));
+      if (!humains.length) { await sql("update parties set etat = 'abandonnee', maj_le = now() where id = $1", [p.id]); return; }
+      // l'hôte s'en va : le joueur arrivé juste après lui prend la main
+      if (String(p.hote_id) === String(req.joueur.id)) await sql("update parties set hote_id = $2 where id = $1", [p.id, humains[0].joueur_id]);
+      await sql("update parties set maj_le = now() where id = $1", [p.id]);
+    });
+    prevenir(code);
+    res.json({ ok: true });
+  }));
+
+  // Bots : seul l'hôte en ajoute ou en retire, avant le lancement.
+  r.post("/:code/bots", action(async (req, res) => {
+    const code = nettoyerCode(req.params.code);
+    await transaction(async (sql) => {
+      const { p, parts } = await verrouiller(sql, code);
+      if (String(p.hote_id) !== String(req.joueur.id)) throw new ErreurJeu(403, "Seul l'hôte peut ajouter des bots.");
+      if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a déjà commencé.");
+      if (parts.length >= p.reglages.maxJoueurs) throw new ErreurJeu(409, "La partie est complète.");
+      const pris = new Set(parts.map((x) => x.bot_nom).filter(Boolean));
+      const libres = NOMS_BOTS.filter((n) => !pris.has(n));
+      await sql("insert into participants (partie_id, place, bot_nom) values ($1, $2, $3)", [p.id, placeLibre(parts), libres[crypto.randomInt(libres.length)]]);
+      await sql("update parties set maj_le = now() where id = $1", [p.id]);
+    });
+    prevenir(code);
+    res.json({ partie: await vue(code, req.joueur.id) });
+  }));
+  r.post("/:code/bots/retirer", action(async (req, res) => {
+    const code = nettoyerCode(req.params.code), place = parseInt((req.body || {}).place, 10);
+    await transaction(async (sql) => {
+      const { p, parts } = await verrouiller(sql, code);
+      if (String(p.hote_id) !== String(req.joueur.id)) throw new ErreurJeu(403, "Seul l'hôte peut retirer des bots.");
+      if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a déjà commencé.");
+      if (!parts.some((x) => x.place === place && x.bot_nom)) throw new ErreurJeu(404, "Ce bot n'est plus là.");
+      await sql("delete from participants where partie_id = $1 and place = $2", [p.id, place]);
+      await sql("update parties set maj_le = now() where id = $1", [p.id]);
+    });
+    prevenir(code);
+    res.json({ partie: await vue(code, req.joueur.id) });
+  }));
+
+  r.post("/:code/lancer", action(async (req, res) => {
+    const code = nettoyerCode(req.params.code);
+    await transaction(async (sql) => {
+      const { p, parts } = await verrouiller(sql, code);
+      if (String(p.hote_id) !== String(req.joueur.id)) throw new ErreurJeu(403, "Seul l'hôte peut lancer la partie.");
+      if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a déjà commencé.");
+      if (parts.length < MIN_JOUEURS) throw new ErreurJeu(409, "Il faut au moins 2 joueurs (ou un joueur et un bot).");
+      // l'état du jeu sera créé ici par le moteur (étape 3)
+      await sql("update parties set etat = 'en_cours', lance_le = now(), maj_le = now(), jeu = $2 where id = $1", [p.id, { exercice: 1 }]);
+    });
+    prevenir(code);
+    res.json({ partie: await vue(code, req.joueur.id) });
+  }));
+
+  return r;
+}
+
+module.exports = { routes, vue, brancherPrevenir, nettoyerCode };

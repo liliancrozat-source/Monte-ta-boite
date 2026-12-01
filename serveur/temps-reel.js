@@ -1,0 +1,56 @@
+// Mises à jour en direct : chaque téléphone qui affiche une partie reçoit sa nouvelle version
+// dès qu'elle change (quelqu'un arrive, part, un bot est ajouté, la partie est lancée).
+// Le téléphone s'identifie avec le même cookie de session que pour l'API.
+"use strict";
+const crypto = require("crypto");
+const { Server } = require("socket.io");
+const { q } = require("./db");
+const parties = require("./parties");
+
+function lireCookie(entete, nom) {
+  const m = String(entete || "").split(/;\s*/).find((c) => c.startsWith(nom + "="));
+  return m ? decodeURIComponent(m.slice(nom.length + 1)) : null;
+}
+
+function brancher(httpServer) {
+  const io = new Server(httpServer, { serveClient: false, cors: { origin: false } });
+
+  // Qui est ce téléphone ? (refusé s'il n'est pas connecté)
+  io.use(async (socket, next) => {
+    try {
+      const jeton = lireCookie(socket.handshake.headers.cookie, "mtb_session");
+      if (!jeton) return next(new Error("non connecte"));
+      const h = crypto.createHash("sha256").update(jeton).digest("hex");
+      const r = await q("select joueur_id from sessions where jeton_hash = $1", [h]);
+      if (!r.rows.length) return next(new Error("non connecte"));
+      socket.data.joueurId = r.rows[0].joueur_id;
+      next();
+    } catch (e) { next(new Error("erreur")); }
+  });
+
+  io.on("connection", (socket) => {
+    // Le téléphone affiche une partie : il rejoint son salon et reçoit tout de suite la version actuelle.
+    socket.on("suivre", async (m, cb) => {
+      try {
+        const code = parties.nettoyerCode(m && m.code);
+        for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle);
+        const v = await parties.vue(code, socket.data.joueurId);
+        if (!v) return typeof cb === "function" && cb({ erreur: "Aucune partie avec ce code." });
+        socket.join("partie:" + code);
+        if (typeof cb === "function") cb({ partie: v });
+      } catch (e) { if (typeof cb === "function") cb({ erreur: "Le serveur a eu un souci." }); }
+    });
+    socket.on("ne-plus-suivre", () => { for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle); });
+  });
+
+  // Après un changement : chaque téléphone du salon reçoit SA vue (elle dépend de qui regarde).
+  parties.brancherPrevenir(async (code) => {
+    try {
+      const sockets = await io.in("partie:" + code).fetchSockets();
+      for (const s of sockets) s.emit("partie", await parties.vue(code, s.data.joueurId));
+    } catch (e) { console.error("Temps réel :", e.message); }
+  });
+  return io;
+}
+
+module.exports = { brancher };
