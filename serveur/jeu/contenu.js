@@ -154,6 +154,176 @@ const MOMENTS = {
     },
   },
 
+  // ---------- Moments propres à un secteur ----------
+  chef: {
+    secteurs: ["restaurant"],
+    preparer: () => ({ titre: "Ton chef veut créer sa propre carte", texte: "Il a des idées plein la tête. Combien de plats tu le laisses changer ?",
+      controle: { type: "curseur", min: 0, max: 10, pas: 1, defaut: 0, unite: "plats" } }),
+    risque: (p, v) => v * .06,
+    info: (p, v) => v ? `Chance que ça marche : ${pct(1 - v * .06)}. Si oui : environ +${v} % de clients et la note monte. Si ça rate : −${(v * 1.5).toFixed(0)} % de clients.` : "Tu gardes ta carte. Le chef boude un peu.",
+    resoudre: (h, ctx, p, v) => {
+      if (!v) return { mods: { note: -.03 }, ok: true, titre: "Carte inchangée", texte: "Le chef boude, mais les habitués sont rassurés." };
+      if (h.proba(MOMENTS.chef.risque(p, v))) return { mods: { clients: 1 - v * .015, note: -.1 }, ok: false, titre: "Les nouveaux plats font un flop", texte: "Les clients réclament les anciens." };
+      return { mods: { clients: 1 + v * .01, note: v * .03 }, ok: true, titre: "La nouvelle carte cartonne", texte: "Le bouche-à-oreille fait le reste." };
+    },
+  },
+
+  farine: {
+    secteurs: ["boulangerie"],
+    preparer: (h, ctx) => ({ base: ctx.dernier ? ctx.dernier.ca : 450000, titre: "Le prix de la farine explose",
+      texte: "Tes achats prennent 12 % cette année. De combien tu montes tes prix pour compenser ?",
+      controle: { type: "curseur", min: 0, max: 20, pas: 1, defaut: 0, unite: "%" } }),
+    info: (p, v) => { const x = v / 100, effet = p.base * ((1 + x) * (1 - .7 * x) - 1) - p.base * .3 * .12 * (1 - .7 * x); return `Effet estimé sur ton année : ${effet >= 0 ? "+" : "−"}${euros(Math.abs(effet))}${v > 10 ? ". Au-delà de 10 %, les clients râlent." : "."}`; },
+    resoudre: (h, ctx, p, v) => {
+      const x = v / 100;
+      return { mods: { achats: 1.12, ca: (1 + x) * (1 - .7 * x), note: v > 10 ? -.05 : 0 }, ok: v >= 4 && v <= 10, titre: v ? `Baguette +${v} %` : "Prix inchangés",
+        texte: v > 10 ? "Les clients râlent, quelques-uns partent chez le concurrent." : v ? "La hausse passe sans trop de bruit." : "Tu absorbes la hausse : tes marges trinquent." };
+    },
+  },
+
+  match: {
+    secteurs: ["bar", "brasserie"],
+    preparer: (h, ctx) => ({ _plein: h.proba(.6), gain: arrondi(1800 * echelle(ctx), 100), titre: "Match de Coupe du monde un soir de semaine",
+      texte: "Tu installes des écrans géants. Combien d'extras tu prends pour la soirée ?",
+      controle: { type: "curseur", min: 0, max: 6, pas: 1, defaut: 0, unite: "extras" } }),
+    info: (p, v) => `${euros(v * 600)} d'extras. 60 % de chances que le match fasse le plein, sinon la salle sera à moitié vide.`,
+    resoudre: (h, ctx, p, v) => {
+      const besoin = p._plein ? 5 : 1, servis = Math.min(besoin, v + 1), g = servis * p.gain;
+      return { mods: { extra: g, cout: v * 600 }, ok: g > v * 600, titre: p._plein ? "La salle est pleine !" : "Match peu suivi",
+        texte: `Tu encaisses ${euros(g)} de plus${v + 1 < besoin ? ", mais les gens attendaient 20 minutes au comptoir" : v + 1 > besoin + 1 ? ", avec des extras qui regardaient le match" : ""}.` };
+    },
+  },
+
+  shooting: {
+    secteurs: ["coiffeur"],
+    preparer: (h, ctx) => ({ _audience: h.choisir([.2, .2, 1, 1, 2]), titre: "Un influenceur propose un shooting",
+      texte: "Il publie sur son compte si tu offres des coupes à son équipe. Combien de coupes tu offres ?",
+      controle: { type: "curseur", min: 0, max: 30, pas: 2, defaut: 0, unite: "coupes" } }),
+    info: (p, v) => `Coût : environ ${euros(v * 35)}. Plus tu offres, plus il en parle. Son audience réelle est une surprise.`,
+    resoudre: (h, ctx, p, v) => {
+      if (!v) return { mods: {}, ok: true, titre: "Pas de shooting", texte: "Il est allé chez le salon d'en face." };
+      const bonus = p._audience * Math.sqrt(v / 30) * .1;
+      return { mods: { cout: v * ctx.j.prix, clients: 1 + bonus }, ok: bonus * 100 > 2, titre: p._audience >= 2 ? "La publication explose" : p._audience >= 1 ? "Belle visibilité" : "Son audience était surtout des robots",
+        texte: `Environ +${Math.round(bonus * 100)} % de clients cette année.` };
+    },
+  },
+
+  collab: {
+    secteurs: ["vetements"],
+    preparer: (h, ctx) => ({ _succes: h.proba(.55), titre: "Une marque te propose une collab exclusive",
+      texte: "Elle veut une partie de ton magasin pour ses pièces. Quelle part de ton stock tu lui réserves ?",
+      controle: { type: "curseur", min: 0, max: 50, pas: 5, defaut: 0, unite: "%" } }),
+    info: (p, v) => `55 % de chances que la collab cartonne : +${Math.round(v / 2)} % de chiffre d'affaires. Sinon : −${Math.round(v * .3)} %.`,
+    resoudre: (h, ctx, p, v) => {
+      if (!v) return { mods: {}, ok: true, titre: "Collab refusée", texte: "La marque est partie chez un concurrent." };
+      return p._succes ? { mods: { ca: 1 + v / 200, note: .05 }, ok: true, titre: "La collab cartonne", texte: "Files d'attente le jour du lancement." }
+        : { mods: { ca: 1 - v * .003 }, ok: false, titre: "La collab fait un flop", texte: "Les pièces restent sur les cintres." };
+    },
+  },
+
+  lowcost: {
+    secteurs: ["sport"],
+    preparer: (h, ctx) => ({ _force: h.entre(.6, 1), titre: "Une chaîne low cost ouvre à côté",
+      texte: "Abonnement à 19,99 €, ouverte 24 h sur 24. Comment tu réagis ?",
+      controle: { type: "choix", defaut: "rien", options: [
+        { id: "prix", nom: "Baisser tes prix de 15 %", detail: "Tu gardes presque tous tes abonnés, mais tu gagnes moins sur chacun" },
+        { id: "cours", nom: "Lancer des cours collectifs", detail: "8 000 € · tu te démarques, tu en perds un peu" },
+        { id: "rien", nom: "Ne rien changer", detail: "Tu perds jusqu'à 15 % d'abonnés" }] } }),
+    resoudre: (h, ctx, p, v) => {
+      if (v === "prix") return { mods: { ca: .85, clients: 1 - .03 * p._force }, ok: true, titre: "Tu tiens tes abonnés", texte: "Mais ta marge prend un coup." };
+      if (v === "cours") return { mods: { cout: 8000, clients: 1 - .06 * p._force, note: .1 }, ok: true, titre: "Les cours font la différence", texte: `Tu perds environ ${Math.round(6 * p._force)} % d'abonnés, ceux qui restent sont fidèles.` };
+      return { mods: { clients: 1 - .15 * p._force }, ok: p._force < .7, titre: p._force < .7 ? "La chaîne fait moins de dégâts que prévu" : "Hémorragie d'abonnés", texte: `Tu perds environ ${Math.round(15 * p._force)} % d'abonnés.` };
+    },
+  },
+
+  dj: {
+    secteurs: ["boite"],
+    preparer: (h, ctx) => ({ _exigence: arrondi(h.entre(6000, 16000), 1000), _pleine: h.proba(.7), gain: arrondi(28000 * echelle(ctx), 1000), titre: "Un DJ star est de passage",
+      texte: "Son agent attend ton offre pour une soirée. Combien tu lui proposes ?",
+      controle: { type: "curseur", min: 0, max: 20000, pas: 1000, defaut: 0, unite: "€" } }),
+    info: () => "Il vient si ton offre atteint son prix, que tu ne connais pas (entre 6 000 et 16 000 €). S'il vient, 70 % de chances que la soirée soit pleine.",
+    resoudre: (h, ctx, p, v) => {
+      if (v < p._exigence) return { mods: {}, ok: v === 0, titre: "Il ne viendra pas", texte: `Il voulait ${euros(p._exigence)}.` };
+      const g = p._pleine ? p.gain : p.gain * .35;
+      return { mods: { cout: v, extra: g }, ok: g > v, titre: p._pleine ? "Soirée mythique" : "Il est venu… pour une salle à moitié vide", texte: `Il voulait ${euros(p._exigence)}. La soirée rapporte ${euros(g)}.` };
+    },
+  },
+
+  meteo: {
+    secteurs: ["bateaux"],
+    preparer: (h) => ({ _pourri: h.proba(.6), titre: "La météo annonce un été pourri",
+      texte: "Les prévisions sont mauvaises. Combien de bateaux tu sors de l'eau pour réduire tes frais ?",
+      controle: { type: "curseur", min: 0, max: 50, pas: 10, defaut: 0, unite: "% de la flotte" } }),
+    info: (p, v) => `Les prévisions se trompent 4 fois sur 10. Chaque bateau à terre réduit tes frais, mais aussi ce que tu peux louer.`,
+    resoudre: (h, ctx, p, v) => {
+      const x = v / 100;
+      return { mods: { capacite: 1 - x * .9, cout: -x * (ctx.s.fixe + ctx.j.salaries * ctx.s.salaire * .3), clients: p._pourri ? .7 : 1 }, ok: p._pourri ? v >= 20 : v <= 10,
+        titre: p._pourri ? "Été pourri, comme annoncé" : "Finalement, grand soleil", texte: p._pourri ? "Les touristes sont restés à l'hôtel." : v ? "Tes bateaux à terre te manquent cruellement." : "Tu as bien fait de ne pas paniquer." };
+    },
+  },
+
+  tableprivee: {
+    secteurs: ["casino"],
+    preparer: (h, ctx) => ({ _gagne: h.proba(.55), titre: "Un gros joueur veut une table privée", texte: "Il joue très gros. Quel plafond de mises tu acceptes ?",
+      controle: { type: "curseur", min: 0, max: 100000, pas: 5000, defaut: 0, unite: "€" } }),
+    info: (p, v) => v ? `55 % de chances de gagner ${euros(v * .3)}, 45 % de perdre ${euros(v * .25)}.` : "Pas de table privée.",
+    resoudre: (h, ctx, p, v) => {
+      if (!v) return { mods: {}, ok: true, titre: "Pas de table privée", texte: "Il est parti jouer à Monaco." };
+      return p._gagne ? { mods: { extra: v * .3 }, ok: true, titre: "La maison gagne", texte: `+${euros(v * .3)}.` } : { mods: { extra: -v * .25 }, ok: false, titre: "Il fait sauter la banque", texte: `−${euros(v * .25)}.` };
+    },
+  },
+
+  livreur: {
+    secteurs: ["tacos"],
+    preparer: (h, ctx) => ({ base: (ctx.dernier ? ctx.dernier.ca : 600000) * .15, achats: ctx.s.achats, titre: "Un livreur propose l'exclusivité de nuit",
+      texte: "Il livre tous tes tacos après minuit, seulement les tiens. Quelle commission tu lui laisses ?",
+      controle: { type: "curseur", min: 15, max: 40, pas: 1, defaut: 25, unite: "%" } }),
+    risque: (p, v) => 1 - (v - 15) / 25,
+    info: (p, v) => `Chance qu'il accepte : ${pct((v - 15) / 25)}. S'il accepte : environ +${euros(p.base * (1 - p.achats - v / 100))} de marge.`,
+    resoudre: (h, ctx, p, v) => {
+      if (h.proba((v - 15) / 25)) { const g = p.base * (1 - p.achats - v / 100); return { mods: { extra: g }, ok: true, titre: "Il signe", texte: `Les tacos de minuit te rapportent ${euros(g)} de marge.` }; }
+      return { mods: { clients: .97 }, ok: false, titre: "Il signe avec le concurrent", texte: "Il livre maintenant les tacos d'en face." };
+    },
+  },
+
+  caviste: {
+    secteurs: ["brasserie"],
+    preparer: (h) => ({ _paye: h.proba(.85), titre: "Un caviste veut tes bières", texte: "Il t'achète jusqu'à 1 000 bouteilles. Combien tu en brasses en plus ?",
+      controle: { type: "curseur", min: 0, max: 1000, pas: 100, defaut: 0, unite: "bouteilles" } }),
+    info: (p, v) => `Il paie 7 € la bouteille, soit ${euros(v * 7)}. 85 % de chances qu'il paie bien. Chaque centaine de bouteilles réduit d'1 % ta capacité au bar.`,
+    resoudre: (h, ctx, p, v) => {
+      const mods = { capacite: 1 - v / 1000 * .1, cout: v * 1.5 };
+      if (!v) return { mods: {}, ok: true, titre: "Pas de bouteilles", texte: "Tu gardes toute ta bière pour ton bar." };
+      if (p._paye) return { mods: { ...mods, extra: v * 7 }, ok: true, titre: "Le caviste paie", texte: `${euros(v * 7)} encaissés, et ta bière arrive chez les cavistes.` };
+      return { mods, ok: false, titre: "Le caviste ne paie pas", texte: "Il a déposé le bilan. Tes bouteilles sont perdues." };
+    },
+  },
+
+  // ---------- Moments pour tous ----------
+  quatrejours: {
+    si: (ctx) => ctx.j.salaries >= 2,
+    preparer: (h, ctx) => ({ n: ctx.j.salaries, titre: "La semaine de 4 jours", texte: "Une partie de l'équipe demande à passer à 4 jours, sans baisse de salaire. Pour combien de salariés tu acceptes ?",
+      controle: { type: "curseur", min: 0, max: ctx.j.salaries, pas: 1, defaut: 0, unite: "salariés" } }),
+    info: (p, v) => `Capacité : −${Math.round(10 * v / p.n)} %. Ceux à qui tu refuses ont chacun 8 % de risque de partir.`,
+    resoudre: (h, ctx, p, v) => {
+      let partis = 0; for (let k = 0; k < p.n - v; k++) if (h.proba(.08)) partis++;
+      return { mods: { capacite: (1 - .1 * v / p.n) * Math.pow(.97, partis), note: .05 * v / p.n, cout: partis * 4000 }, ok: partis === 0,
+        titre: partis ? `${partis} départ${partis > 1 ? "s" : ""}` : v ? "L'équipe est ravie" : "Personne ne part", texte: partis ? `Recrutements : ${euros(partis * 4000)}.` : v ? "Les clients sentent la bonne ambiance." : "Mais l'ambiance est tendue." };
+    },
+  },
+
+  urssaf: {
+    preparer: (h, ctx) => ({ _controle: h.proba(.5), redressement: arrondi(15000 * echelle(ctx), 500), titre: "Rumeur de contrôle URSSAF",
+      texte: "Plusieurs commerces du quartier ont été contrôlés. Combien tu dépenses chez ton comptable pour être prêt ?",
+      controle: { type: "curseur", min: 0, max: 5000, pas: 500, defaut: 0, unite: "€" } }),
+    info: (p, v) => `Une chance sur deux d'être contrôlé. Redressement estimé : ${euros(p.redressement * (1 - v / 5000 * .8))}.`,
+    resoudre: (h, ctx, p, v) => {
+      if (!p._controle) return { mods: { cout: v }, ok: v === 0, titre: "Pas de contrôle", texte: v ? `${euros(v)} de précautions pour rien… cette fois.` : "Ouf." };
+      const r = p.redressement * (1 - v / 5000 * .8);
+      return { mods: { cout: v + r }, ok: v >= 2500, titre: "Contrôlé", texte: `Redressement : ${euros(r)}.` };
+    },
+  },
+
   evenement: {
     // le grand événement de la ville : une fois par partie, la même année pour tout le monde
     si: (ctx) => ctx.an === ctx.etat.anneeEvenement,
