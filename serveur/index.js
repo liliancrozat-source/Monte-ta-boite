@@ -29,6 +29,7 @@ app.use("/vendor/htm", express.static(nm("htm"), { maxAge: "7d" }));
 app.use("/vendor/socket.io", express.static(nm("socket.io/client-dist"), { maxAge: "7d" }));
 app.use("/vendor/fonts/inter", express.static(nm("@fontsource/inter"), { maxAge: "30d" }));
 app.use("/vendor/fonts/space-grotesk", express.static(nm("@fontsource/space-grotesk"), { maxAge: "30d" }));
+app.use("/vendor/fonts/bricolage", express.static(nm("@fontsource/bricolage-grotesque"), { maxAge: "30d" }));
 app.use("/vendor/fonts/jetbrains-mono", express.static(nm("@fontsource/jetbrains-mono"), { maxAge: "30d" }));
 
 // API

@@ -9,7 +9,7 @@ const X = require("./exercice");
 const C = require("./contenu");
 const B = require("./bots");
 
-const DUREES = { lancement: 150000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
+const DUREES = { lancement: 155000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
 const DESC_SECTEURS = {
   restaurant: "Gros volume, marges serrées", boulangerie: "Clients chaque matin, petits tickets", bar: "Grosse marge, tout se joue le soir",
   coiffeur: "Peu de stock, clientèle fidèle", vetements: "Du stock à financer, la mode tourne", sport: "Abonnements, il faut de la place",
@@ -351,6 +351,7 @@ function vue(etat, id, now) {
   const p = M.profilDe(j);
   const v = {
     phase: d.phase, fin: d.fin, maintenant: now, annee: etat.annee, duree: etat.duree,
+    nuit: flux(etat.graine, "ambiance").proba(.5),
     seulHumain: humains(etat).length === 1, arret: d.arret ? { par: d.arret.par, oui: d.arret.oui, attendus: humains(etat).filter((h) => !d.arret.oui.includes(h)) } : null,
     arretRefuse: d.arretRefuse, peutProposerArret: !(d.arretsProposes || []).includes(id + ":" + etat.annee),
     contexte: {
@@ -359,13 +360,14 @@ function vue(etat, id, now) {
       budget: { montant: budget.montant, nom: budget.nom }, victoire: { id: ctx.victoire, ...D.VICTOIRES[ctx.victoire] }, coups: etat.options.coups,
     },
     moi: { id, profil: { nom: p.nom, force: p.force, faiblesse: p.faiblesse }, treso: Math.round(j.treso), pretMax: Math.round(j.pretMax), dette: Math.round(j.dette),
-      secteur: j.secteur, local: j.local, enseigne: j.enseigne, gamme: j.gamme, prix: j.prix, salaries: j.salaries, note: Math.round(j.note * 10) / 10, equipe: j.equipe, taux: M.tauxDe(etat, j) },
+      secteur: j.secteur, local: j.local, enseigne: j.enseigne, gamme: j.gamme, prix: j.prix, salaries: j.salaries, note: Math.round(j.note * 10) / 10, equipe: j.equipe, taux: M.tauxDe(etat, j),
+      innovations: (j.innovations || []).filter((i) => i.reussie).map((i) => i.id), renov: j.renov || 0 },
     joueurs: ids(etat).map((k) => { const o = etat.joueurs[k]; return {
       id: k, nom: o.nom, bot: o.bot,
       pret: d.phase === "secteur" ? !!o.secteur : d.phase === "local" ? d.choix[k] !== undefined : ["revelation", "bilan"].includes(d.phase) ? !!d.prets[k] || o.bot : d.phase === "creation" ? !!d.creations[k] : d.phase === "annee" ? !!(d.decisions[k] && d.decisions[k].valide) : true,
       local: o.local ? { id: o.local.id, rue: o.local.rue, m2: o.local.m2 } : null,
       ...(revele || k === id ? { secteur: o.secteur, profil: M.profilDe(o).nom, paye: o.paye } : {}),
-      ...(etat.annee > 0 || d.phase === "annee" ? { enseigne: o.enseigne, gamme: o.gamme, note: Math.round(o.note * 10) / 10 } : {}),
+      ...(etat.annee > 0 || d.phase === "annee" ? { enseigne: o.enseigne, gamme: o.gamme, note: Math.round(o.note * 10) / 10, salaries: o.salaries } : {}),
     }; }),
   };
   if (d.phase === "secteur") v.secteurs = D.secteursDuLieu(ctx.lieu).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min }));

@@ -5,6 +5,7 @@ import { html, toast } from "../composants.js";
 import { agirJeu } from "../temps-reel.js";
 import { jouer, changerAmbiance, lireReglages, couperTout } from "../son.js";
 import { EcranAnnee, EcranBilan, EcranFin } from "./jeu-annee.js";
+import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe } from "./vitrine.js";
 
 export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR").format(Math.abs(Math.round(n))).replace(/\s/g, " ") + " €";
 export const COUL = ["#14213D", "#C23B46", "#1F8A57", "#7A5AF8", "#E07A2E", "#2E86AB"];
@@ -22,7 +23,7 @@ export function Chrono({ jeu, rouge = 30 }) {
   const dernier = useRef(null);
   useEffect(() => { if (s !== null && s !== dernier.current && s > 0 && s <= 10) jouer(s <= 5 ? "ticUrgent" : "tic"); dernier.current = s; }, [s]);
   if (s === null) return null;
-  return html`<div class=${"j-chrono" + (s <= rouge ? " urgent" : "")} role="timer" aria-label="Temps restant">⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</div>`;
+  return html`<div class=${"j-chrono" + (s <= 10 ? " urgent critique" : s <= rouge ? " urgent" : "")} role="timer" aria-label="Temps restant">${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</div>`;
 }
 // Menu de la partie : son, et arrêter la partie (tout de suite en solo, par un vote entre humains sinon).
 let codeCourant = null;
@@ -62,6 +63,11 @@ export const Entete = ({ jeu, surtitre, titre, sous, etape, chrono = true }) => 
   <h1>${titre}</h1>${sous && html`<p>${sous}</p>`}
   ${etape && html`<div class="j-etapes">${[1, 2, 3, 4].map((i) => html`<i class=${i <= etape ? "fait" : ""}></i>`)}</div>`}
 </header>`;
+// Écran illustré : le dessin en haut, les pastilles d'info et le chrono par-dessus
+export const Scene = ({ jeu, pilules, chrono = true, nuit, children, apres }) => html`<div class=${"scene" + (nuit ? " nuit" : "")}>${children}
+  <div class="pilules">${pilules}${chrono && html`<span class="fin"><${Chrono} jeu=${jeu} /></span>`}</div><${MenuPartie} jeu=${jeu} />${apres}</div>`;
+export const VILLES = { paris: "Paris", marseille: "Marseille", nice: "Nice", lyon: "Lyon", lille: "Lille" };
+export const nomLieu = (l) => l.nom.includes(",") ? l.nom.replace(", ", " · ") : l.nom + " · " + (VILLES[l.ville] || "");
 export function Attente({ jeu, texte = "En attente des autres joueurs" }) {
   return html`<div class="j-attente"><div><div class="points">${texte}</div>
     <div class="j-joueurs">${jeu.joueurs.map((j) => html`<${Pastille} j=${j} eteint=${!j.pret} />`)}</div></div></div>`;
@@ -108,75 +114,101 @@ function ecranPhase(jeu, p) {
 }
 
 // ---------------- Lancement : la partie, puis le secteur ----------------
-function Contexte({ jeu, suite }) {
+// Les objectifs dits simplement
+export const OBJECTIFS = {
+  riche: ["Finir avec le plus d'argent", (n) => `Ta trésorerie moins tes dettes, après ${n} années`],
+  revente: ["Valoir le plus cher à la revente", () => "Ta trésorerie nette plus 3 fois ton résultat moyen des 2 dernières années"],
+  grosse: ["Faire le plus de chiffre d'affaires", () => "Le total de tes ventes sur toute la partie"],
+  reputation: ["Avoir la meilleure note", () => "La note de tes clients à la fin de la partie"],
+};
+export const objectif = (jeu) => { const o = OBJECTIFS[jeu.contexte.victoire.id] || [jeu.contexte.victoire.nom, () => jeu.contexte.victoire.desc]; return [o[0], o[1](jeu.duree)]; };
+const departsVus = new Set();
+function Contexte({ code, jeu, suite }) {
   const c = jeu.contexte, m = jeu.moi;
-  return html`<div class="ecran">
-    <${Entete} jeu=${jeu} surtitre=${jeu.duree + " exercices · " + jeu.joueurs.length + " joueurs · " + c.budget.nom.toLowerCase()} titre=${html`Objectif : <span>${c.victoire.nom.toLowerCase()}</span>`} etape=${1} />
-    <main class="contenu j-contenu">
-      <div class="j-ligne"><span class="ic">📍</span><div style="flex:1"><div class="et">Lieu</div><b>${c.lieu.nom}</b><div class="de">${c.lieu.desc}</div>
-        <div class="j-jauges-lieu">${c.lieu.jauges.map(([n, v]) => html`<span>${n}</span><${Points} n=${v} />`)}</div></div></div>
-      <div class="j-ligne"><span class="ic">${c.regle.ic}</span><div><div class="et">Règle du quartier</div><b>${c.regle.nom}</b><div class="de">${c.regle.desc}</div></div></div>
-      <div class="j-ligne"><span class="ic">${c.climat.ic}</span><div><div class="et">Climat économique</div><b>${c.climat.nom}</b><div class="de">${c.climat.desc}</div></div></div>
-      <div class="j-ligne moi"><span class="ic">🎭</span><div><div class="et">Ton profil (tiré au sort)</div><b>${m.profil.nom}</b><div class="de">✅ ${m.profil.force}<br />⚠️ ${m.profil.faiblesse}</div></div></div>
-      <div class="j-ligne"><span class="ic">🏦</span><div><div class="et">Trésorerie de départ</div><b>${euros(c.budget.montant)} pour chaque joueur</b>
-        <div class="de">${m.treso !== c.budget.montant ? html`Toi : <b>${euros(m.treso)}</b> avec ton profil.<br />` : ""}Banque ${c.banque.nom} : jusqu'à ${euros(m.pretMax)} de prêt à ${String(Math.round(m.taux * 1000) / 10).replace(".", ",")} %</div></div></div>
-      <div class="j-ligne"><span class="ic">👥</span><div style="flex:1"><div class="et">Joueurs</div><div class="j-noms">${jeu.joueurs.map((j) => html`<span><${Pastille} j=${j} petit />${j.nom}${j.id === m.id ? " (toi)" : j.bot ? " · bot" : ""}</span>`)}</div></div></div>
+  // Les tirages se dévoilent un par un (moins de 5 s) ; un tap montre tout. Une seule fois par partie.
+  const [vu, setVu] = useState(() => departsVus.has(code) ? 9 : 0);
+  useEffect(() => {
+    if (vu >= 6) { departsVus.add(code); return; }
+    const t = setTimeout(() => { setVu(vu + 1); jouer("tic"); }, vu === 0 ? 350 : 700);
+    return () => clearTimeout(t);
+  }, [vu]);
+  const cl = (k) => "tirage" + (vu > k ? " vu" : "");
+  const [titre, detail] = objectif(jeu);
+  const taux = String(Math.round(m.taux * 1000) / 10).replace(".", ",");
+  return html`<div class="ecran" onClick=${() => vu < 6 && setVu(9)}>
+    <${Scene} jeu=${jeu} chrono=${vu >= 6} pilules=${html`<span class="pil">${jeu.duree} années · ${jeu.joueurs.length} joueurs</span>`}
+      apres=${html`<div class=${"objectif " + cl(0)}><small>POUR GAGNER</small><b>${titre}</b><span>${detail}</span></div>`}>
+      <${Quartier} ville=${c.lieu.ville} nuit=${jeu.nuit} hauteur=${250} /></${Scene}>
+    <main class="panneau">
+      <div class=${cl(1)}><h2 class="gros">${nomLieu(c.lieu).split(" · ")[0]} <span style="font-weight:600;font-size:16px;color:var(--encre-2)">· ${nomLieu(c.lieu).split(" · ")[1]}</span></h2>
+        <div class="sous" style="margin:2px 0 8px">${c.lieu.desc}</div>
+        <div class="jauges4">${c.lieu.jauges.slice(0, 4).map(([n, v]) => html`<div>${n}<${Points} n=${v} /></div>`)}</div></div>
+      <div class=${"deux-cartes " + cl(2)}>
+        <div><small style="color:#2A6FB0">RÈGLE DU QUARTIER</small><b>${c.regle.nom}</b><span>${c.regle.desc}</span></div>
+        <div><small style="color:#A86A00">CLIMAT</small><b>${c.climat.nom}</b><span>${c.climat.desc}</span></div></div>
+      <div class=${"carte-profil " + cl(3)}><${Portrait} />
+        <div style="flex:1;min-width:0"><small>TON PROFIL</small><b>${m.profil.nom}</b><span>${m.profil.force}. ${m.profil.faiblesse}</span></div></div>
+      <div class=${"ligne-treso " + cl(4)}><${Coffre} /><span>Tu démarres avec <b>${euros(m.treso)}</b>${m.treso !== c.budget.montant ? html` (les autres : ${euros(c.budget.montant)})` : ""} · ${c.banque.nom} prête jusqu'à ${euros(m.pretMax)} à ${taux} %</span></div>
+      <div class=${"noms " + cl(5)}>${jeu.joueurs.map((j) => html`<span style=${"background:" + COUL[+j.id % COUL.length]}>${j.id === m.id ? "Toi" : j.nom}${j.bot ? " · bot" : ""}</span>`)}</div>
+      ${vu < 6 && html`<button type="button" class="passer" onClick=${(e) => { e.stopPropagation(); setVu(9); }}>Tout voir</button>`}
     </main>
-    <div class="pied"><button class="btn btn-plein btn-large" type="button" onClick=${suite}>Choisir mon commerce</button></div>
+    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${vu < 6} onClick=${suite}>Choisir mon commerce</button></div>
   </div>`;
 }
+const Portrait = () => html`<svg width="56" height="56" viewBox="0 0 58 58" aria-hidden="true" style="flex-shrink:0"><rect width="58" height="58" rx="12" fill="#F2B134" /><circle cx="29" cy="24" r="10" fill="#FFCDB2" /><path d="M12 54 q17 -20 34 0" fill="#FFF8EE" /><path d="M17 16 h24 v-6 h-24z" fill="#1E1B2E" /><rect x="13" y="16" width="32" height="3" fill="#1E1B2E" /></svg>`;
+const Coffre = () => html`<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style="flex-shrink:0"><rect x="3" y="12" width="28" height="18" rx="4" fill="#2A9D8F" stroke="#1E1B2E" stroke-width="2.5" /><rect x="9" y="5" width="16" height="8" rx="2" fill="#FFF8EE" stroke="#1E1B2E" stroke-width="2.5" /><circle cx="17" cy="21" r="3" fill="#FFF8EE" /></svg>`;
 
 function Secteur({ code, jeu }) {
   const [vu, setVu] = useState(false);
   const [choix, setChoix] = useState(null);
   const [agir, occupe] = useAgir(code);
-  if (jeu.moi.secteur) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Choix secret" titre="Choix des secteurs" etape=${2} /><${Attente} jeu=${jeu} /></div>`;
-  if (!vu) return html`<${Contexte} jeu=${jeu} suite=${() => setVu(true)} />`;
+  if (jeu.moi.secteur) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Choix secret" titre="Les autres choisissent" etape=${2} /><${Attente} jeu=${jeu} /></div>`;
+  if (!vu) return html`<${Contexte} code=${code} jeu=${jeu} suite=${() => setVu(true)} />`;
   return html`<div class="ecran">
-    <${Entete} jeu=${jeu} surtitre="Étape 1 sur 2 · en secret" titre=${html`Qu'est-ce que tu <span>ouvres</span> ?`} sous="Les autres ne verront ton choix qu'à la fin." etape=${2} />
+    <${Entete} jeu=${jeu} surtitre="Choix secret · 1 sur 2" titre=${html`Qu'est-ce que tu <span>ouvres</span> ?`} sous="Les autres ne le découvriront qu'à l'ouverture." etape=${2} />
     <main class="contenu j-contenu">
-      <div class="j-rappel"><span>📍 ${jeu.contexte.lieu.nom}</span><span>${jeu.contexte.regle.ic} ${jeu.contexte.regle.nom}</span><span>${jeu.contexte.climat.ic} ${jeu.contexte.climat.nom}</span><span>🎭 ${jeu.moi.profil.nom}</span></div>
       <div class="j-grille">${jeu.secteurs.map((s) => html`<button type="button" class=${"j-choix" + (choix === s.id ? " sel" : "")} aria-pressed=${choix === s.id} onClick=${() => setChoix(s.id)}>
-        <span class="ic">${s.ic}</span><b>${s.nom}</b><span>${s.desc}</span><span class="min">${s.min} m² minimum</span></button>`)}</div>
+        <svg width="46" height="38" viewBox="-23 -19 46 38" aria-hidden="true"><rect x="-23" y="-19" width="46" height="38" rx="10" fill=${murDe(s.id)} /><${Glyphe} s=${s.id} /></svg>
+        <b>${s.nom}</b><span>${s.desc}</span><span class="min">${s.min} m² minimum</span></button>`)}</div>
     </main>
     <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${!choix || occupe} onClick=${() => agir("secteur", { secteur: choix })}>Valider mon secteur</button></div>
   </div>`;
 }
 
-// ---------------- Les locaux ----------------
-function CarteLocal({ l, sel, onClick, jeu, desactive }) {
-  const emprunt = l.pdp > jeu.moi.treso;
-  return html`<button type="button" class=${"j-local" + (sel ? " sel" : "") + (!l.compatible ? " hors" : "") + (desactive ? " pris" : "")} disabled=${desactive} aria-pressed=${!!sel} onClick=${onClick}>
-    <div class="h"><b>${l.rue}</b><span class="m2">${l.m2} m²</span></div>
-    <div class="j-chiffres"><span>Pas-de-porte <b>${euros(l.pdp)}</b></span><span>Loyer <b>${euros(l.loyerMois)}</b>/mois</span>
-      <span>Passage <span class="passage">${"●".repeat(l.passage)}${"○".repeat(3 - l.passage)}</span></span></div>
-    ${(l.atout || l.defaut || emprunt) && html`<div class="j-tags">${emprunt && html`<span class="tag emp">Emprunt nécessaire</span>`}${l.atout && html`<span class="tag plus">+ ${l.atout}</span>`}${l.defaut && html`<span class="tag moins">− ${l.defaut}</span>`}</div>`}
-    ${!l.compatible && html`<div class="alerte">⚠️ Ne convient pas à ton secteur</div>`}
-  </button>`;
+// ---------------- Les locaux : la rue, puis les fiches qu'on fait glisser ----------------
+// Couleur du prix selon ton budget
+const couleurBudget = (jeu) => (l) => !l.compatible || l.pris ? "gris" : l.pdp <= jeu.moi.treso ? "vert" : l.pdp <= jeu.moi.treso + jeu.moi.pretMax ? "orange" : "gris";
+function ChoixLocal({ jeu, locaux, choix, setChoix }) {
+  const ref = useRef(null);
+  const couleur = couleurBudget(jeu);
+  const index = Math.max(0, locaux.findIndex((l) => l.id === choix));
+  // glisser une fiche choisit le local ; toucher un immeuble fait glisser jusqu'à sa fiche
+  const surDefile = () => { const el = ref.current; if (!el) return; const i = Math.round(el.scrollLeft / Math.max(1, el.firstElementChild.offsetWidth + 12)); const l = locaux[Math.min(locaux.length - 1, Math.max(0, i))]; if (l && l.id !== choix) setChoix(l.id); };
+  const aller = (id) => { const i = locaux.findIndex((l) => l.id === id); const el = ref.current; if (el && i >= 0) el.scrollTo({ left: i * (el.firstElementChild.offsetWidth + 12), behavior: "smooth" }); setChoix(id); };
+  useEffect(() => { if (choix === null && locaux.length) setChoix(locaux[0].id); }, []);
+  return html`<${RueLocaux} locaux=${locaux} choix=${choix} couleur=${couleur} onChoisir=${aller} />
+    <div class="fiches" ref=${ref} onScroll=${surDefile}>${locaux.map((l) => { const c = couleur(l), emprunt = l.pdp > jeu.moi.treso && c === "orange";
+      return html`<div class=${"fiche" + (c === "gris" ? " hors" : "")} role="group" aria-label=${l.rue}>
+        <div class="h"><b>${l.rue}</b><span style="font-weight:700">${l.m2} m²</span></div>
+        <div class="trois"><div><small>Pas-de-porte</small><b>${euros(l.pdp)}</b></div><div><small>Loyer</small><b>${euros(l.loyerMois)}/mois</b></div>
+          <div><small>Passage</small><b class="passage">${"●".repeat(l.passage)}${"○".repeat(3 - l.passage)}</b></div></div>
+        ${(l.atout || l.defaut || emprunt || c === "gris") && html`<div class="j-tags">${!l.compatible ? html`<span class="tag moins">Ne convient pas à ton secteur</span>` : l.pris ? html`<span class="tag moins">Déjà pris</span>` : c === "gris" ? html`<span class="tag moins">Au-dessus de ton budget</span>` : null}
+          ${emprunt && html`<span class="tag emp">Emprunt nécessaire</span>`}${l.atout && html`<span class="tag plus">+ ${l.atout}</span>`}${l.defaut && html`<span class="tag moins">− ${l.defaut}</span>`}</div>`}
+      </div>`; })}</div>
+    <div class="points-nav" role="img" aria-label=${"Local " + (index + 1) + " sur " + locaux.length}>${locaux.map((l, i) => html`<i class=${i === index ? "on" : ""}></i>`)}</div>`;
 }
-function listeTriee(locaux, tri) {
-  const o = locaux.slice().sort((a, b) => tri === "taille" ? b.m2 - a.m2 || b.pdp - a.pdp : b.pdp - a.pdp);
-  return [o.filter((l) => l.compatible), o.filter((l) => !l.compatible)];
-}
+const triParPrix = (locaux) => locaux.slice().sort((a, b) => b.pdp - a.pdp);
 function Locaux({ code, jeu }) {
   const [choix, setChoix] = useState(null);
-  const [tri, setTri] = useState("prix");
   const [agir, occupe] = useAgir(code);
-  if (jeu.monChoix !== undefined && jeu.monChoix !== null) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Choix secret" titre="Choix des locaux" etape=${3} /><${Attente} jeu=${jeu} /></div>`;
-  const [ok, non] = listeTriee(jeu.locaux, tri);
-  const l = jeu.locaux.find((x) => x.id === choix);
+  if (jeu.monChoix !== undefined && jeu.monChoix !== null) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Choix secret" titre="Les autres choisissent leur local" etape=${3} /><${Attente} jeu=${jeu} /></div>`;
+  const locaux = triParPrix(jeu.locaux);
+  const l = locaux.find((x) => x.id === choix);
+  const ok = l && couleurBudget(jeu)(l) !== "gris";
   return html`<div class="ecran">
-    <${Entete} jeu=${jeu} surtitre="Étape 2 sur 2 · en secret" titre=${html`Choisis ton <span>local</span>`} sous="Seul sur un local, tu l'as au prix affiché. À plusieurs, enchère en direct." etape=${3} />
-    <main class="contenu j-contenu">
-      <div class="j-rappel"><span>${icSecteur(jeu.moi.secteur)} ${NOMS_SECTEURS[jeu.moi.secteur] || ""}</span><span>🏦 ${euros(jeu.moi.treso)} + prêt ${euros(jeu.moi.pretMax)}</span></div>
-      <div class="j-tri">Trier :
-        <button type="button" class=${tri === "prix" ? "on" : ""} onClick=${() => setTri("prix")}>Prix, du plus cher</button>
-        <button type="button" class=${tri === "taille" ? "on" : ""} onClick=${() => setTri("taille")}>Surface, du plus grand</button></div>
-      ${ok.map((x) => html`<${CarteLocal} l=${x} jeu=${jeu} sel=${choix === x.id} onClick=${() => setChoix(x.id)} />`)}
-      ${non.length > 0 && html`<div class="j-sep">Pas adaptés à ton secteur</div>`}
-      ${non.map((x) => html`<${CarteLocal} l=${x} jeu=${jeu} desactive=${true} />`)}
-    </main>
-    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${!l || occupe} onClick=${() => agir("local", { local: choix })}>Valider ce local</button></div>
+    <${Entete} jeu=${jeu} surtitre="Choix secret · 2 sur 2" titre=${html`Choisis ton <span>local</span>`} sous="Seul dessus, il est à toi. À plusieurs, enchère en direct." />
+    <main class="contenu j-contenu" style="padding-top:8px;gap:10px"><${ChoixLocal} jeu=${jeu} locaux=${locaux} choix=${choix} setChoix=${setChoix} /></main>
+    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${!ok || occupe} onClick=${() => agir("local", { local: choix })}>Je veux celui-là</button></div>
   </div>`;
 }
 
@@ -238,12 +270,12 @@ function Repli({ code, jeu }) {
   const [choix, setChoix] = useState(null);
   const [agir, occupe] = useAgir(code);
   if (jeu.moi.local || !jeu.perdants.includes(jeu.moi.id)) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Repli" titre="Les perdants choisissent un autre local" etape=${3} /><${Attente} jeu=${jeu} texte="En attente des joueurs sans local" /></div>`;
-  const [ok, non] = listeTriee(jeu.locaux.filter((l) => !l.pris), "prix");
+  const locaux = triParPrix(jeu.locaux.filter((l) => !l.pris));
+  const l = locaux.find((x) => x.id === choix);
   return html`<div class="ecran">
-    <${Entete} jeu=${jeu} surtitre="Repli" titre=${html`Il te faut un <span>autre local</span>`} sous="Seuls les locaux libres restent, au prix affiché. Premier arrivé, premier servi." etape=${3} />
-    <main class="contenu j-contenu">${ok.map((x) => html`<${CarteLocal} l=${x} jeu=${jeu} sel=${choix === x.id} onClick=${() => setChoix(x.id)} />`)}
-      ${non.length > 0 && html`<div class="j-sep">Pas adaptés à ton secteur</div>`}${non.map((x) => html`<${CarteLocal} l=${x} jeu=${jeu} sel=${choix === x.id} onClick=${() => setChoix(x.id)} />`)}</main>
-    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${choix === null || occupe} onClick=${() => agir("repli", { local: choix })}>Prendre ce local</button></div>
+    <${Entete} jeu=${jeu} surtitre="Repli" titre=${html`Il te faut un <span>autre local</span>`} sous="Il reste ces locaux, au prix affiché. Premier arrivé, premier servi." />
+    <main class="contenu j-contenu" style="padding-top:8px;gap:10px"><${ChoixLocal} jeu=${jeu} locaux=${locaux} choix=${choix} setChoix=${setChoix} /></main>
+    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${!l || occupe} onClick=${() => agir("repli", { local: choix })}>Prendre ce local</button></div>
   </div>`;
 }
 
@@ -251,15 +283,18 @@ function Repli({ code, jeu }) {
 function Revelation({ code, jeu }) {
   const [agir, occupe] = useAgir(code);
   const moiPret = jeu.joueurs.find((j) => j.id === jeu.moi.id).pret;
-  const ordre = jeu.joueurs.filter((j) => j.id !== jeu.moi.id).concat(jeu.joueurs.filter((j) => j.id === jeu.moi.id));
+  const ordre = jeu.joueurs.filter((j) => j.id === jeu.moi.id).concat(jeu.joueurs.filter((j) => j.id !== jeu.moi.id));
+  const rue = ordre.map((j) => ({ nom: j.nom, secteur: j.secteur, enseigne: j.id === jeu.moi.id ? "Toi" : j.nom, m2: j.local ? j.local.m2 : 60, moi: j.id === jeu.moi.id }));
   return html`<div class="ecran">
-    <${Entete} jeu=${jeu} surtitre="Révélation" titre=${html`Les commerces <span>ouvrent</span>`} sous=${"Objectif : " + jeu.contexte.victoire.nom.toLowerCase()} etape=${4} />
-    <main class="contenu j-contenu">${ordre.map((j, k) => html`<div class=${"j-revel" + (j.id === jeu.moi.id ? " moi" : "")} style=${"animation-delay:" + k * .7 + "s"}>
-      <div class="h"><${Pastille} j=${j} /><div><b>${j.nom}</b><small>${j.profil}</small></div><span class="sect">${icSecteur(j.secteur)}</span></div>
-      <div>${j.local ? html`${j.local.rue} (${j.local.m2} m²)` : ""}</div>
-      <div class="j-chiffres"><span>Payé <b>${euros(j.paye || 0)}</b></span></div></div>`)}
+    <${Scene} jeu=${jeu} nuit=${jeu.nuit} pilules=${html`<span class="pil">Ouverture</span><span class="pil clair">${nomLieu(jeu.contexte.lieu)}</span>`}>
+      <${RueJoueurs} joueurs=${rue} nuit=${jeu.nuit} hauteur=${330} /></${Scene}>
+    <main class="panneau">
+      <h2 class="gros">Qui a ouvert quoi</h2>
+      ${ordre.map((j, k) => html`<div class=${"qui-ouvre apparait" + (j.id === jeu.moi.id ? " moi" : "")} style=${"animation-delay:" + k * .45 + "s"}>
+        <${Pastille} j=${j} /><div><b>${j.id === jeu.moi.id ? "Toi" : j.nom} · ${NOMS_SECTEURS[j.secteur] || ""}</b><small>${j.local ? j.local.rue + " · " + j.local.m2 + " m²" : ""} · ${j.profil}</small></div>
+        <div class="paye">payé<b>${euros(j.paye || 0)}</b></div></div>`)}
     </main>
-    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${moiPret || occupe} onClick=${() => agir("pret")}>${moiPret ? "En attente des autres" : "Créer mon commerce"}</button></div>
+    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${moiPret || occupe} onClick=${() => agir("pret")}>${moiPret ? "En attente des autres" : "Monter mon commerce"}</button></div>
   </div>`;
 }
 
@@ -276,33 +311,46 @@ export function estimer(est, gamme, prix, salaries) {
 export const Jauge = ({ x }) => html`<span class=${"j-jauge" + (x >= .97 ? " plein" : x < .6 ? " vide" : "")} role="img" aria-label=${"Rempli à " + Math.round(x * 100) + " %"}><i style=${"width:" + Math.round(Math.min(1, x) * 100) + "%"}></i></span>`;
 export const Points = ({ n }) => html`<span class="j-points" aria-label=${n + " sur 5"}>${[1, 2, 3, 4, 5].map((k) => html`<i class=${k <= n ? "on" : ""}></i>`)}</span>`;
 const IDEES = { restaurant: ["Le Petit Gueuleton", "Chez Nous Deux", "Bistrot du Coin"], boulangerie: ["Au Pain Doré", "La Mie Câline", "Le Fournil"], bar: ["Le Comptoir", "Happy Hour", "Le Dernier Verre"], coiffeur: ["Tif'Annie", "Hair Force One", "Coupe du Monde"], vetements: ["Fil Rouge", "Le Dressing", "Sape Comme Jamais"], sport: ["Muscle Factory", "Fit & Furious", "Body Atelier"], boite: ["Le Nuage", "Club Insomnie", "Le Sous-Sol"], bateaux: ["Cap Évasion", "Marin d'Eau Douce"], casino: ["Le Grand Jeu", "Le Tapis Vert"], tacos: ["Tacos Factory", "Gratiné Gang"], brasserie: ["La Mousse du Nord", "Houblon & Ch'ti"] };
+// Ce que la salle donnerait avec ces réglages : utile au dessin (clients dedans, file dehors)
+export function ambianceSalle(e, capaciteLocal) {
+  const demande = (e.min + e.max) / 2, servis = Math.min(demande, e.capacite);
+  return { remplissage: servis / Math.max(1, capaciteLocal), file: demande > e.capacite * 1.05 ? Math.min(6, Math.ceil((demande - e.capacite) / Math.max(1, e.capacite) * 8)) : 0 };
+}
+const GAMMES_TXT = { entree: ["€", "Petit prix", "beaucoup de monde, petite marge", "#2A9D8F"], milieu: ["€€", "Classique", "le juste milieu", "#B07A00"], premium: ["€€€", "Chic", "moins de monde, grosse marge", "#C8553D"] };
+const prixTxt = (n) => n >= 100 ? euros(n) : String(Math.round(n * 100) / 100).replace(".", ",") + " €";
 function Creation({ code, jeu }) {
   const est = jeu.estimations, s = jeu.moi.secteur;
   const [f, setF] = useState(() => ({ enseigne: (IDEES[s] || ["Mon commerce"])[0], gamme: "milieu", prix: Math.round((est.gammes.milieu.bande[0] + est.gammes.milieu.bande[1]) / 2), salaries: Math.max(1, Math.min(est.maxSalaries, Math.round(est.gammes.milieu.capaciteLocal / Math.max(1, est.gammes.milieu.parSalarie) * .6))), emprunt: 0 }));
+  const [emprunt, voirEmprunt] = useState(false);
   const [agir, occupe] = useAgir(code);
   if (jeu.maCreation) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Création" titre=${jeu.maCreation.enseigne} /><${Attente} jeu=${jeu} /></div>`;
   const g = est.gammes[f.gamme], e = estimer(est, f.gamme, f.prix, f.salaries);
+  const salle = ambianceSalle(e, g.capaciteLocal);
   const maj = (k, x) => setF((o) => ({ ...o, [k]: x }));
   const choisirGamme = (gm) => { const b = est.gammes[gm].bande; setF((o) => ({ ...o, gamme: gm, prix: Math.round((b[0] + b[1]) / 2 / est.gammes[gm].pas) * est.gammes[gm].pas })); };
+  const pas = (sens) => maj("prix", Math.min(g.bande[1], Math.max(g.bande[0], Math.round((f.prix + sens * g.pas) * 100) / 100)));
   return html`<div class="ecran">
-    <${Entete} jeu=${jeu} surtitre=${icSecteur(s) + " " + jeu.moi.local.rue + " · " + jeu.moi.local.m2 + " m²"} titre=${html`Monte ta <span>boîte</span>`} sous=${"Trésorerie : " + euros(jeu.moi.treso) + (jeu.moi.dette ? " · dette " + euros(jeu.moi.dette) : "")} />
-    <main class="contenu j-contenu">
-      <section class="j-bloc"><h2>Ton enseigne</h2>
-        <div class="j-enseigne"><input type="text" maxlength="30" value=${f.enseigne} onInput=${(ev) => maj("enseigne", ev.target.value)} aria-label="Nom de ton commerce" />
-          <button type="button" onClick=${() => { const l = IDEES[s] || []; maj("enseigne", l[(l.indexOf(f.enseigne) + 1) % l.length] || f.enseigne); }}>💡 Idée</button></div></section>
-      <section class="j-bloc"><h2>Ta gamme</h2>
-        <div class="choix-3">${Object.keys(est.gammes).map((gm) => html`<button type="button" class="choix" aria-pressed=${f.gamme === gm} onClick=${() => choisirGamme(gm)}>${NOMS_GAMMES[gm]}<span>${euros(est.gammes[gm].bande[0])} à ${euros(est.gammes[gm].bande[1])}</span></button>`)}</div></section>
-      <section class="j-bloc"><h2>Ton prix · ${est.unite}</h2>
-        <div class="carte j-curseur"><div class="val"><b>${euros(f.prix)}</b><small>entre ${e.min} et ${e.max} ${est.clients} intéressés<br />étude de marché ${est.precision}</small></div>
-          <input type="range" min=${g.bande[0]} max=${g.bande[1]} step=${g.pas} value=${f.prix} onInput=${(ev) => maj("prix", +ev.target.value)} aria-label="Prix" /></div></section>
-      <section class="j-bloc"><h2>Ton équipe</h2>
-        <div class="carte compteur"><button type="button" class="moins" disabled=${f.salaries <= 1} onClick=${() => maj("salaries", f.salaries - 1)} aria-label="Un salarié de moins">−</button>
-          <div style="text-align:center"><div class="nombre">${f.salaries}</div><div class="aide-petite">salarié${f.salaries > 1 ? "s" : ""} · max ${est.maxSalaries}</div></div>
-          <button type="button" class="plus" disabled=${f.salaries >= est.maxSalaries} onClick=${() => maj("salaries", f.salaries + 1)} aria-label="Un salarié de plus">+</button></div>
-        <div class="j-risque">Ton équipe peut servir ≈ ${e.capacite} ${est.clients} (ton local en accueille ≈ ${g.capaciteLocal}) · salaires ${euros(f.salaries * est.salaire)}/an</div></section>
-      <section class="j-bloc"><h2>Emprunt en plus</h2>
-        <div class="carte j-curseur"><div class="val"><b>${euros(f.emprunt)}</b><small>sur ${euros(jeu.moi.pretMax)} possibles</small></div>
-          <input type="range" min="0" max=${Math.floor(jeu.moi.pretMax / 5000) * 5000} step="5000" value=${f.emprunt} onInput=${(ev) => maj("emprunt", +ev.target.value)} aria-label="Emprunt" /></div></section>
+    <${Scene} jeu=${jeu} pilules=${html`<span class="pil">${NOMS_SECTEURS[s] || ""} · ${jeu.moi.local.m2} m²</span>`}>
+      <${Vitrine} secteur=${s} gamme=${f.gamme} enseigne=${f.enseigne} salaries=${f.salaries} m2=${jeu.moi.local.m2} nuit=${jeu.nuit} remplissage=${salle.remplissage} file=${salle.file} hauteur=${250} /></${Scene}>
+    <main class="panneau">
+      <label style="display:flex;flex-direction:column;gap:6px"><span class="etiq">TON ENSEIGNE</span>
+        <span class="enseigne-champ"><input type="text" maxlength="30" value=${f.enseigne} onInput=${(ev) => maj("enseigne", ev.target.value)} aria-label="Nom de ton commerce" />
+          <button type="button" aria-label="Une idée de nom" onClick=${() => { const l = IDEES[s] || []; maj("enseigne", l[(l.indexOf(f.enseigne) + 1) % l.length] || f.enseigne); }}>💡</button></span></label>
+      <div><div class="etiq" style="margin-bottom:6px">TA GAMME</div>
+        <div class="gammes">${Object.keys(est.gammes).map((gm) => { const [sym, nom, txt, c] = GAMMES_TXT[gm]; return html`<button type="button" aria-pressed=${f.gamme === gm} onClick=${() => choisirGamme(gm)}>
+          <span class="sym" style=${"color:" + c}>${sym}</span><b>${nom}</b><span>${prixTxt(est.gammes[gm].bande[0])} à ${prixTxt(est.gammes[gm].bande[1])}<br />${txt}</span></button>`; })}</div></div>
+      <div class="duo">
+        <div class="reglette"><span class="etiq">PRIX · ${est.unite.toUpperCase()}</span>
+          <span class="ligne"><button type="button" aria-label="Moins cher" disabled=${f.prix <= g.bande[0]} onClick=${() => pas(-1)}>−</button><b>${prixTxt(f.prix)}</b><button type="button" class="plus" aria-label="Plus cher" disabled=${f.prix >= g.bande[1]} onClick=${() => pas(1)}>+</button></span>
+          <input type="range" min=${g.bande[0]} max=${g.bande[1]} step=${g.pas} value=${f.prix} onInput=${(ev) => maj("prix", +ev.target.value)} aria-label="Prix" />
+          <span>entre ${e.min} et ${e.max} ${est.clients} intéressés · étude ${est.precision}</span></div>
+        <div class="reglette"><span class="etiq">TON ÉQUIPE</span>
+          <span class="ligne"><button type="button" aria-label="Un salarié de moins" disabled=${f.salaries <= 1} onClick=${() => maj("salaries", f.salaries - 1)}>−</button><b>${f.salaries}</b><button type="button" class="plus" aria-label="Un salarié de plus" disabled=${f.salaries >= est.maxSalaries} onClick=${() => maj("salaries", f.salaries + 1)}>+</button></span>
+          <span>servent environ ${e.capacite} ${est.clients} (ton local : ${g.capaciteLocal})<br />${euros(f.salaries * est.salaire)} de salaires par an</span></div>
+      </div>
+      <div style="font-size:13px;color:var(--encre-2);text-align:center">Trésorerie : <b style="color:var(--encre)">${euros(jeu.moi.treso)}</b>${jeu.moi.dette ? " · dette " + euros(jeu.moi.dette) : ""} · emprunt en plus : <button type="button" class="passer" style="min-height:0;padding:0" onClick=${() => voirEmprunt(!emprunt)}>${f.emprunt ? euros(f.emprunt) : "aucun"}</button></div>
+      ${emprunt && html`<div class="reglette"><span class="etiq">EMPRUNT EN PLUS · ${euros(f.emprunt)} sur ${euros(jeu.moi.pretMax)}</span>
+        <input type="range" min="0" max=${Math.floor(jeu.moi.pretMax / 5000) * 5000} step="5000" value=${f.emprunt} onInput=${(ev) => maj("emprunt", +ev.target.value)} aria-label="Emprunt" /></div>`}
     </main>
     <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${occupe || !f.enseigne.trim()} onClick=${() => agir("creation", f)}>Ouvrir mon commerce</button></div>
   </div>`;

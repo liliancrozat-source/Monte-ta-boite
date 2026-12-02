@@ -1,26 +1,29 @@
 /* Style « mélange clair » validé sur les maquettes : papier crème, en-tête bleu nuit, accent doré. */
 :root {
-  --papier: #F4F1E8;
-  --papier-2: #FBF9F3;
+  --papier: #FFF8EE;
+  --papier-2: #FFFDF8;
   --carte: #FFFFFF;
-  --trait: #E2DCCB;
-  --trait-2: #EFEADD;
-  --nuit: #14213D;
-  --nuit-2: #1D2C50;
-  --nuit-3: #2A3B66;
-  --nuit-trait: #22304F;
-  --or: #E3B04B;
-  --vert: #1F8A57;
-  --vert-vif: #5FDC9A;
-  --rouge-vif: #FF8A7A;
-  --rouge: #C23B46;
-  --encre: #14213D;
-  --encre-2: #5B6478;
-  --sur-nuit: #F4F1E8;
-  --sur-nuit-2: #C7CEE0;
-  --titre: "Space Grotesk", Inter, system-ui, sans-serif;
+  --trait: #E8DED0;
+  --trait-2: #F3EBDD;
+  --nuit: #1E1B2E;
+  --nuit-2: #2D2940;
+  --nuit-3: #3E3856;
+  --nuit-trait: #2D2940;
+  --or: #F2B134;
+  --vert: #1E7A52;
+  --vert-vif: #7BE0A8;
+  --rouge-vif: #FF9C8F;
+  --rouge: #B23A26;
+  --brique: #C8553D;
+  --sarcelle: #2A9D8F;
+  --ciel: #BFE0F0;
+  --encre: #1E1B2E;
+  --encre-2: #5A5468;
+  --sur-nuit: #FFF8EE;
+  --sur-nuit-2: #CFC8D8;
+  --titre: "Bricolage Grotesque", Inter, system-ui, sans-serif;
   --texte: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --mono: Inter, system-ui, sans-serif;
   --haut: env(safe-area-inset-top, 0px);
   --bas: env(safe-area-inset-bottom, 0px);
   color-scheme: light;
@@ -341,3 +344,176 @@ a { color: inherit; }
 .j-confirmer .btn { min-height: 44px; font-size: 14px; }
 .j-bandeau { position: sticky; top: 0; z-index: 20; background: var(--or); color: var(--nuit); padding: calc(10px + var(--haut)) 16px 10px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
 .j-bandeau .btn { min-height: 44px; font-size: 14px; }
+
+/* ================= Style « vitrine vivante » ================= */
+.surtitre { font-family: var(--texte); font-weight: 700; letter-spacing: .04em; }
+.btn { font-family: var(--titre); font-weight: 800; font-size: 17px; border-radius: 18px; transition: transform .08s ease, box-shadow .08s ease; }
+.btn-plein { background: var(--brique); color: #fff; border: 3px solid var(--nuit); box-shadow: 5px 5px 0 var(--nuit); }
+.btn-plein:active:not(:disabled) { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--nuit); }
+.btn-contour { background: #fff; color: var(--nuit); border: 3px solid var(--nuit); box-shadow: 3px 3px 0 var(--nuit); font-weight: 800; }
+.btn-contour:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--nuit); }
+.btn:disabled { opacity: .5; box-shadow: none; }
+.choix { border: 2px solid var(--trait); }
+.choix[aria-pressed="true"] { background: #FFF4D6; color: var(--nuit); border: 3px solid var(--nuit); box-shadow: 3px 3px 0 var(--nuit); }
+.choix[aria-pressed="true"] span { color: var(--encre-2); }
+.compteur .moins { border: 2px solid var(--nuit); background: var(--papier); }
+.compteur .plus { background: var(--nuit); }
+.compteur button:active:not(:disabled) { transform: translate(2px, 2px); }
+.code-lettres span { box-shadow: 3px 3px 0 var(--or); }
+.pied { background: linear-gradient(to bottom, rgba(255,248,238,0), var(--papier) 28%); }
+
+/* en-tête des écrans sans illustration */
+.j-entete { background: var(--papier); color: var(--encre); border-radius: 0; padding: calc(14px + var(--haut)) 18px 6px; }
+.j-entete > .surtitre { display: inline-block; max-width: calc(100% - 150px); background: var(--nuit); color: var(--sur-nuit); border-radius: 999px; padding: 7px 12px; font-size: 12.5px; text-transform: none; letter-spacing: 0; }
+.j-entete h1 { font-size: 27px; font-weight: 800; margin-top: 12px; padding-right: 0; }
+.j-entete h1 span { border-bottom: 0; background: linear-gradient(transparent 62%, var(--or) 62%); }
+.j-entete p { color: var(--encre-2); }
+.j-etapes i { background: var(--trait); }
+.j-etapes i.fait { background: var(--nuit); }
+.j-chrono, .j-pastille { position: absolute; top: calc(14px + var(--haut)); right: 58px !important; font-family: var(--texte); font-weight: 700; font-size: 13px; background: var(--nuit); color: var(--sur-nuit); border-radius: 999px; padding: 7px 12px; }
+.j-chrono.urgent { background: var(--brique); }
+.j-chrono.critique { background: var(--brique); animation: j-pulse .8s ease-in-out infinite; }
+@keyframes j-pulse { 50% { transform: scale(1.12); } }
+.j-menu { top: calc(10px + var(--haut)); }
+.j-menu .j-son { color: var(--encre); background: #fff; border: 2px solid var(--nuit); width: 38px; height: 38px; }
+.scene .j-menu .j-son { background: var(--papier); }
+
+/* écrans illustrés : la scène en haut, le panneau crème par-dessus */
+.scene { position: relative; flex-shrink: 0; overflow: hidden; background: var(--ciel); }
+.scene > svg { display: block; width: 100%; height: auto; }
+.scene .pilules { position: absolute; top: calc(12px + var(--haut)); left: 14px; right: 58px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.scene .j-chrono { position: static; }
+.pil { background: var(--nuit); color: var(--sur-nuit); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
+.pil.clair { background: var(--papier); color: var(--nuit); }
+.pil.jaune { background: var(--or); color: var(--nuit); }
+.pil.fin { margin-left: auto; }
+.panneau { position: relative; margin-top: -24px; background: var(--papier); border-radius: 24px 24px 0 0; padding: 18px max(18px, env(safe-area-inset-right)) 24px max(18px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.panneau h2.gros { font-family: var(--titre); font-weight: 800; font-size: 23px; line-height: 1.12; margin: 0; text-wrap: balance; }
+.panneau .sous { font-size: 13.5px; color: var(--encre-2); margin: -6px 0 0; }
+.bulle-scene { position: absolute; background: #fff; border-radius: 12px 12px 2px 12px; font-size: 12.5px; font-weight: 700; padding: 6px 10px; box-shadow: 0 2px 0 var(--nuit); }
+.etiq-scene { position: absolute; background: var(--nuit); color: var(--sur-nuit); font-size: 12px; font-weight: 600; border-radius: 8px; padding: 5px 8px; display: flex; gap: 6px; align-items: center; }
+
+/* cartes chunky */
+.bloc-fort { background: #fff; border: 3px solid var(--nuit); border-radius: 18px; box-shadow: 5px 5px 0 var(--nuit); padding: 14px; }
+.j-ligne, .j-local, .j-attrib, .j-rang, .j-tuiles div, .j-reglage, .carte { border-radius: 14px; }
+.j-ligne .et, .j-sep, .j-bloc > h2, .j-tuiles small, .j-revelation .type, .badge { font-family: var(--texte); font-weight: 700; letter-spacing: .05em; }
+.j-bloc > h2 { font-size: 12px; color: var(--encre-2); }
+.j-bloc > h2 i { background: var(--brique); }
+.j-choix { border: 2px solid var(--trait); }
+.j-choix.sel, .j-opt.sel { border: 3px solid var(--nuit); box-shadow: 3px 3px 0 var(--nuit); background: #FFF4D6; }
+.j-choix b { font-weight: 800; }
+.j-opt { border: 2px solid var(--trait); }
+.j-points i.on { background: var(--brique); }
+.j-ench { background: var(--nuit); border: 3px solid var(--nuit); box-shadow: 5px 5px 0 var(--or); }
+.j-ench .prix { font-family: var(--titre); font-weight: 800; }
+.j-defi { background: var(--nuit); border-radius: 16px; box-shadow: 4px 4px 0 var(--brique); }
+.j-rappel span { background: var(--nuit); }
+.j-av { border: 2px solid var(--papier); }
+
+/* départ : les tirages se dévoilent un par un */
+.tirage { opacity: 0; transform: translateY(10px) rotate(-1deg); }
+.tirage.vu { opacity: 1; transform: none; transition: opacity .35s ease, transform .35s cubic-bezier(.2,1.4,.4,1); }
+.objectif { position: absolute; left: 14px; top: calc(58px + var(--haut)); right: 90px; background: var(--papier); border: 3px solid var(--nuit); border-radius: 14px; box-shadow: 4px 4px 0 var(--nuit); padding: 8px 12px; }
+.objectif small { display: block; font-size: 11.5px; font-weight: 700; color: var(--encre-2); letter-spacing: .04em; }
+.objectif b { display: block; font-family: var(--titre); font-weight: 800; font-size: 19px; line-height: 1.15; }
+.objectif span { display: block; font-size: 12px; color: var(--encre-2); margin-top: 2px; }
+.jauges4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center; font-size: 11.5px; color: var(--encre-2); }
+.jauges4 .j-points { justify-content: center; margin-top: 3px; }
+.deux-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.deux-cartes > div { background: #fff; border: 2px solid var(--nuit); border-radius: 14px; padding: 10px; min-width: 0; }
+.deux-cartes small { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; }
+.deux-cartes b { display: block; font-size: 15px; }
+.deux-cartes span { display: block; font-size: 12.5px; color: var(--encre-2); }
+.carte-profil { display: flex; gap: 12px; align-items: center; background: var(--nuit); color: var(--sur-nuit); border-radius: 16px; padding: 12px; box-shadow: 4px 4px 0 var(--brique); }
+.carte-profil small { color: var(--or); font-weight: 700; font-size: 11.5px; letter-spacing: .04em; }
+.carte-profil b { display: block; font-family: var(--titre); font-weight: 800; font-size: 18px; }
+.carte-profil span { display: block; font-size: 12.5px; color: var(--sur-nuit-2); }
+.ligne-treso { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.noms { display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
+.noms span { color: #fff; border-radius: 999px; padding: 5px 10px; }
+.passer { border: 0; background: none; color: var(--encre-2); font-size: 13px; font-weight: 600; text-decoration: underline; min-height: 40px; align-self: center; }
+
+/* choix du local : la rue, puis les fiches qu'on fait glisser */
+.rue-locaux { display: block; width: 100%; height: auto; }
+.rl-local { transition: opacity .2s; }
+.fiches { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px 18px 10px; margin: 0 -18px; }
+.fiches::-webkit-scrollbar { display: none; }
+.fiche { flex: 0 0 calc(100% - 8px); scroll-snap-align: center; background: #fff; border: 3px solid var(--nuit); border-radius: 18px; box-shadow: 5px 5px 0 var(--nuit); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.fiche.hors { border-color: #A9A2B5; box-shadow: 5px 5px 0 #A9A2B5; }
+.fiche .h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fiche .h b { font-family: var(--titre); font-size: 18px; font-weight: 800; }
+.fiche .trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.fiche .trois div { background: var(--papier); border-radius: 10px; padding: 6px 4px; font-size: 14px; }
+.fiche .trois small { display: block; font-size: 11.5px; color: var(--encre-2); }
+.fiche .passage { color: var(--brique); }
+.points-nav { display: flex; justify-content: center; gap: 6px; padding-top: 4px; }
+.points-nav i { width: 6px; height: 6px; border-radius: 3px; background: #CFC5B5; transition: width .2s; }
+.points-nav i.on { width: 18px; background: var(--nuit); }
+.j-tags .tag { font-weight: 600; }
+.j-tags .plus { background: #DDF0E6; color: #1E6B4E; }
+.j-tags .moins { background: #F9E0DA; color: #A23A28; }
+.j-tags .emp { background: #FBE9C2; color: #7A5300; }
+
+/* création */
+.vitrine { display: block; width: 100%; height: auto; }
+.enseigne-champ { display: flex; gap: 8px; }
+.enseigne-champ input { flex: 1; min-width: 0; height: 48px; border: 3px solid var(--nuit); border-radius: 14px; padding: 0 12px; font-family: var(--titre); font-weight: 800; font-size: 18px; background: #fff; }
+.enseigne-champ button { width: 48px; height: 48px; border: 3px solid var(--nuit); border-radius: 14px; background: var(--or); box-shadow: 3px 3px 0 var(--nuit); font-size: 18px; }
+.enseigne-champ button:active { transform: translate(3px, 3px); box-shadow: none; }
+.etiq { font-size: 12px; font-weight: 700; color: var(--encre-2); letter-spacing: .04em; }
+.gammes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gammes button { border: 2px solid #CFC5B5; border-radius: 14px; background: #fff; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gammes button .sym { font-family: var(--titre); font-weight: 800; font-size: 20px; }
+.gammes button b { font-size: 13px; }
+.gammes button span { font-size: 11.5px; color: var(--encre-2); line-height: 1.3; text-align: center; }
+.gammes button[aria-pressed="true"] { border: 3px solid var(--nuit); background: #FFF4D6; box-shadow: 3px 3px 0 var(--nuit); }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.reglette { background: #fff; border: 2px solid var(--nuit); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.reglette .ligne { display: flex; align-items: center; justify-content: space-between; }
+.reglette .ligne b { font-family: var(--titre); font-weight: 800; font-size: 23px; }
+.reglette .ligne button { width: 36px; height: 36px; border: 2px solid var(--nuit); border-radius: 10px; background: var(--papier); font-weight: 800; font-size: 18px; }
+.reglette .ligne button.plus { background: var(--nuit); color: #fff; }
+.reglette .ligne button:active:not(:disabled) { transform: translate(2px, 2px); }
+.reglette .ligne button:disabled { opacity: .35; }
+.reglette > span { font-size: 11.5px; color: var(--encre-2); line-height: 1.35; }
+.reglette input[type=range] { width: 100%; accent-color: var(--brique); }
+
+/* révélation et bilan : la rue des joueurs */
+.rue-joueurs { display: block; width: 100%; height: auto; }
+.rj-monte { transform-box: fill-box; transform-origin: 50% 100%; animation: rj-monte .6s cubic-bezier(.2,1.3,.4,1) both; }
+@keyframes rj-monte { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.qui-ouvre { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--trait); border-radius: 14px; padding: 10px 12px; }
+.qui-ouvre.moi { border: 2px solid var(--or); }
+.qui-ouvre > div { flex: 1; min-width: 0; }
+.qui-ouvre small { display: block; font-size: 12.5px; color: var(--encre-2); }
+.qui-ouvre .paye { text-align: right; font-size: 12px; color: var(--encre-2); }
+.qui-ouvre .paye b { display: block; font-size: 15px; font-weight: 800; color: var(--encre); }
+
+/* année : la carte du moment fort */
+.carte-moment { position: relative; margin: 4px 6px 6px 0; }
+.carte-moment::before { content: ""; position: absolute; inset: 8px -6px -6px 12px; background: #E9DFCF; border: 3px solid var(--nuit); border-radius: 18px; transform: rotate(2.5deg); }
+.carte-moment > div { position: relative; background: #fff; border: 3px solid var(--nuit); border-radius: 18px; box-shadow: 5px 5px 0 var(--nuit); transform: rotate(-1deg); overflow: hidden; }
+.carte-moment .bandeau-carte { background: var(--brique); color: #fff; font-family: var(--titre); font-weight: 800; font-size: 12px; letter-spacing: .08em; padding: 6px 12px; display: flex; justify-content: space-between; }
+.carte-moment.affaire .bandeau-carte { background: var(--sarcelle); }
+.carte-moment .corps { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.carte-moment h3 { font-family: var(--titre); font-weight: 800; font-size: 18px; line-height: 1.15; margin: 0; }
+.carte-moment p { margin: 0; font-size: 14px; color: var(--encre-2); }
+.carte-moment.entre > div { animation: carte-entre .55s cubic-bezier(.2,1.3,.4,1) both; }
+@keyframes carte-entre { from { transform: rotate(-12deg) translateY(30px); opacity: 0; } to { transform: rotate(-1deg); opacity: 1; } }
+
+/* bilan de nuit */
+.scene.nuit { background: #22203A; }
+.carte-nuit { background: var(--nuit); color: var(--sur-nuit); border-radius: 16px; padding: 12px 14px; }
+.chiffre-defile { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .tirage { opacity: 1; transform: none; }
+  .rj-monte, .carte-moment.entre > div, .j-chrono.critique { animation: none; }
+  .btn, .rl-local { transition: none; }
+}
+.apparait { opacity: 0; animation: j-entre .5s ease forwards; }
+.rue-locaux { margin: 0 -20px; width: calc(100% + 40px); max-width: none; }
+.reglette .ligne b { font-size: 20px; }
+.objectif { top: calc(56px + var(--haut)); }
+@media (prefers-reduced-motion: reduce) { .apparait { animation: none; opacity: 1; } }
+.j-tuiles b .chiffre-defile, .j-rang .val .chiffre-defile { display: inline; font-size: inherit; color: inherit; }
+.j-tuiles b { font-size: 21px; }
