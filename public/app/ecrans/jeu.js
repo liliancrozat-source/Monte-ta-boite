@@ -136,7 +136,7 @@ function Contexte({ code, jeu, suite }) {
   const [titre, detail] = objectif(jeu);
   const taux = String(Math.round(m.taux * 1000) / 10).replace(".", ",");
   return html`<div class="ecran" onClick=${() => vu < 6 && setVu(9)}>
-    <${Scene} jeu=${jeu} chrono=${vu >= 6} pilules=${html`<span class="pil">${jeu.duree} années · ${jeu.joueurs.length} joueurs</span>`}
+    <${Scene} jeu=${jeu} nuit=${jeu.nuit} chrono=${vu >= 6} pilules=${html`<span class="pil">${jeu.duree} années · ${jeu.joueurs.length} joueurs</span>`}
       apres=${html`<div class=${"objectif " + cl(0)}><small>POUR GAGNER</small><b>${titre}</b><span>${detail}</span></div>`}>
       <${Quartier} ville=${c.lieu.ville} nuit=${jeu.nuit} hauteur=${250} /></${Scene}>
     <main class="panneau">
@@ -330,7 +330,7 @@ function Creation({ code, jeu }) {
   const choisirGamme = (gm) => { const b = est.gammes[gm].bande; setF((o) => ({ ...o, gamme: gm, prix: Math.round((b[0] + b[1]) / 2 / est.gammes[gm].pas) * est.gammes[gm].pas })); };
   const pas = (sens) => maj("prix", Math.min(g.bande[1], Math.max(g.bande[0], Math.round((f.prix + sens * g.pas) * 100) / 100)));
   return html`<div class="ecran">
-    <${Scene} jeu=${jeu} pilules=${html`<span class="pil">${NOMS_SECTEURS[s] || ""} · ${jeu.moi.local.m2} m²</span>`}>
+    <${Scene} jeu=${jeu} nuit=${jeu.nuit} pilules=${html`<span class="pil">${NOMS_SECTEURS[s] || ""} · ${jeu.moi.local.m2} m²</span>`}>
       <${Vitrine} secteur=${s} gamme=${f.gamme} enseigne=${f.enseigne} salaries=${f.salaries} m2=${jeu.moi.local.m2} nuit=${jeu.nuit} remplissage=${salle.remplissage} file=${salle.file} hauteur=${250} /></${Scene}>
     <main class="panneau">
       <label style="display:flex;flex-direction:column;gap:6px"><span class="etiq">TON ENSEIGNE</span>

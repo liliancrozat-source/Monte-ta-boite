@@ -518,3 +518,13 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) { .apparait { animation: none; opacity: 1; } }
 .j-tuiles b .chiffre-defile, .j-rang .val .chiffre-defile { display: inline; font-size: inherit; color: inherit; }
 .j-tuiles b { font-size: 21px; }
+
+/* Bande pleine sous la barre d'état : iOS prend sa couleur au lieu de flouter le contenu qui passe dessous */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--fond-haut, var(--nuit)); z-index: 50; pointer-events: none; }
+html:has(.j-entete) { --fond-haut: var(--papier); }
+html:has(.scene .vitrine), html:has(.scene .quartier), html:has(.scene .rue-locaux) { --fond-haut: #BFE0F0; }
+html:has(.scene.nuit .vitrine), html:has(.scene.nuit .quartier) { --fond-haut: #2B2850; }
+html:has(.scene .rue-joueurs) { --fond-haut: #FDE2B8; }
+html:has(.scene.nuit .rue-joueurs) { --fond-haut: #22203A; }
+html:has(.j-bandeau) { --fond-haut: var(--or); }
+.deux .btn { padding: 0 10px; font-size: 16px; white-space: nowrap; }
