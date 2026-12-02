@@ -528,3 +528,10 @@ html:has(.scene .rue-joueurs) { --fond-haut: #FDE2B8; }
 html:has(.scene.nuit .rue-joueurs) { --fond-haut: #22203A; }
 html:has(.j-bandeau) { --fond-haut: var(--or); }
 .deux .btn { padding: 0 10px; font-size: 16px; white-space: nowrap; }
+/* iOS récent floute toujours la zone sous la barre d'état : on y met un fond uni de la bonne couleur
+   et on descend le contenu pour que rien d'utile ne passe dessous */
+html { background: var(--fond-haut, var(--nuit)); }
+.entete { padding-top: calc(var(--haut) + 22px); }
+.j-entete { padding-top: calc(22px + var(--haut)); }
+.scene .pilules, .j-menu, .j-chrono, .j-pastille { margin-top: 22px; }
+.objectif { margin-top: 22px; }
