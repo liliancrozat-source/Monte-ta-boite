@@ -535,3 +535,4 @@ html { background: var(--fond-haut, var(--nuit)); }
 .j-entete { padding-top: calc(22px + var(--haut)); }
 .scene .pilules, .j-menu, .j-chrono, .j-pastille { margin-top: 22px; }
 .objectif { margin-top: 22px; }
+.scene .pilules .j-chrono { margin-top: 0; }
