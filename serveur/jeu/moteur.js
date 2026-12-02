@@ -33,6 +33,10 @@ function creerPartie(graine, joueurs, options = {}) {
   const etat = {
     version: 1, graine: String(graine), duree: options.duree || 5, classe: !!options.classe,
     annee: 0, phase: "secteur", contexte, tendances: {}, locaux: [], joueurs: {}, historique: [],
+    options: { coups: !!options.coups },
+    // le grand événement de la ville tombe une fois, la même année pour tous
+    anneeEvenement: 2 + Math.floor(h.nombre() * Math.max(1, Math.min(3, (options.duree || 5) - 2))),
+    creances: [], partenariats: [],
   };
   for (const s of Object.keys(contexte.gouts)) etat.tendances[s] = 1;
   joueurs.forEach((j, i) => {
@@ -42,7 +46,7 @@ function creerPartie(graine, joueurs, options = {}) {
       id: j.id, nom: j.nom, bot: !!j.bot, profil: p.id,
       treso, dette: 0, pretMax: arrondi(treso * plafondPret(etat, p), 1000),
       secteur: null, local: null, gamme: null, prix: null, salaries: 0,
-      note: D.REGLAGES.noteDepart, renov: 0, innovations: [], faillites: 0,
+      note: D.REGLAGES.noteDepart, renov: 0, innovations: [], faillites: 0, equipe: [], momentsVus: [], coupsTentes: 0,
       caCumule: 0, resultats: [], pretsAccordes: 0, enseigne: null,
     };
   });
@@ -57,7 +61,7 @@ const profilDe = (j) => D.PROFILS.find((p) => p.id === j.profil);
 const regleDe = (etat) => D.REGLES.find((r) => r.id === etat.contexte.regle);
 const climatDe = (etat) => D.CLIMATS.find((c) => c.id === etat.contexte.climat);
 const banqueDe = (etat) => D.BANQUES.find((b) => b.id === etat.contexte.banque);
-const tauxDe = (etat, j) => Math.max(.01, banqueDe(etat).taux + (profilDe(j).effets.taux || 0));
+const tauxDe = (etat, j) => Math.max(.01, banqueDe(etat).taux + (profilDe(j).effets.taux || 0) - (j.remiseTaux || 0));
 
 // ---------- Locaux ----------
 const ATOUTS = [
@@ -135,6 +139,7 @@ function creerCommerce(etat, joueurId, { enseigne, gamme, prix, salaries, emprun
   j.salaries = borne(Math.round(salaries), 0, maxSalaries(j));
   const e = Math.min(Math.max(0, emprunt), j.pretMax);
   j.dette += e; j.treso += e; j.pretMax -= e;
+  require("./contenu").ajusterEquipe(flux(etat.graine, "equipe", 0, joueurId), j);
 }
 const maxSalaries = (j) => Math.max(1, Math.min(50, Math.ceil(j.local.m2 * D.SECTEURS[j.secteur].dens / D.SECTEURS[j.secteur].prod * 1.3) + 1));
 
@@ -169,7 +174,7 @@ function estimer(etat, j, r = {}, mods = {}) {
     s.base, Math.pow(lieu.affluence, .7), touristes, ctx.gouts[j.secteur] || 1, etat.tendances[j.secteur] || 1,
     regle.affluence, (regle.secteurs || {})[j.secteur], climat.affluence, (climat.secteurs || {})[j.secteur],
     gammeMult, part, concurrence, [.8, 1, 1.2][l.passage - 1], atout && (!atout.pour || atout.pour.includes(j.secteur)) && atout.clients || 1, defaut && defaut.clients || 1,
-    Math.pow(j.note / D.REGLAGES.noteDepart, 1.5), Math.pow(1.04, j.renov), marketing, mods.clients,
+    Math.pow(j.note / D.REGLAGES.noteDepart, 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1,
   );
   for (const i of j.innovations) if (i.reussie && i.clients) demande *= i.clients;
   if (an === 1) demande *= s.demarrage; else if (an === 2 && s.demarrage < 1) demande *= (1 + s.demarrage) / 2;
@@ -212,6 +217,8 @@ function jouerExercice(etat, decisions = {}) {
     }
     if (d.emprunt > 0) { const e = Math.min(d.emprunt, j.pretMax); j.dette += e; j.treso += e; j.pretMax -= e; }
 
+    if (d.demenagement) { j.local = { ...d.demenagement.local }; cout += d.demenagement.frais; mods.ca = (mods.ca || 1) * .96; }
+
     // action de l'année
     const action = D.ACTIONS[d.action] || D.ACTIONS.rien;
     cout += action.cout;
@@ -223,8 +230,8 @@ function jouerExercice(etat, decisions = {}) {
 
     const e = estimer(etat, j, {}, mods);
     const couts = climat.couts || 1;
-    const achats = e.ca * s.achats * (prof.achats || 1) * couts * (j.gamme === "entree" ? .92 : j.gamme === "premium" ? 1.12 : 1);
-    const salaires = j.salaries * s.salaire * (prof.salaires || 1) * couts;
+    const achats = e.ca * s.achats * (prof.achats || 1) * couts * (j.gamme === "entree" ? .92 : j.gamme === "premium" ? 1.12 : 1) * (mods.achats || 1);
+    const salaires = j.salaries * s.salaire * (prof.salaires || 1) * couts + (j.surcoutSalaires || 0);
     const loyer = j.local.loyerMois * 12 * (prof.loyer || 1) * Math.pow(1 + ((defautDe(j.local) || {}).loyerParAn || 0), an - 1);
     const fixe = s.fixe * (prof.fixe || 1) * couts + (regle.fixe || 0);
     const taux = tauxDe(etat, j);

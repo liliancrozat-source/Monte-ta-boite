@@ -1,0 +1,315 @@
+// Contenu annuel : moments forts, affaires du quartier, innovations, partenariats, coups en douce, défis.
+// Chaque élément est une petite mécanique : un réglage (curseur ou choix), un risque affiché, un résultat révélé.
+// Tout le hasard vient du flux « h » fourni par le moteur : les probabilités affichées sont exactement celles tirées.
+
+const D = require("./donnees");
+const borne = (x, a, b) => Math.max(a, Math.min(b, x));
+const arrondi = (x, pas) => Math.round(x / pas) * pas;
+const euros = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(n)).replace(/\s/g, " ") + " €";
+const pct = (x) => Math.round(x * 100) + " %";
+
+// Échelle d'un commerce : sert à proportionner les montants (un séminaire ne pèse pas pareil pour un coiffeur et un casino).
+const echelle = (ctx) => Math.max(.4, (ctx.dernier ? ctx.dernier.ca : 400000) / 500000);
+
+const PRENOMS = ["Karim", "Léa", "Samuel", "Inès", "Hugo", "Chloé", "Yanis", "Manon", "Théo", "Sofia", "Nadia", "Lucas", "Emma", "Rayan", "Jade", "Malik", "Camille", "Bilal", "Zoé", "Enzo", "Lina", "Nathan", "Sarah", "Mehdi"];
+const TRAITS = ["efficace", "caractériel", "fidèle", "rapide", "bavard", "perfectionniste", "toujours en retard", "adoré des clients", "ambitieux", "discret"];
+
+// ======================= Moments forts =======================
+// preparer(h, ctx) renvoie les paramètres affichés au joueur, dont le « controle » :
+//   { type: "curseur", min, max, pas, defaut, unite }  ou  { type: "choix", options: [{ id, nom, detail }], defaut }
+// risque(p, v) donne la probabilité affichée pour une valeur (le client la lit dans p.table, précalculée).
+// resoudre(h, ctx, p, v) renvoie { mods, ok, titre, texte } ; mods s'ajoute aux calculs de l'année.
+const MOMENTS = {
+  augmentation: {
+    si: (ctx) => ctx.j.equipe && ctx.j.equipe.length > 0,
+    preparer: (h, ctx) => {
+      const p = h.choisir(ctx.j.equipe);
+      const demande = arrondi(h.entre(120, 300), 10);
+      return { qui: p.nom, trait: p.trait, demande, titre: `${p.nom} veut une augmentation`,
+        texte: `${p.nom} (${p.trait}) demande ${euros(demande)} de plus par mois. Tu peux lui en donner moins.`,
+        controle: { type: "curseur", min: 0, max: demande, pas: 10, defaut: demande, unite: "€ par mois" } };
+    },
+    risque: (p, v) => borne(.05 + (1 - v / p.demande) * .75, .05, .8),
+    info: (p, v) => `Risque de départ : ${pct(MOMENTS.augmentation.risque(p, v))}. Remplacement : environ 4 000 € et 2 mois en sous-effectif.`,
+    resoudre: (h, ctx, p, v) => {
+      ctx.j.surcoutSalaires = (ctx.j.surcoutSalaires || 0) + v * 12 * 1.45;
+      if (h.proba(MOMENTS.augmentation.risque(p, v))) {
+        remplacer(h, ctx.j, p.qui);
+        return { mods: { cout: 4000, capacite: .92 }, ok: false, titre: `${p.qui} démissionne`, texte: "Recrutement d'un remplaçant : 4 000 € et deux mois en sous-effectif." };
+      }
+      return { mods: {}, ok: true, titre: `${p.qui} reste`, texte: v < p.demande ? "Il râle un peu, mais il signe." : "Ravi, et toute l'équipe l'a su." };
+    },
+  },
+
+  voisins: {
+    secteurs: ["bar", "boite", "tacos", "brasserie", "restaurant"],
+    preparer: () => ({ titre: "Les voisins se plaignent du bruit", texte: "Une pétition circule dans l'immeuble. À quelle heure tu fermes cette année ?",
+      controle: { type: "curseur", min: 22, max: 26, pas: 1, defaut: 23, unite: "heure" } }),
+    risque: (p, v) => [0, .05, .15, .3, .5][v - 22],
+    info: (p, v) => `${v > 22 ? "+" + (v - 22) * 4 + " % de chiffre d'affaires. " : ""}Risque de fermeture administrative d'un mois : ${pct([0, .05, .15, .3, .5][v - 22])}.`,
+    resoudre: (h, ctx, p, v) => {
+      const ca = 1 + (v - 22) * .04;
+      if (h.proba(MOMENTS.voisins.risque(p, v))) return { mods: { ca: ca * 11 / 12 }, ok: false, titre: "Fermeture administrative", texte: "La préfecture te ferme un mois. Les voisins sablent le champagne." };
+      return { mods: { ca }, ok: true, titre: "Les voisins se calment", texte: v >= 25 ? "Tu as joué gros et ça passe." : "La pétition n'a rien donné." };
+    },
+  },
+
+  commande: {
+    secteurs: ["restaurant", "boulangerie", "tacos", "brasserie", "bar", "boite"],
+    preparer: (h, ctx) => {
+      const unites = arrondi(600 * echelle(ctx), 50), cout = ctx.j.prix * (ctx.s.achats + .25);
+      const _rival = cout * h.entre(1.15, 1.6);
+      return { unites, cout, _rival, titre: `Une grosse commande : ${unites} couverts`,
+        texte: `Une entreprise organise un séminaire. Tu es en concurrence avec un autre commerce : le moins cher l'emporte. Ton coût est d'environ ${euros(cout)} par couvert.`,
+        controle: { type: "curseur", min: Math.floor(cout * .8), max: Math.ceil(ctx.j.prix * 1.6), pas: 1, defaut: Math.round(ctx.j.prix), unite: "€ par couvert" } };
+    },
+    info: (p, v) => `Marge totale si tu gagnes : ${euros((v - p.cout) * p.unites)}. Tu ne connais pas le prix de l'autre.`,
+    resoudre: (h, ctx, p, v) => {
+      if (v < p._rival) { const g = (v - p.cout) * p.unites; return { mods: { extra: g }, ok: g >= 0, titre: g >= 0 ? "Contrat signé" : "Contrat signé… à perte", texte: `L'autre proposait ${euros(p._rival)}. Tu ${g >= 0 ? "gagnes" : "perds"} ${euros(Math.abs(g))}.` }; }
+      return { mods: {}, ok: false, titre: "Contrat perdu", texte: `L'autre a proposé ${euros(p._rival)} par couvert.` };
+    },
+  },
+
+  clim: {
+    preparer: (h, ctx) => ({ retour: !!ctx.j.climFragile, titre: ctx.j.climFragile ? "La clim réparée a relâché" : "La clim lâche en pleine canicule",
+      texte: ctx.j.climFragile ? "La réparation de l'an dernier n'a pas tenu. Cette fois, tu fais quoi ?" : "Il fait 38 °C, la salle est un four.",
+      controle: { type: "choix", defaut: "reparer", options: [
+        { id: "reparer", nom: "Réparer", detail: "800 € · 40 % de risque qu'elle relâche l'an prochain" },
+        { id: "remplacer", nom: "Remplacer", detail: "6 000 € · tranquille pour des années" },
+        { id: "rien", nom: "Ne rien faire", detail: "0 € · tu perds des clients tout l'été" }] } }),
+    resoudre: (h, ctx, p, v) => {
+      ctx.j.climFragile = false;
+      if (v === "reparer") { ctx.j.climFragile = true; return { mods: { cout: 800 }, ok: true, titre: "Réparée", texte: "Ça tient… pour l'instant." }; }
+      if (v === "remplacer") return { mods: { cout: 6000 }, ok: true, titre: "Clim neuve", texte: "Les clients restent, même en plein cagnard." };
+      return { mods: { clients: .93 }, ok: false, titre: "Été difficile", texte: "Tu as perdu environ 7 % de clients sur l'année." };
+    },
+  },
+
+  critique: {
+    secteurs: ["restaurant", "bar", "boulangerie", "tacos", "brasserie", "boite", "casino"],
+    preparer: (h, ctx) => ({ _critique: h.proba(1 / 3), titre: "Un client suspect",
+      texte: "Il prend des notes, photographie tout, pose plein de questions. Peut-être un critique… ou juste un client bizarre. Combien tu mises pour le chouchouter ?",
+      controle: { type: "curseur", min: 0, max: 3000, pas: 100, defaut: 0, unite: "€" } }),
+    info: () => "Une chance sur trois que ce soit un vrai critique. Si oui, plus tu as misé, meilleur sera l'article.",
+    resoudre: (h, ctx, p, v) => {
+      if (p._critique) { const dn = v / 3000 * .35 - .1; return { mods: { cout: v, note: dn }, ok: dn > 0, titre: "C'était un critique !", texte: dn > 0 ? "Super article : ta note grimpe." : "Il t'a trouvé radin. Article tiède." }; }
+      return { mods: { cout: v }, ok: v === 0, titre: "Juste un client bizarre", texte: v ? `Reparti ravi. ${euros(v)} envolés.` : "Tu as bien fait de ne rien miser." };
+    },
+  },
+
+  tournage: {
+    preparer: (h, ctx) => { const base = arrondi(4000 * echelle(ctx), 500); return { base, _accepte: h.proba(.5), titre: "Un tournage de film",
+      texte: "Une production veut privatiser ton local un samedi entier pour une scène.",
+      controle: { type: "choix", defaut: "refuser", options: [
+        { id: "accepter", nom: "Accepter", detail: `+${euros(base)} · fermé ce samedi-là` },
+        { id: "negocier", nom: `Négocier à ${euros(base * 2)}`, detail: "Une chance sur deux qu'ils aillent ailleurs" },
+        { id: "refuser", nom: "Refuser", detail: "Ton samedi habituel" }] } }; },
+    resoudre: (h, ctx, p, v) => {
+      if (v === "accepter") return { mods: { extra: p.base }, ok: true, titre: "Moteur, action !", texte: `${euros(p.base)} encaissés.` };
+      if (v === "negocier") return p._accepte ? { mods: { extra: p.base * 2 }, ok: true, titre: `Ils acceptent ${euros(p.base * 2)}`, texte: "Belle négo." } : { mods: {}, ok: false, titre: "Ils sont partis tourner ailleurs", texte: "Chez un concurrent, évidemment." };
+      return { mods: {}, ok: true, titre: "Samedi normal", texte: "Rien de spécial." };
+    },
+  },
+
+  fournisseur: {
+    preparer: (h, ctx) => ({ _hausse: h.proba(.5), titre: "Ton fournisseur propose un contrat",
+      texte: "Prix bloqué pendant 2 ans, ou tu restes au prix du marché, qui peut baisser ou flamber.",
+      controle: { type: "choix", defaut: "fixe", options: [
+        { id: "fixe", nom: "Prix fixe 2 ans", detail: "Achats +3 % cette année et l'an prochain, quoi qu'il arrive" },
+        { id: "variable", nom: "Prix du marché", detail: "Une chance sur deux : −10 % ou +15 % sur tes achats" }] } }),
+    resoudre: (h, ctx, p, v) => {
+      if (v === "fixe") { ctx.j.achatsSuivant = 1.03; return { mods: { achats: 1.03 }, ok: true, titre: "Prix bloqué", texte: p._hausse ? "Bien vu : le marché a flambé de 15 %." : "Dommage : le marché a baissé de 10 %." }; }
+      const m = p._hausse ? 1.15 : .9; ctx.j.achatsSuivant = m;
+      return { mods: { achats: m }, ok: !p._hausse, titre: p._hausse ? "Le marché flambe" : "Le marché baisse", texte: p._hausse ? "Tes achats prennent 15 %, cette année et la suivante." : "Tes achats baissent de 10 %." };
+    },
+  },
+
+  collection: {
+    secteurs: ["vetements"],
+    preparer: (h, ctx) => ({ _demande: h.entre(.75, 1.25), titre: "La nouvelle collection",
+      texte: "Combien de pièces tu commandes, par rapport à ce que tu as vendu l'an dernier ? Trop peu, rupture. Trop, invendus bradés.",
+      controle: { type: "curseur", min: 50, max: 150, pas: 5, defaut: 100, unite: "%" } }),
+    info: () => "La demande réelle sera entre 75 % et 125 % de l'an dernier.",
+    resoudre: (h, ctx, p, v) => {
+      const stock = v / 100, dem = p._demande;
+      if (stock < dem) return { mods: { ca: stock / dem }, ok: stock / dem > .93, titre: "Rupture de stock", texte: `La demande était de ${Math.round(dem * 100)} % : tu as raté ${Math.round((1 - stock / dem) * 100)} % des ventes.` };
+      const invendus = (stock - dem) * (ctx.dernier ? ctx.dernier.achats : 150000);
+      return { mods: { cout: invendus * .5 }, ok: stock - dem < .08, titre: stock - dem < .08 ? "Bien dosé" : "Invendus", texte: `La demande était de ${Math.round(dem * 100)} %. ${stock - dem >= .08 ? "Tes invendus bradés te coûtent " + euros(invendus * .5) + "." : "Presque rien à brader."}` };
+    },
+  },
+
+  banque: {
+    si: (ctx) => ctx.j.treso < ctx.etat.contexte.budget * .15 || ctx.j.dette > ctx.etat.contexte.budget * 2,
+    poids: 3,
+    preparer: () => ({ titre: "Ta banque s'inquiète", texte: "Ta conseillère a vu tes comptes. Elle te propose un rendez-vous.",
+      controle: { type: "choix", defaut: "rien", options: [
+        { id: "renegocier", nom: "Renégocier ta dette", detail: "2 000 € de frais, tes intérêts baissent pour la suite" },
+        { id: "rassurer", nom: "La rassurer avec un plan", detail: "Une chance sur deux qu'elle te prête 20 000 € de plus" },
+        { id: "rien", nom: "Ne pas y aller", detail: "Elle réduit ce qu'elle peut te prêter" }] } }),
+    resoudre: (h, ctx, p, v) => {
+      if (v === "renegocier") { ctx.j.remiseTaux = (ctx.j.remiseTaux || 0) + .01; return { mods: { cout: 2000 }, ok: true, titre: "Dette renégociée", texte: "Un point d'intérêt en moins pour la suite." }; }
+      if (v === "rassurer") { if (h.proba(.5)) { ctx.j.pretMax += 20000; return { mods: {}, ok: true, titre: "Elle te suit", texte: "20 000 € de prêt possible en plus." }; } return { mods: {}, ok: false, titre: "Elle n'est pas convaincue", texte: "Rien de plus pour l'instant." }; }
+      ctx.j.pretMax = Math.max(0, ctx.j.pretMax - 20000);
+      return { mods: {}, ok: false, titre: "Ta banque se méfie", texte: "Elle te prêtera 20 000 € de moins." };
+    },
+  },
+
+  evenement: {
+    // le grand événement de la ville : une fois par partie, la même année pour tout le monde
+    si: (ctx) => ctx.an === ctx.etat.anneeEvenement,
+    poids: 100,
+    preparer: (h, ctx) => {
+      const ev = EVENEMENTS_VILLE[D.LIEUX[ctx.etat.contexte.lieu].ville];
+      return { ev, _besoin: h.choisir([1, 1, 1, 4, 4, 4, 4, 4, 7, 7]), gain: arrondi(2600 * echelle(ctx), 100), titre: `${ev.ic} ${ev.nom}`,
+        texte: `${ev.desc} Combien d'extras tu prends ? Personne ne sait à l'avance si la foule passera chez toi.`,
+        controle: { type: "curseur", min: 0, max: 8, pas: 1, defaut: 0, unite: "extras" } };
+    },
+    info: (p, v) => `${euros(v * 900)} de salaires. Affluence : 30 % faible, 50 % forte, 20 % énorme.`,
+    resoudre: (h, ctx, p, v) => {
+      const servis = Math.min(p._besoin, v + 1), g = servis * p.gain;
+      const nom = p._besoin === 1 ? "faible" : p._besoin === 4 ? "forte" : "énorme";
+      return { mods: { extra: g, cout: v * 900 }, ok: g > v * 900, titre: `Affluence ${nom}`, texte: `Tu encaisses ${euros(g)} de plus${v + 1 < p._besoin ? ", mais tu as refusé du monde" : v > p._besoin ? ", avec des extras qui se tournaient les pouces" : ""}.` };
+    },
+  },
+};
+
+// Remplace un salarié qui part par un nouveau venu.
+function remplacer(h, j, nom) {
+  const pris = new Set(j.equipe.map((p) => p.nom));
+  const i = j.equipe.findIndex((p) => p.nom === nom);
+  const nouveau = { nom: h.choisir(PRENOMS.filter((n) => !pris.has(n))) || "Alex", trait: h.choisir(TRAITS), neuf: true };
+  if (i >= 0) j.equipe[i] = nouveau; else j.equipe.push(nouveau);
+}
+// L'équipe nommée suit le nombre de salariés.
+function ajusterEquipe(h, j) {
+  j.equipe = j.equipe || [];
+  j.equipe.forEach((p) => (p.neuf = false));
+  while (j.equipe.length < j.salaries) { const pris = new Set(j.equipe.map((p) => p.nom)); j.equipe.push({ nom: h.choisir(PRENOMS.filter((n) => !pris.has(n))) || "Alex", trait: h.choisir(TRAITS), neuf: true }); }
+  if (j.equipe.length > j.salaries) j.equipe.length = j.salaries;
+}
+
+const EVENEMENTS_VILLE = {
+  paris: { ic: "👗", nom: "Fashion Week", desc: "Le quartier déborde pendant une semaine." },
+  lyon: { ic: "🕯️", nom: "Fête des Lumières", desc: "Des millions de visiteurs sur 4 soirs." },
+  lille: { ic: "🛍️", nom: "Braderie de Lille", desc: "Le plus grand marché aux puces d'Europe, tout le week-end." },
+  nice: { ic: "🎭", nom: "Carnaval de Nice", desc: "Deux semaines de défilés devant ta porte." },
+  marseille: { ic: "🚢", nom: "Saison des croisières", desc: "Des paquebots géants accostent chaque matin." },
+};
+
+// ======================= Affaires du quartier =======================
+// Tout le monde joue la même affaire, chacun en secret, avec un curseur.
+// gain(ctxs, valeurs, i) : ce que gagne le joueur i ; le moteur cherche ensuite le meilleur choix
+// possible pour chacun (les autres choix étant connus) afin d'afficher la part du gain captée.
+const AFFAIRES = {
+  appel: {
+    nom: "Appel d'offres de la mairie",
+    preparer: (h, ctxs) => {
+      const unites = arrondi(h.entre(2000, 4000), 100);
+      const couts = ctxs.map((c) => { const plein = c.dernier ? c.dernier.remplissage : .7; return Math.round(c.j.prix * (c.s.achats + .2) * (1 + Math.max(0, plein - .8) * 1.5)); });
+      return { unites, couts, texte: `La mairie cherche un prestataire pour ${unites} repas, coffrets ou prestations. Offres sous enveloppe : la moins chère l'emporte. Tu gagnes ta marge, pas le contrat.`,
+        controles: ctxs.map((c, i) => ({ type: "curseur", min: Math.floor(couts[i] * .7), max: Math.ceil(couts[i] * 2.5), pas: 1, defaut: Math.round(couts[i] * 1.5), unite: "€ l'unité", aide: `Ton coût : ${euros(couts[i])} l'unité${c.dernier && c.dernier.remplissage > .8 ? " (tu es presque plein, ça te coûte plus cher)" : ""}.` })) };
+    },
+    gain: (p, v, i) => { const min = Math.min(...v); const gagnants = v.map((x, k) => x === min ? k : -1).filter((k) => k >= 0); return gagnants[0] === i ? (v[i] - p.couts[i]) * p.unites : 0; },
+    detail: (p, v) => v.map((x) => euros(x)),
+  },
+  soldes: {
+    nom: "Les soldes du quartier",
+    preparer: (h, ctxs) => ({ texte: "Le quartier organise ses soldes. Choisis ta remise : les clients vont vers les plus grosses, surtout dans ton secteur. Si tout le monde casse ses prix, tout le monde perd sa marge.",
+      base: ctxs.map((c) => (c.dernier ? c.dernier.ca : 300000) * .25 * (1 - c.s.achats)), achats: ctxs.map((c) => c.s.achats), secteurs: ctxs.map((c) => c.j.secteur),
+      controles: ctxs.map(() => ({ type: "curseur", min: 0, max: 50, pas: 5, defaut: 0, unite: "%" })) }),
+    gain: (p, v, i) => {
+      const r = v[i] / 100, autres = v.filter((_, k) => k !== i).map((x, k) => ({ r: x / 100, meme: p.secteurs[k >= i ? k + 1 : k] === p.secteurs[i] }));
+      const pression = autres.reduce((a, o) => a + o.r * (o.meme ? 1 : .35), 0) / Math.max(1, autres.length);
+      const volume = Math.max(.4, 1 + 2.2 * r - 1.6 * pression);
+      const margeUnitaire = (1 - r - p.achats[i]) / (1 - p.achats[i]);
+      return p.base[i] * (volume * margeUnitaire - (1 - .9 * pression));
+    },
+    detail: (p, v) => v.map((x) => x + " %"),
+  },
+  cagnotte: {
+    nom: "La cagnotte du quartier",
+    preparer: (h, ctxs) => {
+      const interet = { bar: 1.5, restaurant: 1.3, boite: 1.4, tacos: 1.3, brasserie: 1.5, boulangerie: 1, vetements: 1.1, coiffeur: .3, sport: .3, casino: 1.2, bateaux: .8 };
+      const gains = ctxs.map((c) => arrondi((c.dernier ? c.dernier.ca : 300000) * .03 * (interet[c.j.secteur] || 1), 500));
+      const seuil = arrondi(gains.reduce((a, b) => a + b, 0) * h.entre(.45, .7), 1000);
+      const nom = h.choisir(["les illuminations de Noël", "la Fête de la musique", "le marché nocturne"]);
+      return { seuil, gains, nom, texte: `Le quartier cotise pour ${nom}. Seuil à atteindre : ${euros(seuil)}. Si c'est atteint, tout le quartier en profite, et les cotisants un peu plus. Si c'est raté, chacun est remboursé.`,
+        controles: ctxs.map((c, i) => ({ type: "curseur", min: 0, max: arrondi(seuil * .8, 500), pas: 500, defaut: 0, unite: "€", aide: `Si le seuil est atteint, tu gagnes environ ${euros(gains[i])}, plus un bonus si tu as cotisé.` })) };
+    },
+    gain: (p, v, i) => { const total = v.reduce((a, b) => a + b, 0); if (total < p.seuil) return 0; return p.gains[i] * (1 + .4 * v[i] / total) - v[i]; },
+    detail: (p, v) => v.map((x) => euros(x)),
+  },
+  penurie: {
+    nom: "La pénurie",
+    preparer: (h, ctxs) => {
+      const besoins = ctxs.map((c) => arrondi((c.dernier ? c.dernier.achats : 100000) * .2, 500));
+      const stock = besoins.reduce((a, b) => a + b, 0) * h.entre(.65, .9);
+      const nom = h.choisir(["Grève des livreurs", "Rupture chez le grossiste", "Pénurie de matière première"]);
+      return { besoins, stock, nom, texte: `${nom} : le stock disponible est limité. Réserve ce qu'il te faut. Si le total demandé dépasse le stock, tout le monde est servi au prorata, et plus cher.`,
+        controles: ctxs.map((c, i) => ({ type: "curseur", min: 0, max: besoins[i] * 2, pas: 500, defaut: besoins[i], unite: "€ de marchandise", aide: `Ton besoin habituel : ${euros(besoins[i])}. Chaque euro manquant te fait perdre environ 1,5 € de ventes.` })) };
+    },
+    gain: (p, v, i) => {
+      const total = v.reduce((a, b) => a + b, 0), ratio = total > p.stock ? p.stock / total : 1;
+      const recu = v[i] * ratio, surcout = total > p.stock ? .5 * (total / p.stock - 1) : 0;
+      const manque = Math.max(0, p.besoins[i] - recu), surplus = Math.max(0, recu - p.besoins[i]);
+      return -manque * 1.5 - recu * surcout - surplus * .6;
+    },
+    detail: (p, v) => v.map((x) => euros(x)),
+  },
+  fonds: {
+    nom: "Un concurrent vend son fonds",
+    preparer: (h, ctxs) => {
+      const secteur = h.choisir(ctxs.map((c) => c.j.secteur));
+      const valeurs = ctxs.map((c) => arrondi((c.dernier ? c.dernier.ca : 300000) * (c.j.secteur === secteur ? .25 : .07), 1000));
+      return { secteur, valeurs, texte: `Un ${D.SECTEURS[secteur].nom.toLowerCase()} du quartier ferme et vend sa clientèle. Offres sous enveloppe, le plus offrant l'emporte. Sa clientèle vaut bien plus pour quelqu'un du même secteur.`,
+        controles: ctxs.map((c, i) => ({ type: "curseur", min: 0, max: valeurs[i] * 2, pas: 1000, defaut: 0, unite: "€", aide: `Pour toi, sa clientèle vaut environ ${euros(valeurs[i])} sur la suite de la partie.` })) };
+    },
+    gain: (p, v, i) => { const max = Math.max(...v); return max > 0 && v.indexOf(max) === i ? p.valeurs[i] - v[i] : 0; },
+    detail: (p, v) => v.map((x) => euros(x)),
+  },
+};
+
+// ======================= Innovations par secteur =======================
+// [id, nom, coût, effet, risque d'échec]
+const INNOVATIONS = {
+  restaurant: [["livraison", "Livraison à domicile", 10000, { ca: 1.12 }, .25], ["brunch", "Brunch du dimanche", 5000, { clients: 1.08 }, .2]],
+  boulangerie: [["snacking", "Formules du midi", 6000, { ca: 1.1 }, .2], ["commandes", "Commandes en ligne", 8000, { clients: 1.07 }, .2]],
+  bar: [["quiz", "Soirées quiz le mardi", 8000, { clients: 1.1 }, .25], ["emporter", "Cocktails à emporter", 6000, { ca: 1.07 }, .2]],
+  coiffeur: [["produits", "Vente de produits", 5000, { ca: 1.1 }, .2], ["barbier", "Coin barbier", 7000, { clients: 1.1 }, .25]],
+  vetements: [["eshop", "Site de vente en ligne", 15000, { ca: 1.2 }, .3], ["retouches", "Atelier retouches", 4000, { clients: 1.06 }, .15]],
+  sport: [["cours", "Cours en ligne", 10000, { ca: 1.12 }, .25], ["coaching", "Coaching personnalisé", 6000, { ca: 1.08 }, .2]],
+  boite: [["djs", "Soirées avec DJ connus", 20000, { clients: 1.15 }, .35], ["vip", "Carré VIP", 12000, { ca: 1.1 }, .25]],
+  bateaux: [["coucher", "Sorties coucher de soleil", 8000, { ca: 1.12 }, .2], ["permis", "Stages de permis bateau", 10000, { clients: 1.1 }, .25]],
+  casino: [["poker", "Tournois de poker", 15000, { clients: 1.1 }, .25], ["spectacles", "Soirées spectacle", 20000, { ca: 1.12 }, .3]],
+  tacos: [["livraison", "Livraison la nuit", 7000, { ca: 1.12 }, .2], ["geant", "Le tacos géant à partager", 3000, { clients: 1.06 }, .15]],
+  brasserie: [["visites", "Visites de la brasserie", 5000, { clients: 1.08 }, .15], ["cavistes", "Vente aux cavistes", 12000, { ca: 1.15 }, .3]],
+};
+
+// ======================= Partenariats =======================
+// Paires de secteurs complémentaires : les deux gagnent des clients pendant 3 ans.
+const PARTENARIATS = [
+  ["restaurant", "bar", "Dîner + dernier verre"], ["restaurant", "boite", "Dîner + soirée"], ["bar", "boite", "Before + soirée"],
+  ["sport", "boulangerie", "Le petit-déj d'après séance"], ["coiffeur", "vetements", "Nouvelle coupe, nouveau look"],
+  ["tacos", "bar", "La faim de fin de soirée"], ["brasserie", "restaurant", "La bière maison au menu"], ["bateaux", "restaurant", "Sortie en mer + dîner"],
+  ["casino", "restaurant", "Dîner + soirée au casino"], ["boulangerie", "restaurant", "Le pain du chef"], ["sport", "coiffeur", "Prendre soin de soi"],
+];
+const partenariat = (a, b) => PARTENARIATS.find((p) => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
+
+// ======================= Coups en douce =======================
+const COUPS = {
+  avis: { nom: "Campagne de faux avis", prix: 5000, risque: .15, effet: "Sa note des clients chute." },
+  signalement: { nom: "Le signaler aux contrôles", prix: 8000, risque: .2, effet: "Contrôle surprise : amende et fermeture deux semaines." },
+  debauchage: { nom: "Débaucher un de ses salariés", prix: 10000, risque: .25, effet: "Tu lui prends un salarié, qui rejoint ton équipe." },
+};
+const RECIDIVE = .1, AVOCAT = { prix: 4000, bonus: .35 };
+
+// ======================= Défis personnels =======================
+const DEFIS = [
+  { id: "clients", texte: (c) => `Dépasse ${c.cible} clients par jour`, cible: (ctx) => Math.round((ctx.dernier ? ctx.dernier.clients : 50) * 1.1), test: (b, c) => b.clients >= c.cible },
+  { id: "treso", texte: (c) => `Termine l'année avec plus de ${euros(c.cible)} en caisse`, cible: (ctx) => arrondi(ctx.j.treso + 25000, 5000), test: (b, c) => b.treso >= c.cible },
+  { id: "refus", texte: () => "Ne refuse aucun client de l'année", cible: () => 0, test: (b) => b.refuses < 1 },
+  { id: "note", texte: (c) => `Atteins une note de ${String(c.cible).replace(".", ",")}`, cible: (ctx) => Math.min(5, Math.round((ctx.j.note + .2) * 10) / 10), test: (b, c) => b.note >= c.cible },
+];
+const BONUS_DEFI = 5000;
+
+module.exports = { MOMENTS, AFFAIRES, INNOVATIONS, PARTENARIATS, partenariat, COUPS, RECIDIVE, AVOCAT, DEFIS, BONUS_DEFI, EVENEMENTS_VILLE, PRENOMS, TRAITS, ajusterEquipe, remplacer, euros };

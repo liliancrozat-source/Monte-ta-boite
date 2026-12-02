@@ -4,6 +4,9 @@
 const M = require("../serveur/jeu/moteur");
 const D = require("../serveur/jeu/donnees");
 const { flux } = require("../serveur/jeu/hasard");
+const X = require("../serveur/jeu/exercice");
+const C = require("../serveur/jeu/contenu");
+const coups = { n: 0, risque: 0, pris: 0 }; let affaires = 0;
 
 const N = +process.argv[2] || 2000, VICTOIRE = process.argv[3] || null, REGION = process.argv[4] || "france";
 
@@ -25,7 +28,7 @@ function regler(etat, j, h, bruit) {
 function partie(g) {
   const h = flux("sim", g);
   const joueurs = [0, 1, 2, 3].map((i) => ({ id: "j" + i, nom: "Bot " + i, bot: true }));
-  const etat = M.creerPartie("sim-" + g, joueurs, { duree: 5, region: REGION, victoire: VICTOIRE || undefined });
+  const etat = M.creerPartie("sim-" + g, joueurs, { duree: 5, region: REGION, victoire: VICTOIRE || undefined, coups: true });
   const secteurs = D.secteursDuLieu(etat.contexte.lieu);
   const J = Object.values(etat.joueurs);
   // secteurs au hasard : on mesure l'équilibre de chaque secteur joué correctement
@@ -58,9 +61,22 @@ function partie(g) {
     M.creerCommerce(etat, j.id, { gamme: j.gamme, prix: r.prix, salaries: r.salaries, emprunt: 0 });
   });
   for (let an = 1; an <= etat.duree; an++) {
+    const prep = X.preparerExercice(etat);
     const dec = {};
-    J.forEach((j) => { const r = regler(etat, j, h, j.bruit); dec[j.id] = { ...r, action: h.choisir(["rien", "insta", "formation", "renov"]) }; });
-    M.jouerExercice(etat, dec);
+    J.forEach((j) => {
+      const r = regler(etat, j, h, j.bruit), v = X.vueJoueur(etat, j.id), c = v.moment.controle;
+      const auHasard = (ct) => ct.type === "choix" ? h.choisir(ct.options).id : ct.min + Math.round(h.nombre() * (ct.max - ct.min) / ct.pas) * ct.pas;
+      dec[j.id] = { ...r, action: h.choisir(["rien", "insta", "formation", "renov"]), moment: auHasard(c),
+        affaire: v.affaire ? auHasard(v.affaire.controle) : undefined,
+        innovation: v.innovations.length && h.proba(.3) ? h.choisir(v.innovations).id : null,
+        coup: etat.options.coups && h.proba(.25) ? { type: h.choisir(Object.keys(C.COUPS)), cible: h.choisir(J.filter((x) => x !== j)).id } : null,
+        avocat: etat.options.coups && h.proba(.1) };
+      if (h.proba(.15)) { const autre = h.choisir(J.filter((x) => x !== j)); try { X.proposerDeal(etat, j.id, autre.id, h.choisir(["avance", "pret", "partenariat"]), { montant: 20000, taux: .05 }); } catch (e) {} }
+    });
+    prep.deals.forEach((d) => { if (d.statut === "propose") X.repondreDeal(etat, d.id, d.a, h.proba(.5)); });
+    const res = X.resoudreExercice(etat, dec);
+    res.revelations.publiques.filter((x) => x.type === "coup").forEach((x) => { coups.n++; coups.risque += x.risque; coups.pris += x.demasque ? 1 : 0; });
+    res.revelations.publiques.filter((x) => x.type === "affaire").forEach(() => affaires++);
   }
   return etat;
 }
@@ -83,7 +99,8 @@ for (let g = 0; g < N; g++) {
 }
 const med = (v) => { const c = v.slice().sort((a, b) => a - b); return c[Math.floor(c.length / 2)]; };
 console.log(`${N} parties de 4 joueurs en ${((Date.now() - t0) / 1000).toFixed(1)} s · victoire : ${VICTOIRE || "tirée"} · région : ${REGION} · déterministe : ${deterministe}`);
-console.log(`Faillites : ${(faillites / (N * 4) * 100).toFixed(1)} % des joueurs`);
+console.log(`Faillites : ${(faillites / (N * 4) * 100).toFixed(1)} % des joueurs · affaires jouées : ${(affaires / N).toFixed(2)} par partie`);
+console.log(`Coups en douce : ${coups.n} tentés · risque affiché moyen ${(coups.risque / coups.n * 100).toFixed(2)} % · démasqués en vrai ${(coups.pris / coups.n * 100).toFixed(2)} %`);
 for (const cat of ["secteur", "gamme", "profil", "budget", "lieu"]) {
   console.log(`\n${cat.toUpperCase()} (victoires attendues ≈ 25 %)`);
   Object.entries(st[cat]).sort((a, b) => b[1].g / b[1].n - a[1].g / a[1].n).forEach(([k, o]) =>
