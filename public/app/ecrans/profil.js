@@ -1,5 +1,16 @@
 // Profil : statistiques, succès, dernières parties, déconnexion.
+import { useState } from "preact/hooks";
 import { html, Avatar, Barre, Icone } from "../composants.js";
+import { lireReglages, regler, jouer } from "../son.js";
+
+function ReglagesSon() {
+  const [r, setR] = useState(lireReglages);
+  const changer = (nom, v) => { regler(nom, v); setR({ ...r, [nom]: v }); if (nom === "effets") jouer("choix"); };
+  return html`<section class="rubrique" aria-labelledby="t-son"><h2 id="t-son" class="surtitre" style="color:var(--encre-2);margin:0">Son</h2>
+    <div class="carte" style="display:flex;flex-direction:column;gap:6px">
+      ${[["musique", "Musique"], ["effets", "Bruitages"]].map(([k, n]) => html`<label style="display:flex;align-items:center;gap:12px;font-weight:600">${n}<input type="range" min="0" max="1" step=".05" value=${r[k]} style="flex:1;accent-color:var(--nuit);height:32px" onInput=${(e) => changer(k, +e.target.value)} aria-label=${n} /></label>`)}
+    </div></section>`;
+}
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
@@ -23,6 +34,7 @@ export function Profil({ joueur, stats, deconnecter }) {
         <div class="carte stat"><div class="etiq">Meilleur score</div><div class="val">${euros(stats.meilleurScore)}</div></div>
         <div class="carte stat"><div class="etiq">Secteur préféré</div><div class="val petit">${stats.secteurPrefere || "–"}</div></div>
       </div>
+      <${ReglagesSon} />
       <section class="rubrique" aria-labelledby="t-succes">
         <h2 id="t-succes" class="surtitre" style="color:var(--encre-2);margin:0">Succès · bientôt</h2>
         <div class="grille-succes">

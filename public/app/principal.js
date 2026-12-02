@@ -11,6 +11,14 @@ import { Creer } from "./ecrans/creer.js";
 import { Rejoindre } from "./ecrans/rejoindre.js";
 import { Partie } from "./ecrans/partie.js";
 import { couper } from "./temps-reel.js";
+import { jouer } from "./son.js";
+
+// Petit bruit à chaque toucher de bouton
+addEventListener("click", (e) => {
+  const t = e.target.closest("button, a.btn");
+  if (!t || t.disabled) return;
+  jouer(t.closest(".j-choix, .choix, .j-opt, .j-local, .j-tri, .j-rang") ? "choix" : "clic");
+}, true);
 
 // Route lue dans l'adresse : #/accueil, #/partie/ABCD…
 const lireRoute = () => { const [nom, arg] = location.hash.replace(/^#\/?/, "").split("/"); return { nom: nom || "accueil", arg: arg || "" }; };

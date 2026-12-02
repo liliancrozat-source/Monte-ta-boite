@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from "preact/hooks";
 import { html, toast } from "../composants.js";
 import { agirJeu } from "../temps-reel.js";
+import { jouer, changerAmbiance, lireReglages, couperTout } from "../son.js";
 import { EcranAnnee, EcranBilan, EcranFin } from "./jeu-annee.js";
 
 export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR").format(Math.abs(Math.round(n))).replace(/\s/g, " ") + " €";
@@ -17,12 +18,18 @@ export function Chrono({ jeu, rouge = 30 }) {
   const decalage = useMemo(() => jeu.maintenant - Date.now(), [jeu.maintenant]);
   const [, tic] = useState(0);
   useEffect(() => { const t = setInterval(() => tic((x) => x + 1), 500); return () => clearInterval(t); }, []);
-  if (!jeu.fin) return null;
-  const s = Math.max(0, Math.ceil((jeu.fin - (Date.now() + decalage)) / 1000));
+  const s = jeu.fin ? Math.max(0, Math.ceil((jeu.fin - (Date.now() + decalage)) / 1000)) : null;
+  const dernier = useRef(null);
+  useEffect(() => { if (s !== null && s !== dernier.current && s > 0 && s <= 10) jouer(s <= 5 ? "ticUrgent" : "tic"); dernier.current = s; }, [s]);
+  if (s === null) return null;
   return html`<div class=${"j-chrono" + (s <= rouge ? " urgent" : "")} role="timer" aria-label="Temps restant">⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</div>`;
 }
+function BoutonSon() {
+  const [coupe, setCoupe] = useState(() => { const r = lireReglages(); return !r.musique && !r.effets; });
+  return html`<button type="button" class="j-son" aria-label=${coupe ? "Remettre le son" : "Couper le son"} onClick=${() => { couperTout(!coupe); setCoupe(!coupe); }}>${coupe ? "🔇" : "🔊"}</button>`;
+}
 export const Entete = ({ jeu, surtitre, titre, sous, etape, chrono = true }) => html`<header class="j-entete">
-  <div class="surtitre">${surtitre}</div>${chrono && html`<${Chrono} jeu=${jeu} />`}
+  <div class="surtitre">${surtitre}</div><${BoutonSon} />${chrono && html`<${Chrono} jeu=${jeu} />`}
   <h1>${titre}</h1>${sous && html`<p>${sous}</p>`}
   ${etape && html`<div class="j-etapes">${[1, 2, 3, 4].map((i) => html`<i class=${i <= etape ? "fait" : ""}></i>`)}</div>`}
 </header>`;
@@ -33,12 +40,24 @@ export function Attente({ jeu, texte = "En attente des autres joueurs" }) {
 // Envoie une action et affiche le refus éventuel.
 export function useAgir(code) {
   const [occupe, setOccupe] = useState(false);
-  const agir = async (type, data) => { setOccupe(true); try { await agirJeu(code, type, data); } catch (e) { toast(e.message); } setOccupe(false); };
+  const agir = async (type, data) => {
+    setOccupe(true);
+    try { await agirJeu(code, type, data); if (type === "creation") jouer("caisse"); else if (!["monter", "lacher", "pret"].includes(type)) jouer("valider"); }
+    catch (e) { jouer("echec"); toast(e.message); }
+    setOccupe(false);
+  };
   return [agir, occupe];
 }
 
 export function Jeu({ code, partie, joueur }) {
   const jeu = partie.jeu;
+  const phase = jeu && jeu.phase;
+  useEffect(() => {
+    if (!phase) return;
+    changerAmbiance(["attribution", "enchere", "repli"].includes(phase) ? "tension" : "calme");
+    const s = { attribution: "notification", revelation: "revelation", annee: "notification", fin: "fanfare" }[phase];
+    if (s) jouer(s);
+  }, [phase]);
   if (!jeu) return html`<div class="ecran"><main class="contenu"><div class="carte vide">Chargement de la partie…</div></main></div>`;
   const p = { code, jeu, joueur };
   switch (jeu.phase) {
@@ -133,6 +152,9 @@ function Encheres({ code, jeu }) {
   const nom = (id) => (jeu.joueurs.find((j) => j.id === id) || {}).nom;
   const jr = (id) => jeu.joueurs.find((j) => j.id === id);
   const e = jeu.phase === "enchere" ? jeu.enchere : null;
+  const dernier = jeu.enchere && jeu.enchere.journal.at(-1);
+  const cle = jeu.enchere ? jeu.enchere.local + "-" + jeu.enchere.journal.length + "-" + (dernier ? dernier.t : "") : "";
+  useEffect(() => { if (!dernier) return; if (dernier.t === "monte") jouer("mise"); if (dernier.t === "gagne") jouer("adjuge"); }, [cle]);
   const lignes = html`<div class="j-liste">${jeu.locaux.filter((l) => l.choisiPar && l.choisiPar.length).map((l) => {
     const conflit = l.choisiPar.length > 1 && l.attribueA === undefined;
     return html`<div class=${"j-attrib" + (conflit ? " conflit" : "")}><div><b>${l.rue}</b><div class="de">${l.m2} m² · ${euros(l.pdp)}</div></div>

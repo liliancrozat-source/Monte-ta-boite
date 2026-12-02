@@ -2,6 +2,7 @@
 import { useState, useEffect } from "preact/hooks";
 import { html } from "../composants.js";
 import { Entete, Attente, Pastille, useAgir, euros, icSecteur, estimer } from "./jeu.js";
+import { jouer } from "../son.js";
 
 const ACTIONS = { insta: "Environ +8 % de clients cette année", formation: "Clients plus satisfaits, note en hausse", renov: "Effet durable : +4 % de clients chaque année", rien: "Tu gardes ton argent" };
 const NOMS_GAMMES = { entree: "Entrée de gamme", milieu: "Milieu de gamme", premium: "Premium" };
@@ -32,6 +33,7 @@ export function EcranAnnee({ code, jeu }) {
   const maj = (k, v) => setD((o) => ({ ...o, [k]: v }));
   const valide = jeu.mesDecisions && jeu.mesDecisions.valide;
   const recus = ex.deals.filter((x) => x.a === m.id && x.statut === "propose");
+  useEffect(() => { if (recus.length) jouer("notification"); }, [recus.length]);
   const blocDeals = recus.length > 0 && html`<section class="j-bloc"><h2>Propositions reçues</h2>${recus.map((x) => html`<div class="carte j-deal">
     <div><b>${nomDe(jeu, x.de)}</b> te propose ${texteDeal(jeu, x, m.id)}</div>
     <div class="j-deux"><button class="btn btn-contour" type="button" disabled=${occupe} onClick=${() => agir("repondre", { deal: x.id, accepte: false })}>Refuser</button>
@@ -141,7 +143,13 @@ export function EcranBilan({ code, jeu }) {
   const [revele, setRevele] = useState(false);
   const [detail, setDetail] = useState(null);
   const [agir, occupe] = useAgir(code);
-  useEffect(() => { setRevele(false); const t = setTimeout(() => setRevele(true), 1100); return () => clearTimeout(t); }, [etape]);
+  useEffect(() => {
+    setRevele(false);
+    if (etape >= cartes.length) return;
+    jouer("suspense");
+    const t = setTimeout(() => { setRevele(true); const c = cartes[etape]; jouer(c.lignes ? "notification" : c.ok ? "succes" : "echec"); }, 1100);
+    return () => clearTimeout(t);
+  }, [etape]);
   const moiPret = jeu.joueurs.find((j) => j.id === jeu.moi.id).pret;
   const fini = etape >= cartes.length;
   const c = cartes[etape];
