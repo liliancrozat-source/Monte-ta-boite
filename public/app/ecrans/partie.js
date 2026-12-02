@@ -3,6 +3,7 @@ import { useState, useEffect } from "preact/hooks";
 import { html, EnteteSimple, Icone, Avatar, toast } from "../composants.js";
 import { api } from "../api.js";
 import { suivrePartie, estConnecte, surConnexion } from "../temps-reel.js";
+import { Jeu } from "./jeu.js";
 
 const NOM_DUREE = { rapide: "Partie rapide", normale: "Partie normale", longue: "Partie longue" };
 
@@ -76,7 +77,8 @@ export function Partie({ code, joueur }) {
     </div>`;
   }
 
-  // ---------- La partie a commencé (le jeu arrive à l'étape suivante) ----------
+  // ---------- La partie a commencé ----------
+  if (v.etat !== "attente" && v.jeu) return html`${bandeauReseau}<${Jeu} code=${code} partie=${v} joueur=${joueur} />`;
   if (v.etat !== "attente") {
     return html`<div class="ecran">
       ${bandeauReseau}

@@ -6,6 +6,7 @@ const crypto = require("crypto");
 const express = require("express");
 const { q, transaction } = require("./db");
 const { exigerConnexion } = require("./comptes");
+const direct = require("./direct");
 
 const LETTRES = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sans I, L, O, 0, 1 : impossibles à confondre
 const DUREES = { rapide: 3, normale: 5, longue: 8 };
@@ -30,7 +31,9 @@ async function vue(code, joueurId, sql = q) {
     `select pa.place, pa.joueur_id, pa.bot_nom, j.pseudo, j.couleur from participants pa
      left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
   const moi = joueurId != null ? String(joueurId) : null;
+  const jeu = p.etat === "en_cours" || p.etat === "terminee" ? await direct.vueJeu(p.code, moi).catch((e) => { console.error(e); return null; }) : null;
   return {
+    jeu,
     code: p.code, etat: p.etat, reglages: p.reglages, creeLe: p.cree_le, lanceLe: p.lance_le,
     hote: p.hote_id != null ? String(p.hote_id) : null,
     jeSuisDedans: parts.some((x) => x.joueur_id != null && String(x.joueur_id) === moi),
@@ -72,7 +75,7 @@ function routes() {
     const b = req.body || {};
     const duree = DUREES[b.duree] ? b.duree : "normale";
     const maxJoueurs = Math.max(MIN_JOUEURS, Math.min(MAX_JOUEURS, parseInt(b.maxJoueurs, 10) || 4));
-    const reglages = { duree, exercices: DUREES[duree], maxJoueurs, coups: !!b.coups, victoireSurprise: !!b.victoireSurprise };
+    const reglages = { duree, exercices: DUREES[duree], maxJoueurs, coups: !!b.coups, region: b.region === "france" ? "france" : "paris", difficulte: ["facile", "normal", "difficile"].includes(b.difficulte) ? b.difficulte : "normal" };
     const actives = (await q(
       `select count(*) n from participants pa join parties p on p.id = pa.partie_id
        where pa.joueur_id = $1 and p.etat in ('attente','en_cours')`, [req.joueur.id])).rows[0].n;
@@ -166,9 +169,11 @@ function routes() {
       if (String(p.hote_id) !== String(req.joueur.id)) throw new ErreurJeu(403, "Seul l'hôte peut lancer la partie.");
       if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a déjà commencé.");
       if (parts.length < MIN_JOUEURS) throw new ErreurJeu(409, "Il faut au moins 2 joueurs (ou un joueur et un bot).");
-      // l'état du jeu sera créé ici par le moteur (étape 3)
-      await sql("update parties set etat = 'en_cours', lance_le = now(), maj_le = now(), jeu = $2 where id = $1", [p.id, { exercice: 1 }]);
+      const complets = (await sql(`select pa.place, pa.bot_nom, j.pseudo from participants pa left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
+      await direct.lancer(sql, p, complets);
+      await sql("update parties set etat = 'en_cours', lance_le = now(), maj_le = now() where id = $1", [p.id]);
     });
+    await direct.apresLancement(code);
     prevenir(code);
     res.json({ partie: await vue(code, req.joueur.id) });
   }));

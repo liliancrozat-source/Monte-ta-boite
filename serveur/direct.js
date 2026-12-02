@@ -1,0 +1,100 @@
+// Parties en cours : état en mémoire, actions une par une, réveils programmés, sauvegarde en base.
+// L'état complet est rangé dans parties.jeu après chaque changement : si le serveur redémarre,
+// la partie reprend exactement où elle en était (les échéances sont des heures absolues).
+"use strict";
+const crypto = require("crypto");
+const { q } = require("./db");
+const R = require("./jeu/deroule");
+
+const parties = new Map(); // code → { id, etat, places: { joueurId: place }, minuteur, file }
+let prevenir = () => {};
+function brancherPrevenir(fn) { prevenir = fn; }
+
+async function charger(code) {
+  if (parties.has(code)) return parties.get(code);
+  const p = (await q("select id, jeu from parties where code = $1 and etat = 'en_cours' order by id desc limit 1", [code])).rows[0];
+  if (!p || !p.jeu || !p.jeu.deroule) return null;
+  const parts = (await q("select place, joueur_id from participants where partie_id = $1", [p.id])).rows;
+  const P = { id: p.id, code, etat: p.jeu, places: Object.fromEntries(parts.filter((x) => x.joueur_id != null).map((x) => [String(x.joueur_id), String(x.place)])), minuteur: null, file: Promise.resolve() };
+  parties.set(code, P);
+  planifier(P, R.avancer(P.etat, Date.now()));
+  return P;
+}
+
+// Les actions d'une même partie passent une par une, dans l'ordre d'arrivée.
+function enchainer(P, fn) {
+  const suite = P.file.then(fn, fn);
+  P.file = suite.catch(() => {});
+  return suite;
+}
+
+async function sauver(P) {
+  const fini = P.etat.deroule.phase === "fin";
+  await q(`update parties set jeu = $2, maj_le = now()${fini ? ", etat = 'terminee'" : ""} where id = $1`, [P.id, P.etat]);
+  if (fini) { clearTimeout(P.minuteur); setTimeout(() => parties.delete(P.code), 10 * 60 * 1000); }
+}
+
+function planifier(P, reveil) {
+  clearTimeout(P.minuteur);
+  if (!reveil) return;
+  const delai = Math.max(50, Math.min(reveil - Date.now() + 30, 2 ** 31 - 1));
+  P.minuteur = setTimeout(() => enchainer(P, async () => {
+    const avant = JSON.stringify(P.etat.deroule);
+    const r = R.avancer(P.etat, Date.now());
+    if (JSON.stringify(P.etat.deroule) !== avant) { await sauver(P); prevenir(P.code); }
+    planifier(P, r);
+  }).catch((e) => console.error("Partie " + P.code + " :", e)), delai);
+}
+
+// Lancement : crée l'état du jeu à partir des participants de la salle d'attente.
+async function lancer(sql, partie, parts) {
+  const participants = parts.map((x) => ({ id: String(x.place), nom: x.bot_nom || x.pseudo, bot: !!x.bot_nom }));
+  const etat = R.demarrer(crypto.randomBytes(8).toString("hex"), participants, partie.reglages, Date.now());
+  R.avancer(etat, Date.now());
+  await sql("update parties set jeu = $2 where id = $1", [partie.id, etat]);
+  parties.delete(partie.code);
+  return etat;
+}
+// À appeler après la transaction du lancement, pour programmer les réveils.
+async function apresLancement(code) { await charger(code); }
+
+async function agir(code, joueurId, type, data) {
+  const P = await charger(code);
+  if (!P) throw new R.ErreurAction("Cette partie n'est pas en cours.");
+  const place = P.places[String(joueurId)];
+  if (place === undefined) throw new R.ErreurAction("Tu ne joues pas dans cette partie.");
+  return enchainer(P, async () => {
+    const now = Date.now();
+    R.agir(P.etat, place, type, data, now);
+    planifier(P, R.avancer(P.etat, now));
+    await sauver(P);
+    prevenir(code);
+    return true;
+  });
+}
+
+// Vue d'un joueur sur la partie en cours (null si la partie n'a pas encore d'état de jeu).
+async function vueJeu(code, joueurId) {
+  let P = parties.get(code);
+  if (!P) {
+    P = await charger(code);
+    if (!P) {
+      // partie terminée : on relit l'état final
+      const t = (await q("select p.id, p.jeu from parties p where p.code = $1 and p.etat = 'terminee' order by id desc limit 1", [code])).rows[0];
+      if (!t || !t.jeu || !t.jeu.deroule) return null;
+      const pl = (await q("select place from participants where partie_id = $1 and joueur_id = $2", [t.id, joueurId])).rows[0];
+      return pl ? R.vue(t.jeu, String(pl.place), Date.now()) : null;
+    }
+  }
+  const place = P.places[String(joueurId)];
+  return place === undefined ? null : R.vue(P.etat, place, Date.now());
+}
+
+// Au démarrage du serveur : reprendre les parties en cours.
+async function reprendre() {
+  const r = await q("select code from parties where etat = 'en_cours' and jeu ? 'deroule'");
+  for (const { code } of r.rows) await charger(code).catch((e) => console.error("Reprise " + code + " :", e.message));
+  if (r.rows.length) console.log(r.rows.length + " partie(s) reprise(s)");
+}
+
+module.exports = { lancer, apresLancement, agir, vueJeu, reprendre, brancherPrevenir, ErreurAction: R.ErreurAction };

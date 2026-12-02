@@ -1,0 +1,398 @@
+// Déroulé d'une partie en ligne : les phases, les minuteries, les actions des joueurs et des bots.
+// Tout est calculé à partir de l'état et de l'heure « now » : aucune minuterie cachée en mémoire,
+// donc une partie reprend exactement où elle en était après un redémarrage du serveur.
+
+const { flux } = require("./hasard");
+const D = require("./donnees");
+const M = require("./moteur");
+const X = require("./exercice");
+const C = require("./contenu");
+const B = require("./bots");
+
+const DUREES = { lancement: 150000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
+const DESC_SECTEURS = {
+  restaurant: "Gros volume, marges serrées", boulangerie: "Clients chaque matin, petits tickets", bar: "Grosse marge, tout se joue le soir",
+  coiffeur: "Peu de stock, clientèle fidèle", vetements: "Du stock à financer, la mode tourne", sport: "Abonnements, il faut de la place",
+  boite: "Quelques nuits par semaine, gros tickets", bateaux: "Une flotte, une météo qui décide de tout", casino: "La maison gagne… presque toujours",
+  tacos: "Petits prix, énorme volume, ouvert tard", brasserie: "Tu brasses ta bière, grosse marge",
+};
+class ErreurAction extends Error {}
+const refuser = (msg) => { throw new ErreurAction(msg); };
+const borne = (x, a, b) => Math.max(a, Math.min(b, x));
+
+const ids = (etat) => Object.keys(etat.joueurs);
+const humains = (etat) => ids(etat).filter((id) => !etat.joueurs[id].bot);
+const bots = (etat) => ids(etat).filter((id) => etat.joueurs[id].bot);
+
+// ======================= Démarrage =======================
+// participants : [{ id, nom, bot }] ; reglages : { exercices, coups, region, difficulte }
+function demarrer(graine, participants, reglages, now) {
+  const etat = M.creerPartie(graine, participants, { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris" });
+  etat.difficulte = reglages.difficulte || "normal";
+  etat.deroule = { phase: "secteur", fin: now + DUREES.lancement, prets: {}, choix: {}, attribution: {}, file: [], perdants: [], creations: {}, decisions: {}, tour: 0 };
+  for (const id of bots(etat)) etat.joueurs[id].secteur = B.choisirSecteur(etat, etat.joueurs[id]);
+  return etat;
+}
+
+// ======================= Actions des joueurs =======================
+function agir(etat, id, type, data = {}, now) {
+  const d = etat.deroule, j = etat.joueurs[id];
+  if (!j) refuser("Tu ne joues pas dans cette partie.");
+  switch (type) {
+    case "secteur": {
+      if (d.phase !== "secteur") refuser("Le choix du secteur est terminé.");
+      if (!D.secteursDuLieu(etat.contexte.lieu).includes(data.secteur)) refuser("Secteur inconnu.");
+      j.secteur = data.secteur; return;
+    }
+    case "local": {
+      if (d.phase !== "local") refuser("Le choix des locaux est terminé.");
+      const l = etat.locaux[data.local];
+      if (!l || !M.compatible(l, j.secteur)) refuser("Ce local ne convient pas à ton secteur.");
+      d.choix[id] = l.id; return;
+    }
+    case "monter": case "lacher": {
+      const e = d.enchere;
+      if (d.phase !== "enchere" || !e || !e.actifs.includes(id)) refuser("Tu ne participes pas à cette enchère.");
+      if (type === "lacher") return lacher(etat, id);
+      if (e.leader === id) refuser("Tu mènes déjà.");
+      if ((e.leader === null ? e.prix : e.prix + e.pas) > j.treso + j.pretMax) refuser("Tu as atteint ton plafond (trésorerie et prêt de la banque).");
+      return monter(etat, id, now);
+    }
+    case "repli": {
+      if (d.phase !== "repli" || !d.perdants.includes(id) || j.local) refuser("Tu as déjà un local.");
+      const l = etat.locaux[data.local];
+      if (!l || localPris(etat, l.id)) refuser("Ce local vient d'être pris.");
+      M.attribuerLocal(etat, id, l.id, Math.min(l.pdp, j.treso + j.pretMax)); d.attribution[l.id] = id; return;
+    }
+    case "pret": {
+      if (!["revelation", "bilan"].includes(d.phase)) refuser("Rien à valider.");
+      d.prets[id] = true; return;
+    }
+    case "creation": {
+      if (d.phase !== "creation") refuser("La création est terminée.");
+      const s = D.SECTEURS[j.secteur];
+      if (!s.bandes[data.gamme]) refuser("Gamme inconnue.");
+      d.creations[id] = { enseigne: String(data.enseigne || "").trim().slice(0, 30) || s.nom, gamme: data.gamme, prix: +data.prix, salaries: +data.salaries, emprunt: Math.max(0, +data.emprunt || 0) };
+      return;
+    }
+    case "decisions": {
+      if (d.phase !== "annee") refuser("L'année est terminée.");
+      d.decisions[id] = nettoyerDecisions(etat, id, data); return;
+    }
+    case "deal": {
+      if (d.phase !== "annee") refuser("Les deals se proposent pendant l'année.");
+      try {
+        const deal = X.proposerDeal(etat, id, String(data.a), data.type, data);
+        if (etat.joueurs[deal.a].bot) X.repondreDeal(etat, deal.id, deal.a, B.repondreDeal(etat, etat.joueurs[deal.a], deal));
+      } catch (e) { refuser(e.message); }
+      return;
+    }
+    case "repondre": {
+      if (d.phase !== "annee") refuser("Trop tard pour répondre.");
+      try { X.repondreDeal(etat, String(data.deal), id, !!data.accepte); } catch (e) { refuser(e.message); }
+      return;
+    }
+  }
+  refuser("Action inconnue.");
+}
+
+function nettoyerDecisions(etat, id, x) {
+  const j = etat.joueurs[id], prep = etat.preparation.joueurs[id];
+  const r = { prix: +x.prix, salaries: Math.round(+x.salaries), action: D.ACTIONS[x.action] ? x.action : "rien", moment: x.moment, affaire: x.affaire };
+  if (!isFinite(r.prix)) delete r.prix;
+  if (!isFinite(r.salaries)) delete r.salaries;
+  if (D.SECTEURS[j.secteur].bandes[x.gamme]) r.gamme = x.gamme;
+  if (+x.emprunt > 0) r.emprunt = Math.min(+x.emprunt, j.pretMax);
+  if (Number.isInteger(x.demenage) && prep.offres[x.demenage]) r.demenage = x.demenage;
+  if (x.innovation && prep.innovations.some((i) => i.id === x.innovation)) r.innovation = x.innovation;
+  if (etat.options.coups && x.coup && C.COUPS[x.coup.type] && etat.joueurs[x.coup.cible] && x.coup.cible !== id) r.coup = { type: x.coup.type, cible: x.coup.cible };
+  if (etat.options.coups && x.avocat) r.avocat = true;
+  r.valide = true;
+  return r;
+}
+
+// ---------- Enchères ----------
+function ouvrirEnchere(etat, localId, now) {
+  const d = etat.deroule, l = etat.locaux[localId];
+  const part = ids(etat).filter((id) => d.choix[id] === localId && !etat.joueurs[id].local);
+  const pas = Math.max(1000, Math.round(l.pdp * .08 / 1000) * 1000);
+  d.enchere = { local: localId, part, actifs: part.slice(), prix: l.pdp, pas, leader: null, journal: [], fin: 0, bots: {}, coups: 0 };
+  relancerEnchere(etat, now);
+}
+function relancerEnchere(etat, now) {
+  const e = etat.deroule.enchere, avecHumain = e.actifs.some((id) => !etat.joueurs[id].bot);
+  e.fin = now + (avecHumain ? DUREES.enchere : DUREES.enchereBots);
+  e.coups += 1; e.bots = {};
+  for (const id of e.actifs) if (etat.joueurs[id].bot && id !== e.leader) {
+    const h = flux(etat.graine, "bot-reflexion", e.local, e.coups, id);
+    e.bots[id] = now + (avecHumain ? h.entre(900, 3200) : h.entre(300, 1100));
+  }
+}
+function monter(etat, id, now) {
+  const e = etat.deroule.enchere;
+  e.prix = e.leader === null ? e.prix : e.prix + e.pas;
+  e.leader = id; e.journal.push({ id, t: "monte", prix: e.prix });
+  relancerEnchere(etat, now);
+}
+function lacher(etat, id) {
+  const e = etat.deroule.enchere;
+  e.actifs = e.actifs.filter((x) => x !== id); delete e.bots[id];
+  e.journal.push({ id, t: "lache" });
+}
+const localPris = (etat, lid) => Object.values(etat.joueurs).some((j) => j.local && j.local.id === lid);
+
+// ======================= Avancer le temps =======================
+// Fait avancer la partie jusqu'à « now » et renvoie l'heure du prochain réveil nécessaire (ou null).
+function avancer(etat, now) {
+  for (let garde = 0; garde < 200; garde++) {
+    const d = etat.deroule;
+    const prochain = etape(etat, now);
+    if (prochain === "encore") continue;
+    return prochain;
+  }
+  return now + 1000;
+}
+
+function etape(etat, now) {
+  const d = etat.deroule, tous = ids(etat), hum = humains(etat);
+  const expire = d.fin && now >= d.fin;
+  switch (d.phase) {
+    case "secteur": {
+      if (tous.every((id) => etat.joueurs[id].secteur) || expire) {
+        for (const id of tous) if (!etat.joueurs[id].secteur) etat.joueurs[id].secteur = flux(etat.graine, "auto-secteur", id).choisir(D.secteursDuLieu(etat.contexte.lieu).filter((s) => s !== "boite"));
+        M.genererLocaux(etat);
+        for (const id of bots(etat)) d.choix[id] = B.choisirLocal(etat, etat.joueurs[id], etat.locaux);
+        d.phase = "local"; return "encore";
+      }
+      return d.fin;
+    }
+    case "local": {
+      if (!(tous.every((id) => d.choix[id] !== undefined) || expire)) return d.fin;
+      for (const id of tous) if (d.choix[id] === undefined) {
+        const ok = etat.locaux.filter((l) => M.compatible(l, etat.joueurs[id].secteur)).sort((a, b) => a.pdp - b.pdp);
+        d.choix[id] = (ok[0] || etat.locaux[0]).id; d.auto = (d.auto || []).concat(id);
+      }
+      for (const l of etat.locaux) {
+        const qui = tous.filter((id) => d.choix[id] === l.id);
+        if (qui.length === 1) { const j = etat.joueurs[qui[0]]; M.attribuerLocal(etat, qui[0], l.id, Math.min(l.pdp, j.treso + j.pretMax)); d.attribution[l.id] = qui[0]; }
+        else if (qui.length > 1) d.file.push(l.id);
+      }
+      // ton enchère d'abord : les enchères avec des humains passent devant
+      d.file.sort((a, b) => tous.filter((id) => d.choix[id] === b && !etat.joueurs[id].bot).length - tous.filter((id) => d.choix[id] === a && !etat.joueurs[id].bot).length);
+      d.phase = "attribution"; d.fin = now + 4000; return "encore";
+    }
+    case "attribution": {
+      if (now < d.fin) return d.fin;
+      if (d.file.length) { d.phase = "enchere"; ouvrirEnchere(etat, d.file.shift(), now); return "encore"; }
+      return versRepli(etat, now);
+    }
+    case "enchere": {
+      const e = d.enchere;
+      // réflexion des bots arrivée à échéance
+      const dus = Object.entries(e.bots).filter(([, t]) => t <= now).sort((a, b) => a[1] - b[1]);
+      if (dus.length) {
+        const [id] = dus[0]; delete e.bots[id];
+        const j = etat.joueurs[id];
+        if (e.leader !== id && e.actifs.includes(id)) {
+          const prochain = e.leader === null ? e.prix : e.prix + e.pas;
+          if (prochain <= B.limiteEnchere(etat, j, etat.locaux[e.local]) && prochain <= j.treso + j.pretMax) monter(etat, id, now); else lacher(etat, id);
+        }
+        return "encore";
+      }
+      const fini = e.actifs.length === 0 || (e.actifs.length === 1 && e.leader !== null) || now >= e.fin;
+      if (!fini) return Math.min(e.fin, ...Object.values(e.bots));
+      // fin du temps : ceux qui ne mènent pas ont lâché
+      if (e.leader === null) e.leader = e.actifs[0] || e.part[0];
+      const j = etat.joueurs[e.leader];
+      M.attribuerLocal(etat, e.leader, e.local, Math.min(e.prix, j.treso + j.pretMax));
+      d.attribution[e.local] = e.leader;
+      e.part.filter((id) => id !== e.leader).forEach((id) => d.perdants.push(id));
+      e.journal.push({ id: e.leader, t: "gagne", prix: e.prix });
+      d.derniereEnchere = e; d.enchere = null;
+      d.phase = "attribution"; d.fin = now + 3500; return "encore";
+    }
+    case "repli": {
+      const restants = d.perdants.filter((id) => !etat.joueurs[id].local);
+      if (restants.length && !expire) return d.fin;
+      for (const id of restants) {
+        const j = etat.joueurs[id];
+        const libres = etat.locaux.filter((l) => !localPris(etat, l.id));
+        const ok = libres.filter((l) => M.compatible(l, j.secteur)).sort((a, b) => a.pdp - b.pdp);
+        const l = ok[0] || libres.sort((a, b) => a.pdp - b.pdp)[0];
+        if (!M.compatible(l, j.secteur)) j.secteur = D.secteursDuLieu(etat.contexte.lieu).find((s) => M.compatible(l, s)) || j.secteur;
+        M.attribuerLocal(etat, id, l.id, Math.min(l.pdp, j.treso + j.pretMax)); d.attribution[l.id] = id;
+      }
+      d.phase = "revelation"; d.fin = now + DUREES.revelation; d.prets = {}; return "encore";
+    }
+    case "revelation": {
+      if (!(hum.every((id) => d.prets[id]) || expire)) return d.fin;
+      for (const id of bots(etat)) d.creations[id] = B.creation(etat, etat.joueurs[id]);
+      d.phase = "creation"; d.fin = now + DUREES.creation; return "encore";
+    }
+    case "creation": {
+      if (!(tous.every((id) => d.creations[id]) || expire)) return d.fin;
+      for (const id of tous) {
+        const j = etat.joueurs[id];
+        let c = d.creations[id];
+        if (!c) { const s = D.SECTEURS[j.secteur]; j.gamme = "milieu"; j.prix = s.bandes.milieu[0]; j.salaries = 1; c = { enseigne: s.nom, gamme: "milieu", ...regler(etat, j) }; }
+        M.creerCommerce(etat, id, c);
+      }
+      return debuterAnnee(etat, now);
+    }
+    case "annee": {
+      if (!(hum.every((id) => d.decisions[id] && d.decisions[id].valide) || expire)) return d.fin;
+      const res = X.resoudreExercice(etat, d.decisions);
+      const entree = etat.historique.at(-1);
+      entree.scores = Object.fromEntries(tous.map((id) => [id, M.score(etat, etat.joueurs[id])]));
+      d.phase = "bilan"; d.fin = now + DUREES.bilan; d.prets = {}; d.decisions = {};
+      return "encore";
+    }
+    case "bilan": {
+      if (!(hum.every((id) => d.prets[id]) || expire)) return d.fin;
+      if (etat.annee >= etat.duree) { d.phase = "fin"; d.fin = null; d.titres = titres(etat); return null; }
+      return debuterAnnee(etat, now);
+    }
+    case "fin": return null;
+  }
+  return null;
+}
+function versRepli(etat, now) {
+  const d = etat.deroule;
+  if (d.perdants.some((id) => !etat.joueurs[id].local)) {
+    // les bots se replient tout de suite, sur le local libre le moins cher qui leur convient
+    for (const id of d.perdants.filter((x) => etat.joueurs[x].bot && !etat.joueurs[x].local)) {
+      const j = etat.joueurs[id], libres = etat.locaux.filter((l) => !localPris(etat, l.id));
+      const l = libres.find((x) => x.id === B.choisirLocal(etat, j, libres)) || libres[0];
+      M.attribuerLocal(etat, id, l.id, Math.min(l.pdp, j.treso + j.pretMax)); d.attribution[l.id] = id;
+    }
+    if (d.perdants.some((id) => !etat.joueurs[id].local)) { d.phase = "repli"; d.fin = now + DUREES.repli; return "encore"; }
+  }
+  d.phase = "revelation"; d.fin = now + DUREES.revelation; d.prets = {}; return "encore";
+}
+function regler(etat, j) {
+  // réglage par défaut d'un joueur qui n'a pas répondu : celui d'un bot de niveau normal
+  const sauf = etat.difficulte; etat.difficulte = "normal";
+  const c = B.creation(etat, j); etat.difficulte = sauf;
+  return { prix: c.prix, salaries: c.salaries };
+}
+function debuterAnnee(etat, now) {
+  const d = etat.deroule;
+  X.preparerExercice(etat);
+  d.decisions = {};
+  for (const id of bots(etat)) d.decisions[id] = { ...B.decisionsAnnee(etat, etat.joueurs[id]), valide: true };
+  d.phase = "annee"; d.fin = now + DUREES.annee;
+  return "encore";
+}
+
+// ======================= Titres de fin =======================
+const TITRES = [
+  ["stratege", "Le stratège", (j) => j.affaires && j.affaires.length ? j.affaires.reduce((a, b) => a + b, 0) / j.affaires.length : null],
+  ["ombre", "L'homme de l'ombre", (j) => j.coupsReussis || null],
+  ["maladroit", "Le maladroit", (j) => j.demasque || null],
+  ["banquier", "Le banquier du quartier", (j, etat) => etat.creances.filter((c) => c.de === j.id).reduce((a, c) => a + c.montant, 0) || null],
+  ["decouvert", "Le roi du découvert", (j, etat) => etat.historique.filter((h) => h.bilans[j.id].treso < 0).length || null],
+  ["recruteur", "Le recruteur fou", (j) => j.salaries],
+  ["innovateur", "L'innovateur", (j) => j.innovations.length || null],
+  ["chouchou", "Le chouchou des clients", (j) => j.note],
+  ["cash", "La machine à cash", (j) => Math.max(...j.resultats)],
+  ["phenix", "Le phénix", (j, etat) => { const rangs = etat.historique.map((h) => h.classement.indexOf(j.id)); return Math.max(...rangs) - rangs.at(-1) || null; }],
+];
+function titres(etat) {
+  // pour chaque titre, l'écart entre le meilleur et le suivant : un titre va à celui qui se démarque le plus
+  const cand = [];
+  for (const [id, nom, f] of TITRES) {
+    const v = Object.values(etat.joueurs).map((j) => ({ j: j.id, v: f(j, etat) })).filter((x) => x.v !== null && isFinite(x.v)).sort((a, b) => b.v - a.v);
+    if (!v.length) continue;
+    const ecart = v.length > 1 ? (v[0].v - v[1].v) / (Math.abs(v[0].v) + 1e-9) : 1;
+    v.forEach((x, k) => cand.push({ titre: id, nom, j: x.j, force: k === 0 ? 1 + ecart : (x.v - v.at(-1).v) / (Math.abs(v[0].v - v.at(-1).v) + 1e-9) }));
+  }
+  cand.sort((a, b) => b.force - a.force);
+  const res = {}, pris = new Set();
+  for (const c of cand) if (!res[c.j] && !pris.has(c.titre)) { res[c.j] = c.nom; pris.add(c.titre); }
+  for (const id of ids(etat)) if (!res[id]) res[id] = "L'entrepreneur";
+  return res;
+}
+
+// ======================= Ce que voit chaque joueur =======================
+function vue(etat, id, now) {
+  const d = etat.deroule, j = etat.joueurs[id], ctx = etat.contexte;
+  const lieu = D.LIEUX[ctx.lieu], regle = D.REGLES.find((r) => r.id === ctx.regle), climat = D.CLIMATS.find((c) => c.id === ctx.climat);
+  const banque = D.BANQUES.find((b) => b.id === ctx.banque), budget = D.BUDGETS.find((b) => b.montant === ctx.budget);
+  const revele = !["secteur", "local", "attribution", "enchere", "repli"].includes(d.phase);
+  const p = M.profilDe(j);
+  const v = {
+    phase: d.phase, fin: d.fin, maintenant: now, annee: etat.annee, duree: etat.duree,
+    contexte: {
+      lieu: { nom: lieu.nom, desc: lieu.desc, ville: lieu.ville }, regle: { ic: regle.ic, nom: regle.nom, desc: regle.desc },
+      climat: { ic: climat.ic, nom: climat.nom, desc: climat.desc }, banque: { nom: banque.nom, taux: banque.taux },
+      budget: { montant: budget.montant, nom: budget.nom }, victoire: { id: ctx.victoire, ...D.VICTOIRES[ctx.victoire] }, coups: etat.options.coups,
+    },
+    moi: { id, profil: { nom: p.nom, force: p.force, faiblesse: p.faiblesse }, treso: Math.round(j.treso), pretMax: Math.round(j.pretMax), dette: Math.round(j.dette),
+      secteur: j.secteur, local: j.local, enseigne: j.enseigne, gamme: j.gamme, prix: j.prix, salaries: j.salaries, note: Math.round(j.note * 10) / 10, equipe: j.equipe, taux: M.tauxDe(etat, j) },
+    joueurs: ids(etat).map((k) => { const o = etat.joueurs[k]; return {
+      id: k, nom: o.nom, bot: o.bot,
+      pret: d.phase === "secteur" ? !!o.secteur : d.phase === "local" ? d.choix[k] !== undefined : ["revelation", "bilan"].includes(d.phase) ? !!d.prets[k] || o.bot : d.phase === "creation" ? !!d.creations[k] : d.phase === "annee" ? !!(d.decisions[k] && d.decisions[k].valide) : true,
+      local: o.local ? { id: o.local.id, rue: o.local.rue, m2: o.local.m2 } : null,
+      ...(revele || k === id ? { secteur: o.secteur, profil: M.profilDe(o).nom, paye: o.paye } : {}),
+      ...(etat.annee > 0 || d.phase === "annee" ? { enseigne: o.enseigne, gamme: o.gamme, note: Math.round(o.note * 10) / 10 } : {}),
+    }; }),
+  };
+  if (d.phase === "secteur") v.secteurs = D.secteursDuLieu(ctx.lieu).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min }));
+  if (["local", "attribution", "enchere", "repli"].includes(d.phase)) {
+    v.locaux = etat.locaux.map((l) => ({ id: l.id, rue: l.rue, m2: l.m2, passage: l.passage, loyerMois: l.loyerMois, pdp: l.pdp,
+      atout: l.atout && M.ATOUTS.find((a) => a.id === l.atout).nom, defaut: l.defaut && M.DEFAUTS.find((x) => x.id === l.defaut).nom,
+      compatible: j.secteur ? M.compatible(l, j.secteur) : true, pris: localPris(etat, l.id),
+      choisiPar: ["attribution", "enchere", "repli"].includes(d.phase) ? ids(etat).filter((k) => d.choix[k] === l.id) : undefined,
+      attribueA: d.attribution[l.id] }));
+    v.monChoix = d.choix[id];
+    v.secteurMin = j.secteur ? D.SECTEURS[j.secteur].min : null;
+    v.file = d.file; v.perdants = d.perdants; v.auto = (d.auto || []).includes(id);
+  }
+  if (d.enchere || d.derniereEnchere) { const e = d.enchere || d.derniereEnchere; v.enchere = { local: e.local, part: e.part, actifs: e.actifs, prix: e.prix, pas: e.pas, leader: e.leader, fin: e.fin, journal: e.journal.slice(-6), finie: !d.enchere, plafond: Math.round(j.treso + j.pretMax), treso: Math.round(j.treso) }; }
+  if (d.phase === "creation" || d.phase === "annee") v.estimations = estimations(etat, j);
+  if (d.phase === "creation") v.maCreation = d.creations[id] || null;
+  if (d.phase === "annee") { v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; v.actions = D.ACTIONS; }
+  if (d.phase === "bilan" || d.phase === "fin") v.bilan = vueBilan(etat, id);
+  if (d.phase === "fin") v.fin = vueFin(etat, id);
+  return v;
+}
+
+// Grille d'estimation pour le client : demande sans limite, capacité par salarié, capacité du local, par gamme et par prix.
+function estimations(etat, j) {
+  const s = D.SECTEURS[j.secteur], res = {};
+  for (const g of Object.keys(s.bandes)) {
+    const b = s.bandes[g], points = [];
+    const pas = b[1] - b[0] > 40 ? 5 : b[1] - b[0] > 10 ? 1 : .5;
+    for (let prix = b[0]; prix <= b[1] + 1e-9; prix += pas) {
+      const e = M.estimer(etat, j, { gamme: g, prix, salaries: 999 });
+      points.push({ prix: Math.round(prix * 100) / 100, demande: Math.round(e.demande) });
+    }
+    const un = M.estimer(etat, j, { gamme: g, prix: b[0], salaries: 1 }, {});
+    const cap = M.estimer(etat, j, { gamme: g, prix: b[1], salaries: 999 }).capacite;
+    res[g] = { bande: b, pas, points, parSalarie: Math.round(Math.min(un.capacite, s.prod * 10) * 10) / 10, capaciteLocal: Math.round(cap) };
+  }
+  return { gammes: res, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite };
+}
+
+function vueBilan(etat, id) {
+  const h = etat.historique.at(-1), prec = etat.historique.at(-2);
+  if (!h) return null;
+  const rangPrec = prec ? prec.classement : null;
+  return {
+    annee: h.annee, victoire: etat.contexte.victoire,
+    classement: h.classement.map((k, i) => { const o = etat.joueurs[k], b = h.bilans[k]; return {
+      id: k, nom: o.nom, enseigne: o.enseigne, secteur: o.secteur, score: h.scores ? h.scores[k] : null,
+      mouvement: rangPrec ? rangPrec.indexOf(k) - i : 0, faillites: o.faillites, ca: b.ca, resultat: b.resultat, treso: b.treso, dette: b.dette, clients: b.clients, note: b.note, faillite: b.faillite }; }),
+    moi: h.bilans[id],
+    revelations: { publiques: (h.revelations || {}).publiques || [], miennes: ((h.revelations || {}).prive || {})[id] || [] },
+  };
+}
+function vueFin(etat, id) {
+  return {
+    titres: etat.deroule.titres,
+    courbes: ids(etat).map((k) => ({ id: k, nom: etat.joueurs[k].nom, points: etat.historique.map((h) => h.scores ? h.scores[k] : null) })),
+    classement: etat.historique.at(-1).classement,
+  };
+}
+
+module.exports = { demarrer, agir, avancer, vue, ErreurAction, DUREES };

@@ -9,14 +9,15 @@ export function Creer() {
   const [duree, setDuree] = useState("normale");
   const [max, setMax] = useState(4);
   const [coups, setCoups] = useState(true);
-  const [surprise, setSurprise] = useState(false);
+  const [region, setRegion] = useState("paris");
+  const [difficulte, setDifficulte] = useState("normal");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
 
   async function creer() {
     setEnvoi(true); setErreur("");
     try {
-      const r = await api("/parties", { duree, maxJoueurs: max, coups, victoireSurprise: surprise });
+      const r = await api("/parties", { duree, maxJoueurs: max, coups, region, difficulte });
       location.hash = "#/partie/" + r.partie.code;
     } catch (e) { setErreur(e.message); setEnvoi(false); }
   }
@@ -40,18 +41,28 @@ export function Creer() {
         </div>
         <p class="aide-petite">Bots compris : tu pourras compléter avec des bots dans la salle d'attente.</p>
       </section>
+      <section class="rubrique" aria-labelledby="t-lieux">
+        <h2 id="t-lieux" class="surtitre" style="color:var(--encre-2);margin:0">Lieux possibles</h2>
+        <div class="choix-3" style="grid-template-columns:1fr 1fr">
+          ${[["paris", "Paris seulement", "6 quartiers"], ["france", "Toute la France", "+ Marseille, Nice, Lyon, Lille"]].map(([cle, nom, d]) => html`<button type="button" class="choix" aria-pressed=${region === cle} onClick=${() => setRegion(cle)}>${nom}<span>${d}</span></button>`)}
+        </div>
+      </section>
+      <section class="rubrique" aria-labelledby="t-bots">
+        <h2 id="t-bots" class="surtitre" style="color:var(--encre-2);margin:0">Niveau des bots</h2>
+        <div class="choix-3">
+          ${[["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]].map(([cle, nom]) => html`<button type="button" class="choix" aria-pressed=${difficulte === cle} onClick=${() => setDifficulte(cle)}>${nom}</button>`)}
+        </div>
+      </section>
       <section class="rubrique" aria-labelledby="t-options">
         <h2 id="t-options" class="surtitre" style="color:var(--encre-2);margin:0">Options</h2>
         <div class="carte options">
           <label><div><b>Coups en douce</b><span>Faux avis, débauchage… entre potes seulement</span></div>
             <input type="checkbox" checked=${coups} onChange=${(e) => setCoups(e.currentTarget.checked)} /></label>
-          <label><div><b>Victoire surprise</b><span>La façon de gagner est tirée au sort</span></div>
-            <input type="checkbox" checked=${surprise} onChange=${(e) => setSurprise(e.currentTarget.checked)} /></label>
         </div>
       </section>
       <div class="carte nuit" style="display:flex;gap:12px;align-items:center">
         <span style="color:var(--or);flex-shrink:0"><${Icone} nom="lieu" taille=${26} /></span>
-        <span style="font-size:14px">Le quartier de Paris et ses deux règles seront tirés au sort au lancement.</span>
+        <span style="font-size:14px">Le lieu, sa règle, le climat, le budget, ton profil et la façon de gagner seront tirés au sort au lancement.</span>
       </div>
       <p class="erreur" role="alert">${erreur}</p>
     </main>

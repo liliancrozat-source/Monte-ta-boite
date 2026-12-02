@@ -6,6 +6,7 @@ const crypto = require("crypto");
 const { Server } = require("socket.io");
 const { q } = require("./db");
 const parties = require("./parties");
+const direct = require("./direct");
 
 function lireCookie(entete, nom) {
   const m = String(entete || "").split(/;\s*/).find((c) => c.startsWith(nom + "="));
@@ -40,16 +41,29 @@ function brancher(httpServer) {
         if (typeof cb === "function") cb({ partie: v });
       } catch (e) { if (typeof cb === "function") cb({ erreur: "Le serveur a eu un souci." }); }
     });
+    // Une action de jeu : choisir un secteur, enchérir, valider son année…
+    socket.on("action", async (m, cb) => {
+      const repondre = (x) => typeof cb === "function" && cb(x);
+      try {
+        await direct.agir(parties.nettoyerCode(m && m.code), socket.data.joueurId, String(m && m.type), (m && m.data) || {});
+        repondre({ ok: true });
+      } catch (e) {
+        if (e instanceof direct.ErreurAction) return repondre({ erreur: e.message });
+        console.error("Action :", e); repondre({ erreur: "Le serveur a eu un souci." });
+      }
+    });
     socket.on("ne-plus-suivre", () => { for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle); });
   });
 
   // Après un changement : chaque téléphone du salon reçoit SA vue (elle dépend de qui regarde).
-  parties.brancherPrevenir(async (code) => {
+  const envoyer = async (code) => {
     try {
       const sockets = await io.in("partie:" + code).fetchSockets();
       for (const s of sockets) s.emit("partie", await parties.vue(code, s.data.joueurId));
     } catch (e) { console.error("Temps réel :", e.message); }
-  });
+  };
+  parties.brancherPrevenir(envoyer);
+  direct.brancherPrevenir(envoyer);
   return io;
 }
 

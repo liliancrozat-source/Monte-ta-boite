@@ -33,3 +33,12 @@ function signaler() { ecouteurs.forEach((f) => f(estConnecte())); }
 
 // À la déconnexion du compte : on coupe le direct (le prochain compte se reconnectera avec son cookie).
 export function couper() { if (socket) { socket.disconnect(); socket = null; } suivie = null; }
+
+// Envoie une action de jeu ; renvoie une promesse rejetée avec le message du serveur en cas de refus.
+export function agirJeu(code, type, data = {}) {
+  connecter();
+  return new Promise((ok, ko) => {
+    const t = setTimeout(() => ko(new Error("Pas de réponse du serveur, réessaie.")), 8000);
+    socket.emit("action", { code, type, data }, (r) => { clearTimeout(t); r && r.ok ? ok() : ko(new Error((r && r.erreur) || "Action refusée.")); });
+  });
+}

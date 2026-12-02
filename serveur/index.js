@@ -54,5 +54,6 @@ db.preparer()
   .then(() => {
     const serveur = app.listen(PORT, () => console.log("Monte ta boîte en ligne sur le port " + PORT));
     tempsReel.brancher(serveur);
+    require("./direct").reprendre().catch((e) => console.error("Reprise des parties :", e.message));
   })
   .catch((e) => { console.error("Impossible de préparer la base :", e.message); process.exit(1); });
