@@ -331,3 +331,13 @@ a { color: inherit; }
 .j-passe .chiffres b { color: var(--encre); }
 .j-passe .cause { font-size: 13px; color: var(--encre-2); border-top: 1px dashed var(--trait); padding-top: 6px; }
 .j-entete > .surtitre { padding-right: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.j-menu { position: absolute; top: calc(12px + var(--haut)); right: 12px; z-index: 6; }
+.j-menu .j-son { position: static; color: var(--sur-nuit); font-size: 22px; line-height: 1; }
+.j-menu-liste { position: absolute; right: 0; top: 46px; width: 260px; background: var(--carte); color: var(--encre); border-radius: 14px; box-shadow: 0 10px 30px rgba(20,33,61,.25); padding: 6px; display: flex; flex-direction: column; }
+.j-menu-liste > button { border: 0; background: none; text-align: left; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; min-height: 46px; }
+.j-menu-liste > button:disabled { opacity: .4; }
+.j-confirmer { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.j-confirmer p { margin: 0; font-size: 13.5px; color: var(--encre-2); }
+.j-confirmer .btn { min-height: 44px; font-size: 14px; }
+.j-bandeau { position: sticky; top: 0; z-index: 20; background: var(--or); color: var(--nuit); padding: calc(10px + var(--haut)) 16px 10px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+.j-bandeau .btn { min-height: 44px; font-size: 14px; }

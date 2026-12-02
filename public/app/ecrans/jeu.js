@@ -24,12 +24,41 @@ export function Chrono({ jeu, rouge = 30 }) {
   if (s === null) return null;
   return html`<div class=${"j-chrono" + (s <= rouge ? " urgent" : "")} role="timer" aria-label="Temps restant">⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</div>`;
 }
-function BoutonSon() {
+// Menu de la partie : son, et arrêter la partie (tout de suite en solo, par un vote entre humains sinon).
+let codeCourant = null;
+function MenuPartie({ jeu }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [confirmer, setConfirmer] = useState(false);
   const [coupe, setCoupe] = useState(() => { const r = lireReglages(); return !r.musique && !r.effets; });
-  return html`<button type="button" class="j-son" aria-label=${coupe ? "Remettre le son" : "Couper le son"} onClick=${() => { couperTout(!coupe); setCoupe(!coupe); }}>${coupe ? "🔇" : "🔊"}</button>`;
+  const [agir, occupe] = useAgir(codeCourant);
+  const fini = jeu.phase === "fin";
+  return html`<div class="j-menu">
+    <button type="button" class="j-son" aria-label="Menu de la partie" aria-expanded=${ouvert} onClick=${() => { setOuvert(!ouvert); setConfirmer(false); }}>⋯</button>
+    ${ouvert && html`<div class="j-menu-liste">
+      <button type="button" onClick=${() => { couperTout(!coupe); setCoupe(!coupe); }}>${coupe ? "🔊 Remettre le son" : "🔇 Couper le son"}</button>
+      ${!fini && (!confirmer
+        ? html`<button type="button" disabled=${!jeu.seulHumain && (!!jeu.arret || !jeu.peutProposerArret)} onClick=${() => setConfirmer(true)}>${jeu.seulHumain ? "⏹ Arrêter la partie" : "🏳️ Proposer d'arrêter la partie"}</button>`
+        : html`<div class="j-confirmer"><p>${jeu.seulHumain ? "La partie s'arrête tout de suite, avec le classement actuel." : "Les autres joueurs doivent tous accepter. Le classement actuel sera retenu."}</p>
+            <div class="j-deux"><button type="button" class="btn btn-contour" onClick=${() => setConfirmer(false)}>Annuler</button>
+            <button type="button" class="btn btn-plein" disabled=${occupe} onClick=${async () => { await agir("arreter"); setOuvert(false); setConfirmer(false); }}>${jeu.seulHumain ? "Arrêter" : "Proposer"}</button></div></div>`)}
+    </div>`}
+  </div>`;
+}
+// Bandeau de vote quand quelqu'un propose d'arrêter
+function BandeauArret({ jeu }) {
+  const [agir, occupe] = useAgir(codeCourant);
+  const nom = (id) => (jeu.joueurs.find((j) => j.id === id) || {}).nom;
+  if (jeu.arret) {
+    if (jeu.arret.par === jeu.moi.id || jeu.arret.oui.includes(jeu.moi.id)) return html`<div class="j-bandeau">Proposition d'arrêter la partie : en attente de ${jeu.arret.attendus.map(nom).join(", ")}…</div>`;
+    return html`<div class="j-bandeau"><span><b>${nom(jeu.arret.par)}</b> propose d'arrêter la partie. Le classement actuel serait retenu.</span>
+      <div class="j-deux"><button type="button" class="btn btn-contour" disabled=${occupe} onClick=${() => agir("voteArret", { accepte: false })}>Refuser</button>
+      <button type="button" class="btn btn-plein" disabled=${occupe} onClick=${() => agir("voteArret", { accepte: true })}>Accepter</button></div></div>`;
+  }
+  if (jeu.arretRefuse && jeu.arretRefuse.par === jeu.moi.id) return html`<div class="j-bandeau">${nom(jeu.arretRefuse.refusePar)} a refusé d'arrêter la partie.</div>`;
+  return null;
 }
 export const Entete = ({ jeu, surtitre, titre, sous, etape, chrono = true }) => html`<header class="j-entete">
-  <div class="surtitre">${surtitre}</div><${BoutonSon} />${chrono && html`<${Chrono} jeu=${jeu} />`}
+  <div class="surtitre">${surtitre}</div><${MenuPartie} jeu=${jeu} />${chrono && html`<${Chrono} jeu=${jeu} />`}
   <h1>${titre}</h1>${sous && html`<p>${sous}</p>`}
   ${etape && html`<div class="j-etapes">${[1, 2, 3, 4].map((i) => html`<i class=${i <= etape ? "fait" : ""}></i>`)}</div>`}
 </header>`;
@@ -59,7 +88,11 @@ export function Jeu({ code, partie, joueur }) {
     if (s) jouer(s);
   }, [phase]);
   if (!jeu) return html`<div class="ecran"><main class="contenu"><div class="carte vide">Chargement de la partie…</div></main></div>`;
+  codeCourant = code;
   const p = { code, jeu, joueur };
+  return html`<${BandeauArret} jeu=${jeu} />${ecranPhase(jeu, p)}`;
+}
+function ecranPhase(jeu, p) {
   switch (jeu.phase) {
     case "secteur": return html`<${Secteur} ...${p} />`;
     case "local": return html`<${Locaux} ...${p} />`;

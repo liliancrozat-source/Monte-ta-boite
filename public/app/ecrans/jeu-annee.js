@@ -188,7 +188,12 @@ export function EcranBilan({ code, jeu }) {
 
 // ---------------- Fin de partie ----------------
 export function EcranFin({ jeu }) {
-  const f = jeu.fin, bi = jeu.bilan, v = bi.victoire;
+  const f = jeu.fin, bi = jeu.bilan;
+  const arret = f.arretee && html`<p class="aide-petite" style="text-align:center">Partie arrêtée par ${nomDe(jeu, f.arretee.par)} ${f.arretee.annee ? "après l'exercice " + f.arretee.annee : "avant la première année"}.</p>`;
+  if (f.vide || !bi) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre=${jeu.contexte.lieu.nom} titre="Partie arrêtée" chrono=${false} />
+    <main class="contenu j-contenu"><div class="carte vide">La partie a été arrêtée avant la fin du premier exercice : pas de classement.</div>${arret}</main>
+    <div class="pied"><a class="btn btn-plein btn-large" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div>`;
+  const v = bi.victoire;
   const podium = bi.classement;
   const max = Math.max(1, ...f.courbes.flatMap((c) => c.points.filter((x) => x !== null)));
   const min = Math.min(0, ...f.courbes.flatMap((c) => c.points.filter((x) => x !== null)));
@@ -198,6 +203,7 @@ export function EcranFin({ jeu }) {
   return html`<div class="ecran">
     <${Entete} jeu=${jeu} surtitre=${jeu.contexte.lieu.nom + " · partie terminée"} titre=${html`<span>${podium[0].nom}</span> l'emporte !`} sous=${"Objectif : " + jeu.contexte.victoire.nom.toLowerCase()} chrono=${false} />
     <main class="contenu j-contenu">
+      ${arret}
       <section class="j-bloc"><h2>Le podium</h2>${podium.map((p, k) => html`<div class=${"j-rang" + (p.id === jeu.moi.id ? " moi" : "")} style=${"animation-delay:" + (podium.length - k) * .5 + "s"}>
         <span class="n">${k + 1}</span><${Pastille} j=${jr(jeu, p.id)} /><span class="nom"><b>${p.nom}</b><small>${f.titres[p.id] || ""}${p.faillites ? " · a fait faillite" : ""}</small></span><span class="val">${formatScore(v, p.score)}</span></div>`)}</section>
       <section class="j-bloc"><h2>La partie, année par année</h2>

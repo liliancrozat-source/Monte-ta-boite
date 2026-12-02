@@ -92,6 +92,23 @@ function agir(etat, id, type, data = {}, now) {
       try { X.repondreDeal(etat, String(data.deal), id, !!data.accepte); } catch (e) { refuser(e.message); }
       return;
     }
+    // Arrêter la partie : tout de suite si on est le seul humain, sinon tous les autres humains doivent accepter.
+    case "arreter": {
+      if (d.phase === "fin") refuser("La partie est déjà terminée.");
+      if (humains(etat).length === 1) return terminer(etat, id);
+      if (d.arret) refuser("Une proposition d'arrêt est déjà en cours.");
+      if ((d.arretsProposes || []).includes(id + ":" + etat.annee)) refuser("Tu as déjà proposé d'arrêter cette année.");
+      d.arretsProposes = (d.arretsProposes || []).concat(id + ":" + etat.annee);
+      d.arret = { par: id, oui: [id] }; d.arretRefuse = null;
+      return;
+    }
+    case "voteArret": {
+      if (!d.arret || d.phase === "fin") refuser("Aucune proposition d'arrêt en cours.");
+      if (!data.accepte) { d.arretRefuse = { par: d.arret.par, refusePar: id }; d.arret = null; return; }
+      if (!d.arret.oui.includes(id)) d.arret.oui.push(id);
+      if (humains(etat).every((h) => d.arret.oui.includes(h))) terminer(etat, d.arret.par);
+      return;
+    }
   }
   refuser("Action inconnue.");
 }
@@ -109,6 +126,14 @@ function nettoyerDecisions(etat, id, x) {
   if (etat.options.coups && x.avocat) r.avocat = true;
   r.valide = true;
   return r;
+}
+
+// Fin anticipée : le classement retenu est celui du dernier bilan.
+function terminer(etat, par) {
+  const d = etat.deroule;
+  d.phase = "fin"; d.fin = null; d.arretee = { par, annee: etat.annee }; d.arret = null; d.enchere = null;
+  etat.preparation = null;
+  d.titres = etat.historique.length ? titres(etat) : {};
 }
 
 // ---------- Enchères ----------
@@ -322,6 +347,8 @@ function vue(etat, id, now) {
   const p = M.profilDe(j);
   const v = {
     phase: d.phase, fin: d.fin, maintenant: now, annee: etat.annee, duree: etat.duree,
+    seulHumain: humains(etat).length === 1, arret: d.arret ? { par: d.arret.par, oui: d.arret.oui, attendus: humains(etat).filter((h) => !d.arret.oui.includes(h)) } : null,
+    arretRefuse: d.arretRefuse, peutProposerArret: !(d.arretsProposes || []).includes(id + ":" + etat.annee),
     contexte: {
       lieu: { nom: lieu.nom, desc: lieu.desc, ville: lieu.ville, jauges: jaugesLieu(lieu) }, regle: { ic: regle.ic, nom: regle.nom, desc: regle.desc },
       climat: { ic: climat.ic, nom: climat.nom, desc: climat.desc }, banque: { nom: banque.nom, taux: banque.taux },
@@ -399,7 +426,9 @@ function vueBilan(etat, id) {
   };
 }
 function vueFin(etat, id) {
+  if (!etat.historique.length) return { titres: {}, courbes: [], classement: [], arretee: etat.deroule.arretee, vide: true };
   return {
+    arretee: etat.deroule.arretee,
     titres: etat.deroule.titres,
     courbes: ids(etat).map((k) => ({ id: k, nom: etat.joueurs[k].nom, points: etat.historique.map((h) => h.scores ? h.scores[k] : null) })),
     classement: etat.historique.at(-1).classement,
