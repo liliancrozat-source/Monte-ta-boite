@@ -29,6 +29,7 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { touch-action: manipulation; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--papier); color: var(--encre); font: 16px/1.45 var(--texte); }
 body { overscroll-behavior: none; }
