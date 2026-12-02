@@ -181,7 +181,7 @@ function estimer(etat, j, r = {}, mods = {}) {
 
   // le premium demande plus de temps par client, l'entrée de gamme va plus vite
   const prodMult = (prof.prod || 1) * (an <= 2 ? (prof.prodDebut || 1) : 1) * (gamme === "entree" ? 1.15 : gamme === "premium" ? .7 : 1);
-  const capacite = Math.min(sal * s.prod * prodMult, l.m2 * s.dens * (atout && atout.capacite || 1) * (gamme === "entree" ? 1.3 : gamme === "premium" ? .8 : 1)) * (mods.capacite || 1);
+  const capacite = Math.min(sal * s.prod * prodMult, l.m2 * s.dens * (atout && atout.capacite || 1) * (gamme === "entree" ? 1.3 : gamme === "premium" ? .8 : 1)) * (mods.capacite || 1) * (j.capaciteMult || 1);
   const clients = Math.max(0, Math.min(demande, capacite));
   let ca = clients * prix * (s.mensuel ? 12 : s.jours) * (mods.ca || 1);
   for (const i of j.innovations) if (i.reussie && i.ca) ca *= i.ca;
@@ -232,8 +232,8 @@ function jouerExercice(etat, decisions = {}) {
     const couts = climat.couts || 1;
     const achats = e.ca * s.achats * (prof.achats || 1) * couts * (j.gamme === "entree" ? .92 : j.gamme === "premium" ? 1.12 : 1) * (mods.achats || 1);
     const salaires = j.salaries * s.salaire * (prof.salaires || 1) * couts + (j.surcoutSalaires || 0);
-    const loyer = j.local.loyerMois * 12 * (prof.loyer || 1) * Math.pow(1 + ((defautDe(j.local) || {}).loyerParAn || 0), an - 1);
-    const fixe = s.fixe * (prof.fixe || 1) * couts + (regle.fixe || 0);
+    const loyer = j.local.loyerMois * 12 * (prof.loyer || 1) * Math.pow(1 + ((defautDe(j.local) || {}).loyerParAn || 0), an - 1) * (j.loyerMult || 1);
+    const fixe = (s.fixe * (prof.fixe || 1) * couts + (regle.fixe || 0)) * (j.fixeMult || 1);
     const taux = tauxDe(etat, j);
     const interets = j.dette * taux;
     const ebe = e.ca + extra - achats - salaires - loyer - fixe - cout;

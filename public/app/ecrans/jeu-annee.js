@@ -5,7 +5,8 @@ import { Entete, Attente, Pastille, useAgir, euros, icSecteur, estimer, Jauge, S
 import { Vitrine, RueJoueurs, useCompteur } from "./vitrine.js";
 import { jouer } from "../son.js";
 
-const ACTIONS = { insta: "Environ +8 % de clients cette année", formation: "Clients plus satisfaits, note en hausse", renov: "Effet durable : +4 % de clients chaque année", rien: "Tu gardes ton argent" };
+// ce que l'action choisie ajoute tout de suite sur la vitrine
+const DECOR_ACTION = { enseigne: ["neon"], terrasse: ["terrasse"], nuit: ["scooter"], fidelite: ["ardoise"], menumidi: ["ardoise"], happyhour: ["ardoise"], anniversaire: ["fanions"], soiree: ["neon"], tournoi: ["neon"] };
 const NOMS_GAMMES = { entree: "Entrée de gamme", milieu: "Milieu de gamme", premium: "Premium" };
 const nomDe = (jeu, id) => (jeu.joueurs.find((j) => j.id === id) || {}).nom || "?";
 const jr = (jeu, id) => jeu.joueurs.find((j) => j.id === id) || { id, nom: "?" };
@@ -48,7 +49,9 @@ export function EcranAnnee({ code, jeu }) {
   const autres = jeu.joueurs.filter((j) => j.id !== m.id);
   const envoyes = ex.deals.filter((x) => x.de === m.id);
   // La vitrine suit tes réglages en direct : gamme, équipe, salle, file dehors, local, rénovation
-  const salle = ambianceSalle(e, g.capaciteLocal);
+  // l'action choisie se voit tout de suite sur la jauge : plus de clients, ou plus de capacité
+  const ef = (ex.actions.find((a) => a.id === d.action) || {}).effet;
+  const salle = ambianceSalle(ef ? { min: e.min * ef.clients, max: e.max * ef.clients, capacite: e.capacite * ef.capacite } : e, g.capaciteLocal * (ef ? ef.capacite : 1));
   const db = jeu.dernierBilan;
   const m2 = d.demenage !== null && ex.offres[d.demenage] ? ex.offres[d.demenage].m2 : m.local.m2;
   const pctSalle = Math.round(Math.min(1, salle.remplissage) * 100);
@@ -57,7 +60,7 @@ export function EcranAnnee({ code, jeu }) {
       apres=${html`<div class="etiq-scene" style="left:14px;top:calc(60px + var(--haut))">${pctSalle >= 97 ? "Salle pleine" : "Salle remplie à " + pctSalle + " %"}<${Jauge} x=${salle.remplissage} /></div>
         ${salle.file > 0 && html`<div class="bulle-scene" style="right:12px;top:calc(60px + var(--haut))">Ça risque de faire la queue</div>`}`}>
       <${Vitrine} secteur=${m.secteur} gamme=${d.gamme} enseigne=${m.enseigne} salaries=${d.salaries} m2=${m2} nuit=${jeu.nuit} remplissage=${salle.remplissage} file=${salle.file}
-        humeur=${db && db.resultat < 0 ? "mal" : "bien"} innovations=${m.innovations || []} renov=${(m.renov || 0) + (d.action === "renov" ? 1 : 0)} hauteur=${290} /></${Scene}>
+        humeur=${db && db.resultat < 0 ? "mal" : "bien"} innovations=${(m.innovations || []).concat(DECOR_ACTION[d.action] || [])} renov=${(m.renov || 0) + (d.action === "renov" ? 1 : 0)} hauteur=${290} /></${Scene}>
     <main class="panneau">
     ${db && html`<div class="j-passe" style="margin:0"><div class="h"><span class="surtitre">L'an dernier</span><span>${db.clients} ${est.clients}</span><${Jauge} x=${db.remplissage} /><span>${Math.round(db.remplissage * 100)} %</span></div>
       <div class="chiffres"><span>CA <b>${euros(db.ca)}</b></span><span>Résultat <b class=${db.resultat >= 0 ? "pos" : "neg"}>${euros(db.resultat)}</b></span><span>Note <b>${String(m.note).replace(".", ",")} ★</b></span>${db.refuses > 0 && html`<span class="neg">${db.refuses} refusés/jour</span>`}</div>
@@ -71,7 +74,7 @@ export function EcranAnnee({ code, jeu }) {
         <div class="corps"><h3>${ex.affaire.nom}</h3><p>${ex.affaire.texte}</p>
           <${Controle} c=${ex.affaire.controle} valeur=${d.affaire} changer=${(v) => maj("affaire", v)} /></div></div></div>`}
       <section class="j-bloc"><h2><i>1</i>Ton action de l'année</h2>
-        <div class="j-options">${Object.entries(jeu.actions).map(([k, a]) => html`<button type="button" class=${"j-opt" + (d.action === k ? " sel" : "")} aria-pressed=${d.action === k} onClick=${() => maj("action", k)}><span><b>${a.nom}</b><small>${ACTIONS[k]}</small></span><span class="prix">${euros(a.cout)}</span></button>`)}</div></section>
+        <div class="j-options">${ex.actions.map((a) => html`<button type="button" class=${"j-opt" + (d.action === a.id ? " sel" : "")} aria-pressed=${d.action === a.id} disabled=${a.cout > m.treso + 15000 && a.id !== "rien"} onClick=${() => maj("action", a.id)}><span><b>${a.nom}</b><small>${a.txt}</small></span><span class="prix">${a.cout ? euros(a.cout) : "gratuit"}</span></button>`)}</div></section>
       <section class="j-bloc"><h2><i>2</i>Tes réglages · touche seulement si tu veux</h2>
         <${Reglage} id="prix" titre="Prix" resume=${euros(prix) + " " + est.unite} modif=${prix !== m.prix} ouvert=${ouvert} ouvrir=${ouvrir}>
           <div class="j-curseur"><div class="val"><b>${euros(prix)}</b><small>entre ${e.min} et ${e.max} ${est.clients} intéressés · étude ${est.precision}</small></div>
@@ -146,6 +149,7 @@ export function EcranBilan({ code, jeu }) {
     ...rev.miennes.filter((r) => r.type === "moment").map((r) => ({ type: "Ton moment fort", titre: r.titre, verdict: r.verdict, ok: r.ok, texte: r.texte })),
     ...rev.publiques.filter((r) => r.type === "affaire").map((r) => { const m = rev.miennes.find((x) => x.type === "affaire") || {}; return { type: "Affaire du quartier", titre: r.nom, tableau: Object.entries(r.choix).map(([id, v]) => [id, v]), verdict: Math.round((m.part || 0) * 100) + " % du gain possible", ok: (m.part || 0) >= .7, texte: `Ton gain : ${euros(m.gain || 0)}. Le meilleur choix pour toi rapportait ${euros(m.meilleurGain || 0)}.` }; }),
     ...(rev.publiques.some((r) => r.type === "coup") ? [{ type: "Coups en douce", titre: "Les coups de l'année", lignes: rev.publiques.filter((r) => r.type === "coup").map((r) => `${r.coup} contre ${nomDe(jeu, r.cible)} : ${r.demasque ? "démasqué, c'est " + nomDe(jeu, r.auteur) + " !" : "auteur inconnu"}`) }] : []),
+    ...rev.miennes.filter((r) => r.type === "action" && r.verdict).map((r) => ({ type: "Ton action", titre: r.titre, verdict: r.ok ? "Ça a marché" : "Raté", ok: r.ok, texte: r.verdict })),
     ...rev.miennes.filter((r) => r.type === "innovation").map((r) => ({ type: "Innovation", titre: r.titre, verdict: r.verdict, ok: r.ok })),
     ...rev.miennes.filter((r) => r.type === "deal").map((r) => ({ type: "Deal", titre: r.deal.type === "partenariat" ? "Partenariat : " + r.deal.nom : (r.deal.type === "pret" ? "Prêt" : "Avance") + " de " + euros(r.deal.montant), verdict: r.verdict === "accepté" ? "Accepté" : "Refusé", ok: r.verdict === "accepté" })),
     ...rev.publiques.filter((r) => r.type === "partenariat").map((r) => ({ type: "Dans le quartier", titre: `${nomDe(jeu, r.a)} et ${nomDe(jeu, r.b)} s'associent`, verdict: r.nom, ok: true })),

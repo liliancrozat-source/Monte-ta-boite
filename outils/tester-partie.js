@@ -17,7 +17,7 @@ for (let k = 0; k < 5000 && etat.deroule.phase !== "fin"; k++) {
     else if (ph === "creation" && !v.maCreation) { const g = v.estimations.gammes.milieu; R.agir(etat, "0", "creation", { enseigne: "Le Comptoir", gamme: "milieu", prix: g.bande[0] + 2, salaries: 4 }, now); }
     else if (ph === "annee" && !(v.mesDecisions && v.mesDecisions.valide)) {
       if (v.annee === 1) R.agir(etat, "0", "deal", { a: "1", type: "avance", montant: 5000, taux: .05 }, now);
-      R.agir(etat, "0", "decisions", { prix: v.moi.prix, salaries: v.moi.salaries, action: "insta", moment: v.exercice.moment.controle.defaut, affaire: v.exercice.affaire ? v.exercice.affaire.controle.defaut : undefined }, now);
+      R.agir(etat, "0", "decisions", { prix: v.moi.prix, salaries: v.moi.salaries, action: v.exercice.actions[1].id, moment: v.exercice.moment.controle.defaut, affaire: v.exercice.affaire ? v.exercice.affaire.controle.defaut : undefined }, now);
     }
     else now = Math.max(now + 200, Math.min(reveil || now + 1000, now + 5000));
   } catch (e) { if (!(e instanceof R.ErreurAction)) throw e; console.log("refus :", e.message); now += 500; }

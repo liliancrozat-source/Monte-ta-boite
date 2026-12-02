@@ -43,7 +43,7 @@ export function Vitrine({ secteur, gamme = "milieu", enseigne = "", salaries = 0
   const etages = m2 < 70 ? 1 : m2 < 120 ? 2 : 3;
   const haut = 124 - 42 * etages - 8;
   const mur = murDe(secteur);
-  const props = new Set(innovations.map((i) => PROPS[i]).filter(Boolean));
+  const props = new Set(innovations.map((i) => PROPS[i] || i));
   const eteint = humeur === "mal";
   const ciel = nuit ? "#2B2850" : "#BFE0F0", sol = nuit ? "#3A3550" : "#D9CFC1";
   const vitre = nuit ? (eteint ? "#8C7A55" : "#FFD27A") : (eteint ? "#E6DCCB" : "#FFE7B8");
@@ -85,6 +85,7 @@ export function Vitrine({ secteur, gamme = "milieu", enseigne = "", salaries = 0
       <!-- trottoir -->
       <rect x="0" y="232" width="390" height="28" fill=${sol} />
       <rect x="0" y="232" width="390" height="3" fill=${nuit ? "#4A4468" : "#C9BCA9"} />
+      ${props.has("terrasse") && html`<g>${[22, 362].map((x) => html`<g><path d=${`M${x - 18} 222 q18 -16 36 0z`} fill=${x < 200 ? BRIQUE : SARCELLE} stroke=${ENCRE} stroke-width="1.5" /><rect x=${x - 1} y="222" width="2" height="26" fill=${ENCRE} /><rect x=${x - 11} y="244" width="22" height="3" fill="#8C5A3C" /><rect x=${x - 9} y="247" width="2" height="10" fill="#8C5A3C" /><rect x=${x + 7} y="247" width="2" height="10" fill="#8C5A3C" /></g>`)}</g>`}
       ${props.has("ardoise") && html`<g><path d="M330 256 l8 -28 h16 l8 28" fill="none" stroke=${ENCRE} stroke-width="2" /><rect x="335" y="226" width="22" height="22" rx="2" fill="#2F3A33" stroke=${ENCRE} stroke-width="1.5" /><path d="M339 233 h14 M339 238 h10 M339 243 h12" stroke="#fff" stroke-width="1.2" /></g>`}
       ${props.has("scooter") && html`<g><circle cx="14" cy="252" r="6" fill=${ENCRE} /><circle cx="40" cy="252" r="6" fill=${ENCRE} /><path d="M10 246 h18 l6 -12 h6 M30 246 h10" stroke=${ENCRE} stroke-width="2.5" fill="none" /><rect x="6" y="232" width="16" height="12" rx="2" fill=${BRIQUE} stroke=${ENCRE} stroke-width="1.5" /></g>`}
       <g>${Array.from({ length: Math.max(0, Math.min(8, file)) }, (_, k) => html`<${Passant} x=${250 - k * 24} y=${258} c=${GENS[k % GENS.length]} h=${.8} />`)}</g>

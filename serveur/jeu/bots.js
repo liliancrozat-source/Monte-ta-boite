@@ -78,8 +78,9 @@ function decisionsAnnee(etat, j) {
   const an = etat.preparation.an, h = flux(etat.graine, "bot-annee", an, j.id), p = personnalite(etat, j);
   const v = X.vueJoueur(etat, j.id);
   const r = regler(etat, j, h);
-  const d = { prix: r.prix, salaries: r.salaries, action: h.choisir(p.style === "prudent" ? ["rien", "formation"] : ["insta", "renov", "formation", "insta"]) };
-  if (j.treso < 5000) d.action = "rien";
+  // action : une des proposées qu'il peut se payer ; le prudent passe plus souvent son tour
+  const abordables = v.actions.filter((a) => a.id !== "rien" && a.cout <= Math.max(0, j.treso - 10000));
+  const d = { prix: r.prix, salaries: r.salaries, action: abordables.length && !h.proba(p.style === "prudent" ? .45 : .15) ? h.choisir(abordables).id : "rien" };
   // moment fort : le prudent prend la valeur par défaut, les autres tentent leur chance
   const c = v.moment.controle;
   if (c.type === "choix") d.moment = p.style === "prudent" ? c.defaut : h.choisir(c.options).id;

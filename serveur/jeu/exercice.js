@@ -5,6 +5,7 @@ const { flux } = require("./hasard");
 const D = require("./donnees");
 const M = require("./moteur");
 const C = require("./contenu");
+const A = require("./actions");
 
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 const arrondi = (x, pas) => Math.round(x / pas) * pas;
@@ -52,6 +53,7 @@ function preparerExercice(etat) {
       moment: { id: mid, p, table: table(m, p) },
       defi: { id: defi.id, cible: defi.cible(ctx) },
       offres: offresLocaux(etat, j, h),
+      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)),
       innovations: j.innovationEnCours ? [] : (C.INNOVATIONS[j.secteur] || []).filter((i) => !j.innovations.some((x) => x.id === i[0])).map((i) => ({ id: i[0], nom: i[1], cout: i[2], effet: i[3], risque: i[4] })),
     };
   }
@@ -92,6 +94,7 @@ function vueJoueur(etat, id) {
     an: prep.an,
     moment: { id: pj.moment.id, ...public_(pj.moment.p), table: pj.moment.table },
     defi: { texte: D.SECTEURS[j.secteur].mensuel ? defi.texte(pj.defi).replace("clients par jour", "abonnés") : defi.texte(pj.defi), bonus: C.BONUS_DEFI },
+    actions: [{ id: "rien", ...A.RIEN }].concat(pj.actions.map((k) => A.vue(k, A.contexte(etat, j, prep.an, dernierBilan(etat, id))))),
     offres: pj.offres, innovations: pj.innovations, innovationEnCours: j.innovationEnCours ? j.innovationEnCours.nom : null,
     affaire,
     deals: prep.deals.filter((d) => d.de === id || d.a === id),
@@ -162,10 +165,22 @@ function resoudreExercice(etat, decisions = {}) {
     }
     const inno = d.innovation && prep.joueurs[id].innovations.find((x) => x.id === d.innovation);
     if (inno) { ajouter(id, { cout: inno.cout }); j.innovationEnCours = inno; }
+    // effets reportés des actions passées (carte de fidélité, semaine d'essai…)
+    for (const e of (j.differe || []).filter((x) => x.an === an)) { if (e.bonusClients) j.bonusClients = (j.bonusClients || 1) * e.bonusClients; if (e.clients) ajouter(id, { clients: e.clients }); }
+    j.differe = (j.differe || []).filter((x) => x.an > an);
+    // action de l'année
+    if (d.action && prep.joueurs[id].actions.includes(d.action)) {
+      const a = A.ACTIONS[d.action], xa = A.contexte(etat, j, an, dernierBilan(etat, id));
+      ajouter(id, { cout: a.cout(xa) });
+      const ra = a.appliquer(flux(etat.graine, "action", an, id), xa);
+      ajouter(id, ra.mods);
+      j.actionsFaites = (j.actionsFaites || []).concat(d.action);
+      rev.prive[id].push({ type: "action", titre: a.nom, ok: ra.verdict ? ra.verdict.ok : true, verdict: ra.verdict ? ra.verdict.texte : null });
+    }
     // avocat contre les coups en douce
     if (d.avocat && etat.options.coups) { ajouter(id, { cout: C.AVOCAT.prix }); j.avocat = true; } else j.avocat = false;
     const off = Number.isInteger(d.demenage) ? prep.joueurs[id].offres[d.demenage] : null;
-    coreDec[id] = { prix: d.prix, salaries: d.salaries, gamme: d.gamme, action: d.action, emprunt: d.emprunt,
+    coreDec[id] = { prix: d.prix, salaries: d.salaries, gamme: d.gamme, action: "rien", emprunt: d.emprunt,
       demenagement: off ? { frais: off.frais, local: { ...j.local, m2: off.m2, passage: off.passage, loyerMois: off.loyerMois, atout: null, defaut: null } } : null };
   }
 

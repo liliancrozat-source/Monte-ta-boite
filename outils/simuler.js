@@ -25,6 +25,7 @@ function regler(etat, j, h, bruit) {
   return { prix: Math.round(mieux.prix * (1 + h.normal(0, bruit * .5))), salaries: Math.max(1, Math.round(mieux.salaries * (1 + h.normal(0, bruit)))) };
 }
 
+let FORCE = null;
 function partie(g) {
   const h = flux("sim", g);
   const joueurs = [0, 1, 2, 3].map((i) => ({ id: "j" + i, nom: "Bot " + i, bot: true }));
@@ -66,7 +67,12 @@ function partie(g) {
     J.forEach((j) => {
       const r = regler(etat, j, h, j.bruit), v = X.vueJoueur(etat, j.id), c = v.moment.controle;
       const auHasard = (ct) => ct.type === "choix" ? h.choisir(ct.options).id : ct.min + Math.round(h.nombre() * (ct.max - ct.min) / ct.pas) * ct.pas;
-      dec[j.id] = { ...r, action: h.choisir(["rien", "insta", "formation", "renov"]), moment: auHasard(c),
+      let action = h.choisir(v.actions).id;
+      if (FORCE && j.id === "j0") action = an === FORCE.an ? FORCE.action(v) : "rien";
+      // un joueur qui fait venir du monde renforce son équipe en conséquence
+      const ef = (v.actions.find((a) => a.id === action) || {}).effet;
+      if (ef && ef.clients > 1) r.salaries = Math.min(M.maxSalaries(j), Math.ceil(r.salaries * ef.clients));
+      dec[j.id] = { ...r, action, moment: auHasard(c),
         affaire: v.affaire ? auHasard(v.affaire.controle) : undefined,
         innovation: v.innovations.length && h.proba(.3) ? h.choisir(v.innovations).id : null,
         coup: etat.options.coups && h.proba(.25) ? { type: h.choisir(Object.keys(C.COUPS)), cible: h.choisir(J.filter((x) => x !== j)).id } : null,
@@ -81,6 +87,8 @@ function partie(g) {
   return etat;
 }
 
+module.exports = { partie, force: (f) => (FORCE = f) };
+if (require.main !== module) return;
 // ---- statistiques ----
 const st = {}; const add = (cat, cle, gagne, val) => { st[cat] = st[cat] || {}; const o = (st[cat][cle] = st[cat][cle] || { n: 0, g: 0, v: [], f: 0 }); o.n++; o.g += gagne; o.v.push(val); };
 let faillites = 0, deterministe = true;

@@ -115,7 +115,7 @@ function agir(etat, id, type, data = {}, now) {
 
 function nettoyerDecisions(etat, id, x) {
   const j = etat.joueurs[id], prep = etat.preparation.joueurs[id];
-  const r = { prix: +x.prix, salaries: Math.round(+x.salaries), action: D.ACTIONS[x.action] ? x.action : "rien", moment: x.moment, affaire: x.affaire };
+  const r = { prix: +x.prix, salaries: Math.round(+x.salaries), action: typeof x.action === "string" ? x.action : "rien", moment: x.moment, affaire: x.affaire };
   if (!isFinite(r.prix)) delete r.prix;
   if (!isFinite(r.salaries)) delete r.salaries;
   if (D.SECTEURS[j.secteur].bandes[x.gamme]) r.gamme = x.gamme;
@@ -361,7 +361,7 @@ function vue(etat, id, now) {
     },
     moi: { id, profil: { nom: p.nom, force: p.force, faiblesse: p.faiblesse }, treso: Math.round(j.treso), pretMax: Math.round(j.pretMax), dette: Math.round(j.dette),
       secteur: j.secteur, local: j.local, enseigne: j.enseigne, gamme: j.gamme, prix: j.prix, salaries: j.salaries, note: Math.round(j.note * 10) / 10, equipe: j.equipe, taux: M.tauxDe(etat, j),
-      innovations: (j.innovations || []).filter((i) => i.reussie).map((i) => i.id), renov: j.renov || 0 },
+      innovations: (j.innovations || []).filter((i) => i.reussie).map((i) => i.id).concat(j.decor || []), renov: j.renov || 0 },
     joueurs: ids(etat).map((k) => { const o = etat.joueurs[k]; return {
       id: k, nom: o.nom, bot: o.bot,
       pret: d.phase === "secteur" ? !!o.secteur : d.phase === "local" ? d.choix[k] !== undefined : ["revelation", "bilan"].includes(d.phase) ? !!d.prets[k] || o.bot : d.phase === "creation" ? !!d.creations[k] : d.phase === "annee" ? !!(d.decisions[k] && d.decisions[k].valide) : true,
@@ -384,7 +384,7 @@ function vue(etat, id, now) {
   if (d.enchere || d.derniereEnchere) { const e = d.enchere || d.derniereEnchere; v.enchere = { local: e.local, part: e.part, actifs: e.actifs, prix: e.prix, pas: e.pas, leader: e.leader, fin: e.fin, journal: e.journal.slice(-6), finie: !d.enchere, plafond: Math.round(j.treso + j.pretMax), treso: Math.round(j.treso) }; }
   if (d.phase === "creation" || d.phase === "annee") v.estimations = estimations(etat, j);
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
-  if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; v.actions = D.ACTIONS; }
+  if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; }
   if (d.phase === "bilan" || d.phase === "fin") v.bilan = vueBilan(etat, id);
   if (d.phase === "fin") v.fin = vueFin(etat, id);
   return v;
