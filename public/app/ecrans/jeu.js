@@ -80,13 +80,14 @@ function Contexte({ jeu, suite }) {
   return html`<div class="ecran">
     <${Entete} jeu=${jeu} surtitre=${jeu.duree + " exercices · " + jeu.joueurs.length + " joueurs · " + c.budget.nom.toLowerCase()} titre=${html`Objectif : <span>${c.victoire.nom.toLowerCase()}</span>`} etape=${1} />
     <main class="contenu j-contenu">
-      <div class="j-ligne"><span class="ic">📍</span><div><div class="et">Lieu</div><b>${c.lieu.nom}</b><div class="de">${c.lieu.desc}</div></div></div>
+      <div class="j-ligne"><span class="ic">📍</span><div style="flex:1"><div class="et">Lieu</div><b>${c.lieu.nom}</b><div class="de">${c.lieu.desc}</div>
+        <div class="j-jauges-lieu">${c.lieu.jauges.map(([n, v]) => html`<span>${n}</span><${Points} n=${v} />`)}</div></div></div>
       <div class="j-ligne"><span class="ic">${c.regle.ic}</span><div><div class="et">Règle du quartier</div><b>${c.regle.nom}</b><div class="de">${c.regle.desc}</div></div></div>
       <div class="j-ligne"><span class="ic">${c.climat.ic}</span><div><div class="et">Climat économique</div><b>${c.climat.nom}</b><div class="de">${c.climat.desc}</div></div></div>
+      <div class="j-ligne moi"><span class="ic">🎭</span><div><div class="et">Ton profil (tiré au sort)</div><b>${m.profil.nom}</b><div class="de">✅ ${m.profil.force}<br />⚠️ ${m.profil.faiblesse}</div></div></div>
       <div class="j-ligne"><span class="ic">🏦</span><div><div class="et">Trésorerie de départ</div><b>${euros(c.budget.montant)} pour chaque joueur</b>
         <div class="de">${m.treso !== c.budget.montant ? html`Toi : <b>${euros(m.treso)}</b> avec ton profil.<br />` : ""}Banque ${c.banque.nom} : jusqu'à ${euros(m.pretMax)} de prêt à ${String(Math.round(m.taux * 1000) / 10).replace(".", ",")} %</div></div></div>
-      <div class="j-ligne moi"><span class="ic">🎭</span><div><div class="et">Ton profil (tiré au sort)</div><b>${m.profil.nom}</b><div class="de">✅ ${m.profil.force}<br />⚠️ ${m.profil.faiblesse}</div></div></div>
-      <div class="j-ligne"><span class="ic">👥</span><div style="flex:1"><div class="et">Joueurs</div><div class="j-joueurs" style="margin-top:6px">${jeu.joueurs.map((j) => html`<${Pastille} j=${j} />`)}</div></div></div>
+      <div class="j-ligne"><span class="ic">👥</span><div style="flex:1"><div class="et">Joueurs</div><div class="j-noms">${jeu.joueurs.map((j) => html`<span><${Pastille} j=${j} petit />${j.nom}${j.id === m.id ? " (toi)" : j.bot ? " · bot" : ""}</span>`)}</div></div></div>
     </main>
     <div class="pied"><button class="btn btn-plein btn-large" type="button" onClick=${suite}>Choisir mon commerce</button></div>
   </div>`;
@@ -233,12 +234,14 @@ function Revelation({ code, jeu }) {
 const NOMS_GAMMES = { entree: "Entrée de gamme", milieu: "Milieu de gamme", premium: "Premium" };
 export function estimer(est, gamme, prix, salaries) {
   const g = est.gammes[gamme];
-  const pts = g.points; let d = pts[0].demande;
-  for (const p of pts) if (p.prix <= prix + 1e-9) d = p.demande;
+  let p = g.points[0];
+  for (const x of g.points) if (x.prix <= prix + 1e-9) p = x;
   const cap = Math.min(salaries * g.parSalarie, g.capaciteLocal);
-  const clients = Math.min(d, cap);
-  return { clients: Math.round(clients), demande: Math.round(d), capacite: Math.round(cap), remplissage: cap > 0 ? clients / cap : 0, refuses: Math.max(0, Math.round(d - cap)) };
+  return { min: p.min, max: p.max, capacite: Math.round(cap) };
 }
+// Jauge de remplissage : verte quand c'est bien rempli sans refuser de monde
+export const Jauge = ({ x }) => html`<span class=${"j-jauge" + (x >= .97 ? " plein" : x < .6 ? " vide" : "")} role="img" aria-label=${"Rempli à " + Math.round(x * 100) + " %"}><i style=${"width:" + Math.round(Math.min(1, x) * 100) + "%"}></i></span>`;
+export const Points = ({ n }) => html`<span class="j-points" aria-label=${n + " sur 5"}>${[1, 2, 3, 4, 5].map((k) => html`<i class=${k <= n ? "on" : ""}></i>`)}</span>`;
 const IDEES = { restaurant: ["Le Petit Gueuleton", "Chez Nous Deux", "Bistrot du Coin"], boulangerie: ["Au Pain Doré", "La Mie Câline", "Le Fournil"], bar: ["Le Comptoir", "Happy Hour", "Le Dernier Verre"], coiffeur: ["Tif'Annie", "Hair Force One", "Coupe du Monde"], vetements: ["Fil Rouge", "Le Dressing", "Sape Comme Jamais"], sport: ["Muscle Factory", "Fit & Furious", "Body Atelier"], boite: ["Le Nuage", "Club Insomnie", "Le Sous-Sol"], bateaux: ["Cap Évasion", "Marin d'Eau Douce"], casino: ["Le Grand Jeu", "Le Tapis Vert"], tacos: ["Tacos Factory", "Gratiné Gang"], brasserie: ["La Mousse du Nord", "Houblon & Ch'ti"] };
 function Creation({ code, jeu }) {
   const est = jeu.estimations, s = jeu.moi.secteur;
@@ -257,14 +260,13 @@ function Creation({ code, jeu }) {
       <section class="j-bloc"><h2>Ta gamme</h2>
         <div class="choix-3">${Object.keys(est.gammes).map((gm) => html`<button type="button" class="choix" aria-pressed=${f.gamme === gm} onClick=${() => choisirGamme(gm)}>${NOMS_GAMMES[gm]}<span>${euros(est.gammes[gm].bande[0])} à ${euros(est.gammes[gm].bande[1])}</span></button>`)}</div></section>
       <section class="j-bloc"><h2>Ton prix · ${est.unite}</h2>
-        <div class="carte j-curseur"><div class="val"><b>${euros(f.prix)}</b><small>≈ ${e.demande} clients/jour intéressés</small></div>
+        <div class="carte j-curseur"><div class="val"><b>${euros(f.prix)}</b><small>entre ${e.min} et ${e.max} ${est.clients} intéressés<br />étude de marché ${est.precision}</small></div>
           <input type="range" min=${g.bande[0]} max=${g.bande[1]} step=${g.pas} value=${f.prix} onInput=${(ev) => maj("prix", +ev.target.value)} aria-label="Prix" /></div></section>
       <section class="j-bloc"><h2>Ton équipe</h2>
         <div class="carte compteur"><button type="button" class="moins" disabled=${f.salaries <= 1} onClick=${() => maj("salaries", f.salaries - 1)} aria-label="Un salarié de moins">−</button>
           <div style="text-align:center"><div class="nombre">${f.salaries}</div><div class="aide-petite">salarié${f.salaries > 1 ? "s" : ""} · max ${est.maxSalaries}</div></div>
           <button type="button" class="plus" disabled=${f.salaries >= est.maxSalaries} onClick=${() => maj("salaries", f.salaries + 1)} aria-label="Un salarié de plus">+</button></div>
-        <div class=${"j-risque" + (e.refuses > 0 ? " haut" : e.remplissage < .6 ? "" : " bas")}>
-          Capacité ≈ ${e.capacite} clients/jour · ${e.refuses > 0 ? `tu refuserais ≈ ${e.refuses} clients/jour` : `rempli à ${Math.round(e.remplissage * 100)} %`} · salaires ${euros(f.salaries * est.salaire)}/an</div></section>
+        <div class="j-risque">Ton équipe peut servir ≈ ${e.capacite} ${est.clients} (ton local en accueille ≈ ${g.capaciteLocal}) · salaires ${euros(f.salaries * est.salaire)}/an</div></section>
       <section class="j-bloc"><h2>Emprunt en plus</h2>
         <div class="carte j-curseur"><div class="val"><b>${euros(f.emprunt)}</b><small>sur ${euros(jeu.moi.pretMax)} possibles</small></div>
           <input type="range" min="0" max=${Math.floor(jeu.moi.pretMax / 5000) * 5000} step="5000" value=${f.emprunt} onInput=${(ev) => maj("emprunt", +ev.target.value)} aria-label="Emprunt" /></div></section>

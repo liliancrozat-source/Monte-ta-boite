@@ -91,7 +91,7 @@ function vueJoueur(etat, id) {
   return {
     an: prep.an,
     moment: { id: pj.moment.id, ...public_(pj.moment.p), table: pj.moment.table },
-    defi: { texte: defi.texte(pj.defi), bonus: C.BONUS_DEFI },
+    defi: { texte: D.SECTEURS[j.secteur].mensuel ? defi.texte(pj.defi).replace("clients par jour", "abonnés") : defi.texte(pj.defi), bonus: C.BONUS_DEFI },
     offres: pj.offres, innovations: pj.innovations, innovationEnCours: j.innovationEnCours ? j.innovationEnCours.nom : null,
     affaire,
     deals: prep.deals.filter((d) => d.de === id || d.a === id),

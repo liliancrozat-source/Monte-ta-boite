@@ -314,3 +314,20 @@ a { color: inherit; }
 .j-ench .j-av, .j-revelation .j-av { box-shadow: 0 0 0 1.5px var(--sur-nuit-2); }
 .j-son { position: absolute; top: calc(12px + var(--haut)); right: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; font-size: 18px; }
 .j-chrono { right: 56px !important; }
+.j-jauges-lieu { display: grid; grid-template-columns: auto auto; gap: 3px 14px; margin-top: 8px; font-size: 12.5px; color: var(--encre-2); align-items: center; justify-content: start; }
+.j-points { display: inline-flex; gap: 3px; }
+.j-points i { width: 9px; height: 9px; border-radius: 50%; background: var(--trait); }
+.j-points i.on { background: var(--or); }
+.j-noms { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 14px; font-weight: 600; }
+.j-noms span { display: inline-flex; align-items: center; gap: 6px; }
+.j-jauge { display: inline-block; width: 70px; height: 8px; border-radius: 4px; background: var(--trait); overflow: hidden; vertical-align: middle; }
+.j-jauge i { display: block; height: 100%; background: var(--vert); }
+.j-jauge.plein i { background: var(--rouge); } .j-jauge.vide i { background: var(--or); }
+.j-tuiles .j-jauge { display: block; width: 100%; margin: 4px 0 2px; }
+.j-passe { margin: 10px 16px 0; background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.j-passe .h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.j-passe .h .surtitre { color: var(--encre-2); margin-right: auto; }
+.j-passe .chiffres { display: flex; gap: 14px; flex-wrap: wrap; color: var(--encre-2); }
+.j-passe .chiffres b { color: var(--encre); }
+.j-passe .cause { font-size: 13px; color: var(--encre-2); border-top: 1px dashed var(--trait); padding-top: 6px; }
+.j-entete > .surtitre { padding-right: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

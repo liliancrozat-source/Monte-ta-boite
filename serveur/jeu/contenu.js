@@ -304,7 +304,7 @@ const MOMENTS = {
     si: (ctx) => ctx.j.salaries >= 2,
     preparer: (h, ctx) => ({ n: ctx.j.salaries, titre: "La semaine de 4 jours", texte: "Une partie de l'équipe demande à passer à 4 jours, sans baisse de salaire. Pour combien de salariés tu acceptes ?",
       controle: { type: "curseur", min: 0, max: ctx.j.salaries, pas: 1, defaut: 0, unite: "salariés" } }),
-    info: (p, v) => `Capacité : −${Math.round(10 * v / p.n)} %. Ceux à qui tu refuses ont chacun 8 % de risque de partir.`,
+    info: (p, v) => `${v ? "Capacité : −" + Math.round(10 * v / p.n) + " %." : "Capacité inchangée."} ${p.n - v ? "Ceux à qui tu refuses ont chacun 8 % de risque de partir." : "Personne ne risque de partir."}`,
     resoudre: (h, ctx, p, v) => {
       let partis = 0; for (let k = 0; k < p.n - v; k++) if (h.proba(.08)) partis++;
       return { mods: { capacite: (1 - .1 * v / p.n) * Math.pow(.97, partis), note: .05 * v / p.n, cout: partis * 4000 }, ok: partis === 0,

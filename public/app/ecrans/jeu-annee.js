@@ -1,7 +1,7 @@
 // Une année de jeu, son bilan, et la fin de partie.
 import { useState, useEffect } from "preact/hooks";
 import { html } from "../composants.js";
-import { Entete, Attente, Pastille, useAgir, euros, icSecteur, estimer } from "./jeu.js";
+import { Entete, Attente, Pastille, useAgir, euros, icSecteur, estimer, Jauge } from "./jeu.js";
 import { jouer } from "../son.js";
 
 const ACTIONS = { insta: "Environ +8 % de clients cette année", formation: "Clients plus satisfaits, note en hausse", renov: "Effet durable : +4 % de clients chaque année", rien: "Tu gardes ton argent" };
@@ -48,7 +48,10 @@ export function EcranAnnee({ code, jeu }) {
   const envoyes = ex.deals.filter((x) => x.de === m.id);
   return html`<div class="ecran">
     <${Entete} jeu=${jeu} surtitre=${m.enseigne + " · " + jeu.contexte.lieu.nom} titre=${html`Exercice <span>${ex.an}</span> sur ${jeu.duree}`} />
-    <div class="j-stats"><span>Trésorerie <b>${euros(m.treso)}</b></span><span>Dette <b>${euros(m.dette)}</b></span><span>${e.clients} clients/jour · rempli à ${Math.round(e.remplissage * 100)} %</span><span>Note <b>${String(m.note).replace(".", ",")} ★</b></span></div>
+    <div class="j-stats"><span>Trésorerie <b>${euros(m.treso)}</b></span><span>Dette <b>${euros(m.dette)}</b></span><span>Note <b>${String(m.note).replace(".", ",")} ★</b></span></div>
+    ${jeu.dernierBilan && html`<div class="j-passe"><div class="h"><span class="surtitre">L'an dernier</span><span>${jeu.dernierBilan.clients} ${est.clients}</span><${Jauge} x=${jeu.dernierBilan.remplissage} /><span>${Math.round(jeu.dernierBilan.remplissage * 100)} %</span></div>
+      <div class="chiffres"><span>CA <b>${euros(jeu.dernierBilan.ca)}</b></span><span>Résultat <b class=${jeu.dernierBilan.resultat >= 0 ? "pos" : "neg"}>${euros(jeu.dernierBilan.resultat)}</b></span>${jeu.dernierBilan.refuses > 0 && html`<span class="neg">${jeu.dernierBilan.refuses} refusés/jour</span>`}</div>
+      ${pourquoi(jeu.dernierBilan)[0] && html`<div class="cause">${pourquoi(jeu.dernierBilan)[0][2]}</div>`}</div>`}
     <main class="contenu j-contenu">
       <div class="j-defi"><span>🎯</span><span>Ton défi de l'année : ${ex.defi.texte}. Bonus : <b>${euros(ex.defi.bonus)}</b></span></div>
       ${blocDeals}
@@ -62,14 +65,14 @@ export function EcranAnnee({ code, jeu }) {
         <div class="j-options">${Object.entries(jeu.actions).map(([k, a]) => html`<button type="button" class=${"j-opt" + (d.action === k ? " sel" : "")} aria-pressed=${d.action === k} onClick=${() => maj("action", k)}><span><b>${a.nom}</b><small>${ACTIONS[k]}</small></span><span class="prix">${euros(a.cout)}</span></button>`)}</div></section>
       <section class="j-bloc"><h2><i>3</i>Tes réglages · touche seulement si tu veux</h2>
         <${Reglage} id="prix" titre="Prix" resume=${euros(prix) + " " + est.unite} modif=${prix !== m.prix} ouvert=${ouvert} ouvrir=${ouvrir}>
-          <div class="j-curseur"><div class="val"><b>${euros(prix)}</b><small>≈ ${e.demande} clients/jour intéressés</small></div>
+          <div class="j-curseur"><div class="val"><b>${euros(prix)}</b><small>entre ${e.min} et ${e.max} ${est.clients} intéressés · étude ${est.precision}</small></div>
             <input type="range" min=${g.bande[0]} max=${g.bande[1]} step=${g.pas} value=${prix} onInput=${(ev) => maj("prix", +ev.target.value)} aria-label="Prix" /></div></${Reglage}>
         <${Reglage} id="equipe" titre="Équipe" resume=${d.salaries + " salariés"} modif=${d.salaries !== m.salaries} ouvert=${ouvert} ouvrir=${ouvrir}>
           <div class="compteur"><button type="button" class="moins" disabled=${d.salaries <= 0} onClick=${() => maj("salaries", d.salaries - 1)}>−</button>
-            <div style="text-align:center"><div class="nombre">${d.salaries}</div><div class="aide-petite">max ${est.maxSalaries} · capacité ≈ ${e.capacite} clients/jour</div></div>
+            <div style="text-align:center"><div class="nombre">${d.salaries}</div><div class="aide-petite">max ${est.maxSalaries} · ton équipe sert ≈ ${e.capacite} ${est.clients}</div></div>
             <button type="button" class="plus" disabled=${d.salaries >= est.maxSalaries} onClick=${() => maj("salaries", d.salaries + 1)}>+</button></div>
           <div class="j-equipe">${(m.equipe || []).map((p) => html`<span class=${p.neuf ? "neuf" : ""}>${p.nom}, ${p.trait}</span>`)}</div>
-          <p class="aide-petite">Embauche : ${euros(est.salaire)}/an. Licenciement : 3 000 € d'indemnités.${e.refuses ? ` Tu refuses ≈ ${e.refuses} clients/jour.` : ""}</p></${Reglage}>
+          <p class="aide-petite">Embauche : ${euros(est.salaire)}/an. Licenciement : 3 000 € d'indemnités.</p></${Reglage}>
         <${Reglage} id="gamme" titre="Gamme" resume=${NOMS_GAMMES[d.gamme]} modif=${d.gamme !== m.gamme} ouvert=${ouvert} ouvrir=${ouvrir}>
           <div class="j-options">${Object.keys(est.gammes).map((gm) => html`<button type="button" class=${"j-opt" + (d.gamme === gm ? " sel" : "")} onClick=${() => setD((o) => ({ ...o, gamme: gm, prix: Math.round((est.gammes[gm].bande[0] + est.gammes[gm].bande[1]) / 2) }))}><span><b>${NOMS_GAMMES[gm]}</b><small>${euros(est.gammes[gm].bande[0])} à ${euros(est.gammes[gm].bande[1])}</small></span><span class="prix">${gm === m.gamme ? "actuelle" : "8 000 €"}</span></button>`)}</div></${Reglage}>
         <${Reglage} id="local" titre="Local" resume=${d.demenage !== null ? "déménagement" : m.local.m2 + " m²"} modif=${d.demenage !== null} ouvert=${ouvert} ouvrir=${ouvrir}>
@@ -84,9 +87,9 @@ export function EcranAnnee({ code, jeu }) {
       </section>
       <section class="j-bloc"><h2><i>4</i>Les autres joueurs</h2>
         ${autres.map((j) => html`<div class="carte j-autre"><${Pastille} j=${j} /><div style="flex:1;min-width:0"><b>${j.nom}</b><small>${icSecteur(j.secteur)} ${j.enseigne || ""}</small></div>
-          <button type="button" class="j-petit" onClick=${() => setDeal({ a: j.id, type: "avance", montant: 10000, taux: .05 })}>Deal</button>
+          <button type="button" class=${"j-petit" + (deal && deal.a === j.id ? " on" : "")} onClick=${() => setDeal(deal && deal.a === j.id ? null : { a: j.id, type: "avance", montant: 10000, taux: .05 })}>Deal</button>
           ${ex.coups && html`<button type="button" class=${"j-petit" + (d.coup && d.coup.cible === j.id ? " on" : "")} onClick=${() => maj("coup", d.coup && d.coup.cible === j.id ? null : { type: "avis", cible: j.id })}>Coup</button>`}</div>
-          ${d.coup && d.coup.cible === j.id && html`<div class="j-options">${ex.coups.map((c) => html`<button type="button" class=${"j-opt" + (d.coup.type === c.id ? " sel" : "")} onClick=${() => maj("coup", { type: c.id, cible: j.id })}><span><b>${c.nom}</b><small>${c.effet} Risque d'être démasqué : ${Math.round(c.risque * 100)} %</small></span><span class="prix">${euros(c.prix)}</span></button>`)}</div>`}`)}
+          ${d.coup && d.coup.cible === j.id && html`<div class="j-options">${ex.coups.map((c) => html`<button type="button" class=${"j-opt" + (d.coup.type === c.id ? " sel" : "")} onClick=${() => maj("coup", { type: c.id, cible: j.id })}><span><b>${c.nom}</b><small>${c.effet} Risque d'être démasqué : ${Math.round(c.risque * 100)} %. Si tu l'es : ${euros(c.prix)} d'amende en plus du prix, et ta réputation en prend un coup.</small></span><span class="prix">${euros(c.prix)}</span></button>`)}</div>`}`)}
         ${ex.coups && html`<label class="j-case"><input type="checkbox" checked=${d.avocat} onChange=${(ev) => maj("avocat", ev.target.checked)} /> Payer un avocat cette année (4 000 €) : tout coup tenté contre toi a beaucoup plus de chances d'être démasqué.</label>`}
         ${envoyes.map((x) => html`<div class="aide-petite">Proposition à ${nomDe(jeu, x.a)} : ${x.statut === "propose" ? "en attente" : x.statut === "accepte" ? "acceptée ✅" : "refusée"}</div>`)}
         ${deal && html`<${FormDeal} jeu=${jeu} deal=${deal} setDeal=${setDeal} envoyer=${async () => { await agir("deal", deal); setDeal(null); }} occupe=${occupe} />`}
@@ -173,7 +176,7 @@ export function EcranBilan({ code, jeu }) {
           ${detail === x.id && html`<div class="j-detail"><div><span>Chiffre d'affaires</span><b>${euros(x.ca)}</b></div><div><span>Trésorerie</span><b>${euros(x.treso)}</b></div><div><span>Dettes</span><b>${euros(x.dette)}</b></div><div><span>Clients/jour</span><b>${x.clients}</b></div><div><span>Note</span><b>${String(x.note).replace(".", ",")} ★</b></div></div>`}`)}
       </section>
       <section class="j-bloc"><h2>Ton commerce</h2>
-        <div class="j-tuiles"><div><small>Clients / jour</small><b>${b.clients}</b><span>rempli à ${Math.round(b.remplissage * 100)} %</span></div><div><small>Chiffre d'affaires</small><b>${euros(b.ca)}</b></div>
+        <div class="j-tuiles"><div><small>Clients</small><b>${b.clients}</b><${Jauge} x=${b.remplissage} /><span>rempli à ${Math.round(b.remplissage * 100)} %</span></div><div><small>Chiffre d'affaires</small><b>${euros(b.ca)}</b></div>
           <div><small>Résultat</small><b class=${b.resultat >= 0 ? "pos" : "neg"}>${euros(b.resultat)}</b></div><div><small>Trésorerie</small><b>${euros(b.treso)}</b></div></div>
         <div class="j-pourquoi">${pourquoi(b).map(([cl, ic, t]) => html`<div class=${cl}><span>${ic}</span><span>${t}</span></div>`)}</div>
       </section>`}

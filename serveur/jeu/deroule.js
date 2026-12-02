@@ -323,7 +323,7 @@ function vue(etat, id, now) {
   const v = {
     phase: d.phase, fin: d.fin, maintenant: now, annee: etat.annee, duree: etat.duree,
     contexte: {
-      lieu: { nom: lieu.nom, desc: lieu.desc, ville: lieu.ville }, regle: { ic: regle.ic, nom: regle.nom, desc: regle.desc },
+      lieu: { nom: lieu.nom, desc: lieu.desc, ville: lieu.ville, jauges: jaugesLieu(lieu) }, regle: { ic: regle.ic, nom: regle.nom, desc: regle.desc },
       climat: { ic: climat.ic, nom: climat.nom, desc: climat.desc }, banque: { nom: banque.nom, taux: banque.taux },
       budget: { montant: budget.montant, nom: budget.nom }, victoire: { id: ctx.victoire, ...D.VICTOIRES[ctx.victoire] }, coups: etat.options.coups,
     },
@@ -351,27 +351,38 @@ function vue(etat, id, now) {
   if (d.enchere || d.derniereEnchere) { const e = d.enchere || d.derniereEnchere; v.enchere = { local: e.local, part: e.part, actifs: e.actifs, prix: e.prix, pas: e.pas, leader: e.leader, fin: e.fin, journal: e.journal.slice(-6), finie: !d.enchere, plafond: Math.round(j.treso + j.pretMax), treso: Math.round(j.treso) }; }
   if (d.phase === "creation" || d.phase === "annee") v.estimations = estimations(etat, j);
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
-  if (d.phase === "annee") { v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; v.actions = D.ACTIONS; }
+  if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; v.actions = D.ACTIONS; }
   if (d.phase === "bilan" || d.phase === "fin") v.bilan = vueBilan(etat, id);
   if (d.phase === "fin") v.fin = vueFin(etat, id);
   return v;
 }
 
+// Caractéristiques du lieu en notes de 1 à 5
+const note5 = (x, seuils) => 1 + seuils.filter((s) => x >= s).length;
+function jaugesLieu(l) {
+  const j = [["Loyers", note5(l.loyer, [48, 52, 70, 100])], ["Affluence", note5(l.affluence, [.93, 1, 1.08, 1.25])], ["Pouvoir d'achat", note5(l.pouvoir, [.8, .93, 1.05, 1.2])], ["Touristes", note5(l.touristes, [.75, .95, 1.15, 1.35])]];
+  if (l.saison) j.push(["Saisonnalité", 5]);
+  return j;
+}
 // Grille d'estimation pour le client : demande sans limite, capacité par salarié, capacité du local, par gamme et par prix.
 function estimations(etat, j) {
   const s = D.SECTEURS[j.secteur], res = {};
+  const precis = M.profilDe(j).effets.etudePrecise, connu = etat.annee >= 1;
   for (const g of Object.keys(s.bandes)) {
     const b = s.bandes[g], points = [];
     const pas = b[1] - b[0] > 40 ? 5 : b[1] - b[0] > 10 ? 1 : .5;
+    // Étude de marché imprécise : une fourchette, décalée d'une erreur secrète (son milieu ne donne pas la vraie demande).
+    // Plus précise une fois qu'on a vécu une année dans le quartier, et pour l'enfant du quartier.
+    const largeur = precis ? .08 : connu ? .18 : .25, erreur = flux(etat.graine, "etude", etat.annee, j.id, g).entre(-1, 1) * largeur * .6;
     for (let prix = b[0]; prix <= b[1] + 1e-9; prix += pas) {
-      const e = M.estimer(etat, j, { gamme: g, prix, salaries: 999 });
-      points.push({ prix: Math.round(prix * 100) / 100, demande: Math.round(e.demande) });
+      const d = M.estimer(etat, j, { gamme: g, prix, salaries: 999 }).demande * (1 + erreur);
+      points.push({ prix: Math.round(prix * 100) / 100, min: Math.round(d * (1 - largeur)), max: Math.round(d * (1 + largeur)) });
     }
-    const un = M.estimer(etat, j, { gamme: g, prix: b[0], salaries: 1 }, {});
-    const cap = M.estimer(etat, j, { gamme: g, prix: b[1], salaries: 999 }).capacite;
-    res[g] = { bande: b, pas, points, parSalarie: Math.round(Math.min(un.capacite, s.prod * 10) * 10) / 10, capaciteLocal: Math.round(cap) };
+    const parSalarie = M.estimer(etat, j, { gamme: g, salaries: 1 }).capacite;
+    const local = M.estimer(etat, j, { gamme: g, salaries: 999 }).capacite;
+    res[g] = { bande: b, pas, points, parSalarie: Math.round(parSalarie * 10) / 10, capaciteLocal: Math.round(local) };
   }
-  return { gammes: res, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite };
+  return { gammes: res, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite, clients: s.mensuel ? "abonnés" : "clients/jour", precision: precis ? "précise" : connu ? "affinée" : "approximative" };
 }
 
 function vueBilan(etat, id) {
