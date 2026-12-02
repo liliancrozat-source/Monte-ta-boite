@@ -21,6 +21,8 @@ function valider(controle, v) {
   if (typeof v !== "number" || !isFinite(v)) return controle.defaut;
   return borne(Math.round((v - controle.min) / controle.pas) * controle.pas + controle.min, controle.min, controle.max);
 }
+// Toutes les réponses possibles d'un contrôle
+const valeursDe = (c) => { if (c.type === "choix") return c.options.map((o) => o.id); const l = []; for (let x = c.min; x <= c.max + 1e-9; x += c.pas) l.push(x); return l; };
 // Pour les curseurs, le texte d'aide de chaque valeur est calculé d'avance : le client n'a qu'à le lire.
 function table(m, p) {
   const c = p.controle;
@@ -48,10 +50,13 @@ function preparerExercice(etat) {
     for (const e of pool) { x -= e[1].poids || 1; if (x < 0) { choisi = e; break; } }
     const [mid, m] = choisi;
     const p = m.preparer(h, ctx);
-    const defi = h.choisir(C.DEFIS);
+    const hd = flux(etat.graine, "defi", an, j.id);
+    const defi = hd.choisir(C.DEFIS.filter((x) => (!x.si || x.si(ctx)) && x.id !== j.dernierDefi));
+    j.dernierDefi = defi.id;
+    const cibleDefi = defi.cible(ctx, hd);
     prep.joueurs[j.id] = {
       moment: { id: mid, p, table: table(m, p) },
-      defi: { id: defi.id, cible: defi.cible(ctx) },
+      defi: { id: defi.id, cible: cibleDefi, nom: defi.nom ? defi.nom(ctx, cibleDefi) : undefined },
       offres: offresLocaux(etat, j, h),
       actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)),
       innovations: j.innovationEnCours ? [] : (C.INNOVATIONS[j.secteur] || []).filter((i) => !j.innovations.some((x) => x.id === i[0])).map((i) => ({ id: i[0], nom: i[1], cout: i[2], effet: i[3], risque: i[4] })),
@@ -194,7 +199,7 @@ function resoudreExercice(etat, decisions = {}) {
     ordre.forEach((id, i) => {
       // meilleur choix possible, les choix des autres étant connus
       const c = p.controles[i]; let mieux = { v: v[i], g: gains[i] };
-      for (let x = c.min; x <= c.max; x += c.pas) { const w = v.slice(); w[i] = x; const g = A.gain(p, w, i); if (g > mieux.g + 1e-6) mieux = { v: x, g }; }
+      for (const x of valeursDe(c)) { const w = v.slice(); w[i] = x; const g = A.gain(p, w, i); if (g > mieux.g + 1e-6) mieux = { v: x, g }; }
       const part = mieux.g > 0 ? borne(gains[i] / mieux.g, -1, 1) : gains[i] >= mieux.g - 1e-6 ? 1 : 0;
       ajouter(id, { extra: gains[i] });
       rev.prive[id].push({ type: "affaire", titre: A.nom, gain: Math.round(gains[i]), meilleur: mieux.v, meilleurGain: Math.round(mieux.g), part });
@@ -265,7 +270,7 @@ function resoudreExercice(etat, decisions = {}) {
     const j = etat.joueurs[id], b = bilans[id];
     if (b.faillite) etat.creances.filter((c) => c.a === id && !c.payee).forEach((c) => (c.annulee = true));
     const pd = prep.joueurs[id].defi, defi = C.DEFIS.find((x) => x.id === pd.id);
-    const reussi = defi.test(b, pd);
+    const reussi = defi.test(b, pd, { bilans, classement: entree.classement, id });
     if (reussi) { j.treso += C.BONUS_DEFI; b.treso = Math.round(j.treso); }
     rev.prive[id].push({ type: "defi", titre: defi.texte(pd), ok: reussi });
     C.ajusterEquipe(flux(etat.graine, "equipe", an, id), j);
@@ -278,4 +283,4 @@ function resoudreExercice(etat, decisions = {}) {
   return { bilans, classement: entree.classement, revelations: rev };
 }
 
-module.exports = { preparerExercice, vueJoueur, proposerDeal, repondreDeal, resoudreExercice, valider };
+module.exports = { valeursDe, preparerExercice, vueJoueur, proposerDeal, repondreDeal, resoudreExercice, valider };

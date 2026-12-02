@@ -1,3 +1,4 @@
+const { flux } = require("./hasard");
 // Contenu annuel : moments forts, affaires du quartier, innovations, partenariats, coups en douce, défis.
 // Chaque élément est une petite mécanique : un réglage (curseur ou choix), un risque affiché, un résultat révélé.
 // Tout le hasard vient du flux « h » fourni par le moteur : les probabilités affichées sont exactement celles tirées.
@@ -329,13 +330,24 @@ const MOMENTS = {
     si: (ctx) => ctx.an === ctx.etat.anneeEvenement,
     poids: 100,
     preparer: (h, ctx) => {
-      const ev = EVENEMENTS_VILLE[D.LIEUX[ctx.etat.contexte.lieu].ville];
-      return { ev, _besoin: h.choisir([1, 1, 1, 4, 4, 4, 4, 4, 7, 7]), gain: arrondi(2600 * echelle(ctx), 100), titre: `${ev.ic} ${ev.nom}`,
+      const ev = evenementDe(ctx.etat);
+      if (ev.negatif) return { ev, negatif: true, titre: `${ev.ic} ${ev.nom}`, texte: `${ev.desc} Comment tu encaisses le coup ?`,
+        controle: { type: "choix", defaut: "dos", options: [
+          { id: "dos", nom: "Faire le dos rond", detail: "Rien à payer, −15 % de clients cette année" },
+          { id: "livraison", nom: "Lancer la livraison", detail: "6 000 €, la perte tombe à −5 %" },
+          { id: "renover", nom: "En profiter pour rénover", detail: "15 000 €, −20 % cette année, mais rénovation durable" }] } };
+      const m = (ev.pour || {})[ctx.j.secteur] || 1;
+      return { ev, _besoin: h.choisir([1, 1, 1, 4, 4, 4, 4, 4, 7, 7]), gain: arrondi(2600 * echelle(ctx) * m, 100), titre: `${ev.ic} ${ev.nom}`,
         texte: `${ev.desc} Combien d'extras tu prends ? Personne ne sait à l'avance si la foule passera chez toi.`,
         controle: { type: "curseur", min: 0, max: 8, pas: 1, defaut: 0, unite: "extras" } };
     },
-    info: (p, v) => `${euros(v * 900)} de salaires. Affluence : 30 % faible, 50 % forte, 20 % énorme.`,
+    info: (p, v) => p.negatif ? "" : `${euros(v * 900)} de salaires. Affluence : 30 % faible, 50 % forte, 20 % énorme.`,
     resoudre: (h, ctx, p, v) => {
+      if (p.negatif) {
+        if (v === "livraison") return { mods: { clients: .95, cout: 6000 }, ok: true, titre: "La livraison sauve les meubles", texte: "Tu limites la casse à −5 % de clients." };
+        if (v === "renover") { ctx.j.renov += 1; return { mods: { clients: .8, cout: 15000 }, ok: true, titre: "Rénové pour la réouverture", texte: "Année difficile, mais ta salle attirera plus de monde ensuite." }; }
+        return { mods: { clients: .85 }, ok: false, titre: "Une année à serrer les dents", texte: "−15 % de clients pendant les travaux." };
+      }
       const servis = Math.min(p._besoin, v + 1), g = servis * p.gain;
       const nom = p._besoin === 1 ? "faible" : p._besoin === 4 ? "forte" : "énorme";
       return { mods: { extra: g, cout: v * 900 }, ok: g > v * 900, titre: `Affluence ${nom}`, texte: `Tu encaisses ${euros(g)} de plus${v + 1 < p._besoin ? ", mais tu as refusé du monde" : v > p._besoin ? ", avec des extras qui se tournaient les pouces" : ""}.` };
@@ -359,12 +371,18 @@ function ajusterEquipe(h, j) {
 }
 
 const EVENEMENTS_VILLE = {
-  paris: { ic: "👗", nom: "Fashion Week", desc: "Le quartier déborde pendant une semaine." },
-  lyon: { ic: "🕯️", nom: "Fête des Lumières", desc: "Des millions de visiteurs sur 4 soirs." },
-  lille: { ic: "🛍️", nom: "Braderie de Lille", desc: "Le plus grand marché aux puces d'Europe, tout le week-end." },
-  nice: { ic: "🎭", nom: "Carnaval de Nice", desc: "Deux semaines de défilés devant ta porte." },
-  marseille: { ic: "🚢", nom: "Saison des croisières", desc: "Des paquebots géants accostent chaque matin." },
+  paris: [{ id: "fashion", ic: "👗", nom: "Fashion Week", desc: "Le quartier déborde pendant une semaine." },
+    { id: "nuitblanche", ic: "🌙", nom: "Nuit Blanche", desc: "Toute la ville dehors jusqu'au matin : bars, restos et boîtes en profitent le plus.", pour: { bar: 1.4, restaurant: 1.2, boite: 1.5, tacos: 1.3, coiffeur: .3, sport: .3, vetements: .6 } }],
+  lyon: [{ id: "lumieres", ic: "🕯️", nom: "Fête des Lumières", desc: "Des millions de visiteurs sur 4 soirs." },
+    { id: "tram", negatif: true, ic: "🚧", nom: "Les travaux du tram", desc: "Ta rue est éventrée pour un an : beaucoup moins de passage." }],
+  lille: [{ id: "braderie", ic: "🛍️", nom: "Braderie de Lille", desc: "Le plus grand marché aux puces d'Europe, tout le week-end." },
+    { id: "noel", ic: "🎄", nom: "Marché de Noël", desc: "Des semaines de foule : restauration, brasserie et boutiques en profitent le plus.", pour: { restaurant: 1.3, brasserie: 1.4, vetements: 1.3, boulangerie: 1.2, sport: .4, coiffeur: .5 } }],
+  nice: [{ id: "carnaval", ic: "🎭", nom: "Carnaval de Nice", desc: "Deux semaines de défilés devant ta porte." },
+    { id: "jazz", ic: "🎷", nom: "Nice Jazz Festival", desc: "Une semaine de concerts : les sorties du soir explosent.", pour: { bar: 1.4, restaurant: 1.3, casino: 1.3, boite: 1.2, coiffeur: .4, sport: .4 } }],
+  marseille: [{ id: "croisieres", ic: "🚢", nom: "Saison des croisières", desc: "Des paquebots géants accostent chaque matin." },
+    { id: "velodrome", ic: "⚽", nom: "Match au Vélodrome", desc: "Soir de grand match : bars et tacos pleins, les boutiques ferment plus tôt.", pour: { bar: 1.6, tacos: 1.6, brasserie: 1.4, restaurant: 1, vetements: .2, coiffeur: .2, sport: .5 } }],
 };
+const evenementDe = (etat) => { const l = EVENEMENTS_VILLE[D.LIEUX[etat.contexte.lieu].ville]; return l[Math.floor(flux(etat.graine, "evenement-ville").nombre() * l.length)]; };
 
 // ======================= Affaires du quartier =======================
 // Tout le monde joue la même affaire, chacun en secret, avec un curseur.
@@ -437,22 +455,80 @@ const AFFAIRES = {
     gain: (p, v, i) => { const max = Math.max(...v); return max > 0 && v.indexOf(max) === i ? p.valeurs[i] - v[i] : 0; },
     detail: (p, v) => v.map((x) => euros(x)),
   },
+  stands: {
+    nom: "Les stands du salon",
+    preparer: (h, ctxs) => {
+      const places = Math.max(1, ctxs.length - 1);
+      const valeurs = ctxs.map((c) => arrondi((c.dernier ? c.dernier.ca : 300000) * .045, 500));
+      return { places, valeurs, texte: `Le quartier organise un salon, mais il n'y a que ${places} stand${places > 1 ? "s" : ""} pour ${ctxs.length} commerces. Offres sous enveloppe : les plus offrants ont un stand et paient leur offre. Le dernier n'a rien.`,
+        controles: ctxs.map((c, i) => ({ type: "curseur", min: 0, max: arrondi(valeurs[i] * 1.5, 500), pas: 500, defaut: 0, unite: "€", aide: `Un stand te rapporterait environ ${euros(valeurs[i])}.` })) };
+    },
+    gain: (p, v, i) => { const ordre = v.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, p.places).map((x) => x[1]); return ordre.includes(i) ? p.valeurs[i] - v[i] : 0; },
+    detail: (p, v) => v.map((x) => euros(x)),
+  },
+  horaires: {
+    nom: "La guerre des horaires",
+    preparer: (h, ctxs) => {
+      const pots = [0, 1, 2, 3, 4, 5].map((k) => arrondi(ctxs.reduce((a, c) => a + (c.dernier ? c.dernier.ca : 300000), 0) * .012 * (1 - k / 7), 100));
+      const couts = ctxs.map((c) => arrondi(Math.max(1, c.j.salaries) * D.SECTEURS[c.j.secteur].salaire * .02, 100));
+      return { pots, couts, texte: "Le quartier veut animer ses soirées. Chacun choisit jusqu'à quelle heure il reste ouvert après 20 h. Les clients de fin de soirée se partagent entre ceux qui sont encore ouverts. Chaque heure en plus coûte des salaires.",
+        controles: ctxs.map((c, i) => ({ type: "curseur", min: 0, max: 6, pas: 1, defaut: 0, unite: "h après 20 h", aide: `Chaque heure en plus : ${euros(couts[i])} de salaires. La première heure est la plus rentable, la dernière la moins.` })) };
+    },
+    gain: (p, v, i) => { let g = 0; for (let k = 0; k < v[i]; k++) g += p.pots[k] / v.filter((x) => x > k).length; return g - v[i] * p.couts[i]; },
+    detail: (p, v) => v.map((x) => x ? "ferme à " + (20 + x) % 24 + " h" : "ferme à 20 h"),
+  },
+  groupe: {
+    nom: "L'achat groupé",
+    preparer: (h, ctxs) => {
+      const besoins = ctxs.map((c) => arrondi((c.dernier ? c.dernier.achats : 100000) * .25, 500));
+      const seuil = arrondi(besoins.reduce((a, b) => a + b, 0) * h.entre(.6, .9), 1000);
+      return { besoins, seuil, texte: `Un grossiste fait −15 % si le quartier lui commande au moins ${euros(seuil)} au total. Seuls ceux qui ont commandé en profitent. Si le seuil n'est pas atteint, tu paies plein pot, et ce que tu as commandé en trop te reste sur les bras.`,
+        controles: ctxs.map((c, i) => ({ type: "curseur", min: 0, max: besoins[i] * 2, pas: 500, defaut: 0, unite: "€ de commande", aide: `Ton besoin sur la période : ${euros(besoins[i])}.` })) };
+    },
+    gain: (p, v, i) => { const total = v.reduce((a, b) => a + b, 0), trop = Math.max(0, v[i] - p.besoins[i]); return total >= p.seuil ? .15 * Math.min(v[i], p.besoins[i]) - .3 * trop : -.45 * trop; },
+    detail: (p, v) => v.map((x) => euros(x)),
+  },
+  guide: {
+    nom: "Le passage du guide",
+    preparer: (h, ctxs) => {
+      const valeurs = ctxs.map((c) => arrondi((c.dernier ? c.dernier.ca : 300000) * .06, 500));
+      const nom = h.choisir(["un guide gastronomique célèbre", "une émission de télé locale", "un blog suivi par toute la ville"]);
+      return { valeurs, nom, texte: `${nom.charAt(0).toUpperCase() + nom.slice(1)} ne mettra en avant qu'un seul commerce du quartier. Chacun choisit ce qu'il dépense pour se faire remarquer. Seul le plus gros investisseur est choisi, mais tout le monde paie ce qu'il a dépensé.`,
+        controles: ctxs.map((c, i) => ({ type: "curseur", min: 0, max: arrondi(valeurs[i] * 1.2, 500), pas: 500, defaut: 0, unite: "€", aide: `Être choisi te rapporterait environ ${euros(valeurs[i])}.` })) };
+    },
+    gain: (p, v, i) => { const max = Math.max(...v); return (max > 0 && v.indexOf(max) === i ? p.valeurs[i] : 0) - v[i]; },
+    detail: (p, v) => v.map((x) => euros(x)),
+  },
+  noel: {
+    nom: "Le marché de Noël",
+    preparer: (h, ctxs) => {
+      const bases = ctxs.map((c) => arrondi((c.dernier ? c.dernier.ca : 300000) * .03, 500));
+      const poids = { entree: 3, allee: 2, fond: 1.2 }, loyers = { entree: 3000, allee: 1500, fond: 500 };
+      return { bases, poids, loyers, texte: "Le marché de Noël ouvre et chaque commerce y tient un chalet. Trois emplacements : l'entrée, l'allée centrale ou le fond. Plus vous êtes nombreux au même endroit, plus vous vous partagez les clients.",
+        controles: ctxs.map(() => ({ type: "choix", defaut: "allee", options: [
+          { id: "entree", nom: "L'entrée", detail: "Énorme passage, chalet à 3 000 €" },
+          { id: "allee", nom: "L'allée centrale", detail: "Bon passage, chalet à 1 500 €" },
+          { id: "fond", nom: "Le fond", detail: "Peu de passage, chalet à 500 €" }] })) };
+    },
+    gain: (p, v, i) => p.bases[i] * p.poids[v[i]] / v.filter((x) => x === v[i]).length - p.loyers[v[i]],
+    detail: (p, v) => v.map((x) => ({ entree: "l'entrée", allee: "l'allée", fond: "le fond" })[x]),
+  },
 };
 
 // ======================= Innovations par secteur =======================
 // [id, nom, coût, effet, risque d'échec]
 const INNOVATIONS = {
-  restaurant: [["livraison", "Livraison à domicile", 10000, { ca: 1.12 }, .25], ["brunch", "Brunch du dimanche", 5000, { clients: 1.08 }, .2]],
-  boulangerie: [["snacking", "Formules du midi", 6000, { ca: 1.1 }, .2], ["commandes", "Commandes en ligne", 8000, { clients: 1.07 }, .2]],
-  bar: [["quiz", "Soirées quiz le mardi", 8000, { clients: 1.1 }, .25], ["emporter", "Cocktails à emporter", 6000, { ca: 1.07 }, .2]],
-  coiffeur: [["produits", "Vente de produits", 5000, { ca: 1.1 }, .2], ["barbier", "Coin barbier", 7000, { clients: 1.1 }, .25]],
-  vetements: [["eshop", "Site de vente en ligne", 15000, { ca: 1.2 }, .3], ["retouches", "Atelier retouches", 4000, { clients: 1.06 }, .15]],
-  sport: [["cours", "Cours en ligne", 10000, { ca: 1.12 }, .25], ["coaching", "Coaching personnalisé", 6000, { ca: 1.08 }, .2]],
-  boite: [["djs", "Soirées avec DJ connus", 20000, { clients: 1.15 }, .35], ["vip", "Carré VIP", 12000, { ca: 1.1 }, .25]],
-  bateaux: [["coucher", "Sorties coucher de soleil", 8000, { ca: 1.12 }, .2], ["permis", "Stages de permis bateau", 10000, { clients: 1.1 }, .25]],
-  casino: [["poker", "Tournois de poker", 15000, { clients: 1.1 }, .25], ["spectacles", "Soirées spectacle", 20000, { ca: 1.12 }, .3]],
-  tacos: [["livraison", "Livraison la nuit", 7000, { ca: 1.12 }, .2], ["geant", "Le tacos géant à partager", 3000, { clients: 1.06 }, .15]],
-  brasserie: [["visites", "Visites de la brasserie", 5000, { clients: 1.08 }, .15], ["cavistes", "Vente aux cavistes", 12000, { ca: 1.15 }, .3]],
+  restaurant: [["livraison", "Livraison à domicile", 10000, { ca: 1.12 }, .25], ["brunch", "Brunch du dimanche", 5000, { clients: 1.08 }, .2], ["privatisation", "Privatisation pour les événements", 9000, { ca: 1.1 }, .25]],
+  boulangerie: [["snacking", "Formules du midi", 6000, { ca: 1.1 }, .2], ["commandes", "Commandes en ligne", 8000, { clients: 1.07 }, .2], ["gateaux", "Gâteaux sur commande", 5000, { ca: 1.08 }, .2]],
+  bar: [["quiz", "Soirées quiz le mardi", 8000, { clients: 1.1 }, .25], ["emporter", "Cocktails à emporter", 6000, { ca: 1.07 }, .2], ["chauffee", "Terrasse chauffée l'hiver", 9000, { clients: 1.1 }, .2]],
+  coiffeur: [["produits", "Vente de produits", 5000, { ca: 1.1 }, .2], ["barbier", "Coin barbier", 7000, { clients: 1.1 }, .25], ["rdv", "Prise de rendez-vous en ligne", 4000, { clients: 1.07 }, .15]],
+  vetements: [["eshop", "Site de vente en ligne", 15000, { ca: 1.2 }, .3], ["retouches", "Atelier retouches", 4000, { clients: 1.06 }, .15], ["capsule", "Collection capsule avec un créateur", 12000, { ca: 1.14 }, .3]],
+  sport: [["cours", "Cours en ligne", 10000, { ca: 1.12 }, .25], ["coaching", "Coaching personnalisé", 6000, { ca: 1.08 }, .2], ["pleinair", "Cours collectifs en plein air", 5000, { clients: 1.08 }, .2]],
+  boite: [["djs", "Soirées avec DJ connus", 20000, { clients: 1.15 }, .35], ["vip", "Carré VIP", 12000, { ca: 1.1 }, .25], ["etudiants", "Soirées étudiantes en semaine", 8000, { clients: 1.1 }, .25]],
+  bateaux: [["coucher", "Sorties coucher de soleil", 8000, { ca: 1.12 }, .2], ["permis", "Stages de permis bateau", 10000, { clients: 1.1 }, .25], ["paddle", "Location de paddles et kayaks", 7000, { clients: 1.08 }, .2]],
+  casino: [["poker", "Tournois de poker", 15000, { clients: 1.1 }, .25], ["spectacles", "Soirées spectacle", 20000, { ca: 1.12 }, .3], ["panoramique", "Restaurant panoramique", 25000, { ca: 1.14 }, .3]],
+  tacos: [["livraison", "Livraison la nuit", 7000, { ca: 1.12 }, .2], ["geant", "Le tacos géant à partager", 3000, { clients: 1.06 }, .15], ["sauce", "Sauce maison vendue en supermarché", 10000, { ca: 1.12 }, .3]],
+  brasserie: [["visites", "Visites de la brasserie", 5000, { clients: 1.08 }, .15], ["cavistes", "Vente aux cavistes", 12000, { ca: 1.15 }, .3], ["festival", "Festival de la bière", 8000, { clients: 1.12 }, .25]],
 };
 
 // ======================= Partenariats =======================
@@ -474,12 +550,23 @@ const COUPS = {
 const RECIDIVE = .1, AVOCAT = { prix: 4000, bonus: .35 };
 
 // ======================= Défis personnels =======================
+// test(b, c, x) : b = bilan du joueur, c = défi tiré, x = { bilans, classement, id }
 const DEFIS = [
   { id: "clients", texte: (c) => `Dépasse ${c.cible} clients par jour`, cible: (ctx) => Math.round((ctx.dernier ? ctx.dernier.clients : 50) * 1.1), test: (b, c) => b.clients >= c.cible },
   { id: "treso", texte: (c) => `Termine l'année avec plus de ${euros(c.cible)} en caisse`, cible: (ctx) => arrondi(ctx.j.treso + 25000, 5000), test: (b, c) => b.treso >= c.cible },
   { id: "refus", texte: () => "Ne refuse aucun client de l'année", cible: () => 0, test: (b) => b.refuses < 1 },
   { id: "note", texte: (c) => `Atteins une note de ${String(c.cible).replace(".", ",")}`, cible: (ctx) => Math.min(5, Math.round((ctx.j.note + .2) * 10) / 10), test: (b, c) => b.note >= c.cible },
+  { id: "resultat", texte: (c) => `Fais un résultat d'au moins ${euros(c.cible)}`, si: (ctx) => ctx.dernier, cible: (ctx) => arrondi(Math.max(10000, ctx.dernier.resultat * 1.1), 5000), test: (b, c) => b.resultat >= c.cible },
+  { id: "ca", texte: (c) => `Fais au moins ${euros(c.cible)} de chiffre d'affaires`, si: (ctx) => ctx.dernier, cible: (ctx) => arrondi(ctx.dernier.ca * 1.08, 5000), test: (b, c) => b.ca >= c.cible },
+  { id: "plein", texte: () => "Remplis ta salle à au moins 90 %", cible: () => .9, test: (b) => b.remplissage >= .9 },
+  { id: "progres", texte: (c) => `Fais mieux que ton résultat de l'an dernier (${euros(c.cible)})`, si: (ctx) => ctx.dernier, cible: (ctx) => Math.round(ctx.dernier.resultat), test: (b, c) => b.resultat > c.cible },
+  { id: "duel", texte: (c) => `Duel : fais un meilleur résultat que ${c.nom}`, si: (ctx) => Object.keys(ctx.etat.joueurs).length >= 2,
+    cible: (ctx, h) => { const autres = Object.values(ctx.etat.joueurs).filter((x) => x.id !== ctx.j.id); const a = h ? h.choisir(autres) : autres[0]; return a.id; },
+    nom: (ctx, id) => ctx.etat.joueurs[id].nom, test: (b, c, x) => b.resultat > x.bilans[c.cible].resultat },
+  { id: "top2", texte: () => "Finis l'année dans le top 2 du classement", si: (ctx) => Object.keys(ctx.etat.joueurs).length >= 3, cible: () => 2, test: (b, c, x) => x.classement.indexOf(x.id) < 2 },
+  { id: "marge", texte: (c) => `Garde une marge d'au moins ${Math.round(c.cible * 100)} % (résultat sur chiffre d'affaires)`, si: (ctx) => ctx.dernier && ctx.dernier.ca > 0, cible: (ctx) => Math.max(.04, Math.round(Math.max(0, ctx.dernier.resultat / ctx.dernier.ca) * 100 + 2) / 100), test: (b, c) => b.ca > 0 && b.resultat / b.ca >= c.cible },
+  { id: "salaires", texte: (c) => `Garde tes salaires sous ${Math.round(c.cible * 100)} % de ton chiffre d'affaires`, si: (ctx) => ctx.dernier && ctx.dernier.ca > 0, cible: (ctx) => Math.round(Math.max(.1, ctx.dernier.salaires / ctx.dernier.ca - .02) * 100) / 100, test: (b, c) => b.ca > 0 && b.salaires / b.ca <= c.cible },
 ];
 const BONUS_DEFI = 5000;
 
-module.exports = { MOMENTS, AFFAIRES, INNOVATIONS, PARTENARIATS, partenariat, COUPS, RECIDIVE, AVOCAT, DEFIS, BONUS_DEFI, EVENEMENTS_VILLE, PRENOMS, TRAITS, ajusterEquipe, remplacer, euros };
+module.exports = { evenementDe, MOMENTS, AFFAIRES, INNOVATIONS, PARTENARIATS, partenariat, COUPS, RECIDIVE, AVOCAT, DEFIS, BONUS_DEFI, EVENEMENTS_VILLE, PRENOMS, TRAITS, ajusterEquipe, remplacer, euros };

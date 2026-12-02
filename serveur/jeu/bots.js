@@ -87,6 +87,13 @@ function decisionsAnnee(etat, j) {
   else d.moment = p.style === "prudent" ? c.defaut : borne(Math.round((c.defaut + (c.max - c.defaut) * h.entre(0, goutPerso(p, "ambitieux") + .3)) / c.pas) * c.pas, c.min, c.max);
   // affaire : meilleure réponse en supposant que les autres jouent la valeur par défaut, avec erreur
   if (v.affaire) d.affaire = meilleureReponse(etat, j, h);
+  // affaires où il faut se mettre d'accord : sauf le fourbe, le bot joue souvent le jeu collectif
+  const af = etat.preparation.affaire;
+  if (af && ["groupe", "cagnotte"].includes(af.id) && p.style !== "fourbe" && h.proba(.65)) {
+    const i = af.ordre.indexOf(j.id), c = af.p.controles[i];
+    const vise = af.id === "groupe" ? af.p.besoins[i] : af.p.seuil / af.ordre.length * h.entre(.8, 1.3);
+    d.affaire = Math.min(c.max, Math.max(c.min, Math.round(vise / c.pas) * c.pas));
+  }
   if (v.innovations.length && j.treso > 30000 && h.proba(.35 + goutPerso(p, "ambitieux") * .3)) d.innovation = h.choisir(v.innovations).id;
   if (v.coups && p.style === "fourbe" && h.proba(.35 * p.intensite) && j.treso > 20000) {
     const cible = M.classer(etat).find((id) => id !== j.id);
@@ -99,7 +106,7 @@ function meilleureReponse(etat, j, h) {
   const a = etat.preparation.affaire, A = C.AFFAIRES[a.id], i = a.ordre.indexOf(j.id);
   const base = a.p.controles.map((c) => c.defaut), c = a.p.controles[i];
   let mieux = { v: c.defaut, g: -Infinity };
-  for (let x = c.min; x <= c.max; x += c.pas) { const w = base.slice(); w[i] = x; const g = A.gain(a.p, w, i) * (1 + h.normal(0, bruit(etat))); if (g > mieux.g) mieux = { v: x, g }; }
+  for (const x of X.valeursDe(c)) { const w = base.slice(); w[i] = x; const g = A.gain(a.p, w, i) * (1 + h.normal(0, bruit(etat))); if (g > mieux.g) mieux = { v: x, g }; }
   return mieux.v;
 }
 // Réponse à un deal proposé par un autre joueur
