@@ -37,10 +37,10 @@ function MenuPartie({ jeu }) {
     ${ouvert && html`<div class="j-menu-liste">
       <button type="button" onClick=${() => { couperTout(!coupe); setCoupe(!coupe); }}>${coupe ? "🔊 Remettre le son" : "🔇 Couper le son"}</button>
       ${!fini && (!confirmer
-        ? html`<button type="button" disabled=${!jeu.seulHumain && (!!jeu.arret || !jeu.peutProposerArret)} onClick=${() => setConfirmer(true)}>${jeu.seulHumain ? "⏹ Arrêter la partie" : "🏳️ Proposer d'arrêter la partie"}</button>`
-        : html`<div class="j-confirmer"><p>${jeu.seulHumain ? "La partie s'arrête tout de suite, avec le classement actuel." : "Les autres joueurs doivent tous accepter. Le classement actuel sera retenu."}</p>
+        ? html`<button type="button" disabled=${!jeu.seulHumain && (!!jeu.arret || !jeu.peutProposerArret)} onClick=${() => setConfirmer(true)}>${jeu.seulHumain ? "⏹ Arrêter la partie" : "🏳️ Déclarer forfait"}</button>`
+        : html`<div class="j-confirmer"><p>${jeu.seulHumain ? "La partie s'arrête tout de suite. Tu es compté comme ayant abandonné." : "Tu seras classé dernier. Les autres joueurs doivent tous accepter d'arrêter la partie ; les autres places suivent le classement actuel."}</p>
             <div class="j-deux"><button type="button" class="btn btn-contour" onClick=${() => setConfirmer(false)}>Annuler</button>
-            <button type="button" class="btn btn-plein" disabled=${occupe} onClick=${async () => { await agir("arreter"); setOuvert(false); setConfirmer(false); }}>${jeu.seulHumain ? "Arrêter" : "Proposer"}</button></div></div>`)}
+            <button type="button" class="btn btn-plein" disabled=${occupe} onClick=${async () => { await agir("arreter"); setOuvert(false); setConfirmer(false); }}>${jeu.seulHumain ? "Arrêter" : "Déclarer forfait"}</button></div></div>`)}
     </div>`}
   </div>`;
 }
@@ -49,12 +49,12 @@ function BandeauArret({ jeu }) {
   const [agir, occupe] = useAgir(codeCourant);
   const nom = (id) => (jeu.joueurs.find((j) => j.id === id) || {}).nom;
   if (jeu.arret) {
-    if (jeu.arret.par === jeu.moi.id || jeu.arret.oui.includes(jeu.moi.id)) return html`<div class="j-bandeau">Proposition d'arrêter la partie : en attente de ${jeu.arret.attendus.map(nom).join(", ")}…</div>`;
-    return html`<div class="j-bandeau"><span><b>${nom(jeu.arret.par)}</b> propose d'arrêter la partie. Le classement actuel serait retenu.</span>
+    if (jeu.arret.par === jeu.moi.id || jeu.arret.oui.includes(jeu.moi.id)) return html`<div class="j-bandeau">Forfait déclaré : en attente de l'accord de ${jeu.arret.attendus.map(nom).join(", ")}…</div>`;
+    return html`<div class="j-bandeau"><span><b>${nom(jeu.arret.par)}</b> déclare forfait et propose d'arrêter la partie. Il serait classé dernier, les autres places suivant le classement actuel.</span>
       <div class="j-deux"><button type="button" class="btn btn-contour" disabled=${occupe} onClick=${() => agir("voteArret", { accepte: false })}>Refuser</button>
       <button type="button" class="btn btn-plein" disabled=${occupe} onClick=${() => agir("voteArret", { accepte: true })}>Accepter</button></div></div>`;
   }
-  if (jeu.arretRefuse && jeu.arretRefuse.par === jeu.moi.id) return html`<div class="j-bandeau">${nom(jeu.arretRefuse.refusePar)} a refusé d'arrêter la partie.</div>`;
+  if (jeu.arretRefuse && jeu.arretRefuse.par === jeu.moi.id) return html`<div class="j-bandeau">${nom(jeu.arretRefuse.refusePar)} a refusé ton forfait : la partie continue.</div>`;
   return null;
 }
 export const Entete = ({ jeu, surtitre, titre, sous, etape, chrono = true }) => html`<header class="j-entete">

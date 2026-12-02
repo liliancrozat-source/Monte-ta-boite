@@ -128,9 +128,13 @@ function nettoyerDecisions(etat, id, x) {
   return r;
 }
 
-// Fin anticipée : le classement retenu est celui du dernier bilan.
+// Fin anticipée : celui qui abandonne (ou déclare forfait) est classé dernier,
+// les autres gardent l'ordre du dernier bilan.
 function terminer(etat, par) {
   const d = etat.deroule;
+  etat.joueurs[par].forfait = true;
+  const h = etat.historique.at(-1);
+  if (h) h.classement = h.classement.filter((x) => x !== par).concat(par);
   d.phase = "fin"; d.fin = null; d.arretee = { par, annee: etat.annee }; d.arret = null; d.enchere = null;
   etat.preparation = null;
   d.titres = etat.historique.length ? titres(etat) : {};
@@ -420,7 +424,7 @@ function vueBilan(etat, id) {
     annee: h.annee, victoire: etat.contexte.victoire,
     classement: h.classement.map((k, i) => { const o = etat.joueurs[k], b = h.bilans[k]; return {
       id: k, nom: o.nom, enseigne: o.enseigne, secteur: o.secteur, score: h.scores ? h.scores[k] : null,
-      mouvement: rangPrec ? rangPrec.indexOf(k) - i : 0, faillites: o.faillites, ca: b.ca, resultat: b.resultat, treso: b.treso, dette: b.dette, clients: b.clients, note: b.note, faillite: b.faillite }; }),
+      mouvement: rangPrec ? rangPrec.indexOf(k) - i : 0, faillites: o.faillites, forfait: !!o.forfait, ca: b.ca, resultat: b.resultat, treso: b.treso, dette: b.dette, clients: b.clients, note: b.note, faillite: b.faillite }; }),
     moi: h.bilans[id],
     revelations: { publiques: (h.revelations || {}).publiques || [], miennes: ((h.revelations || {}).prive || {})[id] || [] },
   };

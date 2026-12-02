@@ -189,7 +189,7 @@ export function EcranBilan({ code, jeu }) {
 // ---------------- Fin de partie ----------------
 export function EcranFin({ jeu }) {
   const f = jeu.fin, bi = jeu.bilan;
-  const arret = f.arretee && html`<p class="aide-petite" style="text-align:center">Partie arrêtée par ${nomDe(jeu, f.arretee.par)} ${f.arretee.annee ? "après l'exercice " + f.arretee.annee : "avant la première année"}.</p>`;
+  const arret = f.arretee && html`<p class="aide-petite" style="text-align:center">${nomDe(jeu, f.arretee.par)} a ${jeu.seulHumain ? "arrêté la partie" : "déclaré forfait"} ${f.arretee.annee ? "après l'exercice " + f.arretee.annee : "avant la première année"}${jeu.seulHumain ? "" : " : classé dernier"}.</p>`;
   if (f.vide || !bi) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre=${jeu.contexte.lieu.nom} titre="Partie arrêtée" chrono=${false} />
     <main class="contenu j-contenu"><div class="carte vide">La partie a été arrêtée avant la fin du premier exercice : pas de classement.</div>${arret}</main>
     <div class="pied"><a class="btn btn-plein btn-large" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div>`;
@@ -205,7 +205,7 @@ export function EcranFin({ jeu }) {
     <main class="contenu j-contenu">
       ${arret}
       <section class="j-bloc"><h2>Le podium</h2>${podium.map((p, k) => html`<div class=${"j-rang" + (p.id === jeu.moi.id ? " moi" : "")} style=${"animation-delay:" + (podium.length - k) * .5 + "s"}>
-        <span class="n">${k + 1}</span><${Pastille} j=${jr(jeu, p.id)} /><span class="nom"><b>${p.nom}</b><small>${f.titres[p.id] || ""}${p.faillites ? " · a fait faillite" : ""}</small></span><span class="val">${formatScore(v, p.score)}</span></div>`)}</section>
+        <span class="n">${k + 1}</span><${Pastille} j=${jr(jeu, p.id)} /><span class="nom"><b>${p.nom}</b><small>${p.forfait ? "a déclaré forfait" : f.titres[p.id] || ""}${p.faillites ? " · a fait faillite" : ""}</small></span><span class="val">${formatScore(v, p.score)}</span></div>`)}</section>
       <section class="j-bloc"><h2>La partie, année par année</h2>
         <div class="carte"><svg viewBox=${"0 0 " + W + " " + H} style="width:100%;height:auto" role="img" aria-label="Évolution du score de chaque joueur">
           ${f.courbes.map((c) => html`<polyline fill="none" stroke=${COUL[+c.id % COUL.length]} stroke-width=${c.id === jeu.moi.id ? 3 : 2} points=${c.points.map((s, i) => s === null ? "" : x(i) + "," + y(s)).join(" ")} />`)}
