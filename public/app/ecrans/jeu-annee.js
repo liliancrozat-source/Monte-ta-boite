@@ -211,7 +211,7 @@ export function EcranFin({ jeu }) {
   const arret = f.arretee && html`<p class="aide-petite" style="text-align:center">${nomDe(jeu, f.arretee.par)} a ${jeu.seulHumain ? "arrêté la partie" : "déclaré forfait"} ${f.arretee.annee ? "après l'exercice " + f.arretee.annee : "avant la première année"}${jeu.seulHumain ? "" : " : classé dernier"}.</p>`;
   if (f.vide || !bi) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre=${jeu.contexte.lieu.nom} titre="Partie arrêtée" chrono=${false} />
     <main class="contenu j-contenu"><div class="carte vide">La partie a été arrêtée avant la fin du premier exercice : pas de classement.</div>${arret}</main>
-    <div class="pied"><a class="btn btn-plein btn-large" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div>`;
+    <div class="pied"><div class="j-deux"><a class="btn btn-contour" href="#/accueil" style="text-decoration:none">Menu principal</a><a class="btn btn-plein" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div></div>`;
   const v = bi.victoire;
   const podium = bi.classement;
   const max = Math.max(1, ...f.courbes.flatMap((c) => c.points.filter((x) => x !== null)));
@@ -231,6 +231,6 @@ export function EcranFin({ jeu }) {
           ${f.courbes.map((c) => html`<polyline fill="none" stroke=${COUL[+c.id % COUL.length]} stroke-width=${c.id === jeu.moi.id ? 3 : 2} points=${c.points.map((s, i) => s === null ? "" : x(i) + "," + y(s)).join(" ")} />`)}
         </svg><div class="j-legende">${f.courbes.map((c) => html`<span><i style=${"background:" + COUL[+c.id % COUL.length]}></i>${c.nom}</span>`)}</div></div></section>
     </main>
-    <div class="pied"><a class="btn btn-plein btn-large" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div>
+    <div class="pied"><div class="j-deux"><a class="btn btn-contour" href="#/accueil" style="text-decoration:none">Menu principal</a><a class="btn btn-plein" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div>
   </div>`;
 }
