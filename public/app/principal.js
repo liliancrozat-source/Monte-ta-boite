@@ -13,6 +13,9 @@ import { Creer } from "./ecrans/creer.js";
 import { Rejoindre } from "./ecrans/rejoindre.js";
 import { Partie } from "./ecrans/partie.js";
 import { couper, presence } from "./temps-reel.js";
+import { appliquerTheme, themeDuCompte } from "./theme.js";
+// l'apparence du dernier compte connecté sur cet appareil, dès le premier affichage (évite un flash clair)
+try { themeDuCompte(localStorage.getItem("mtb-dernier-compte")); } catch (e) { appliquerTheme(); }
 import { etatNotifs, activerNotifs, rafraichirAbonnement } from "./notifs.js";
 import { ListeAvis } from "./ecrans/avis.js";
 import { Stats } from "./ecrans/stats.js";
@@ -46,6 +49,7 @@ function Attente({ lent, erreur, reessayer }) {
 function Appli() {
   const [route, setRoute] = useState(lireRoute());
   const [session, setSession] = useState({ etat: "chargement" });
+
   const [lent, setLent] = useState(false);
 
   async function charger() {
@@ -69,6 +73,12 @@ function Appli() {
 
   // connecté : l'appli signale sa présence (pas de notification si tu l'as sous les yeux) et rattache ce téléphone au compte
   useEffect(() => { if (session.etat === "connecte") { presence(); rafraichirAbonnement(); } }, [session.etat, session.joueur && session.joueur.id]);
+  // apparence : celle du compte connecté ; écran de connexion et nouveaux comptes en clair
+  useEffect(() => {
+    const id = session.etat === "connecte" && session.joueur ? String(session.joueur.id) : null;
+    try { if (id) localStorage.setItem("mtb-dernier-compte", id); else if (session.etat !== "chargement") localStorage.removeItem("mtb-dernier-compte"); } catch (e) {}
+    if (session.etat !== "chargement") themeDuCompte(id);
+  }, [session.etat, session.joueur && session.joueur.id]);
 
   async function deconnecter() {
     try { await api("/deconnexion", {}); } catch (e) { toast(e.message); return; }

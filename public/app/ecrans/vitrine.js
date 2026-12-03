@@ -220,7 +220,11 @@ export function RueEnchere({ joueurs, hauteur = 350 }) {
 }
 
 // La petite rue de l'accueil : ta vitrine au milieu (celle de ta dernière partie), ou un local « à louer »
-export function RueAccueil({ vitrine, nuit = false, hauteur = 190 }) {
+export function RueAccueil({ vitrine, nuit, hauteur = 190 }) {
+  // mode sombre : la rue passe de nuit (et suit le réglage s'il change)
+  const [sombre, setSombre] = useState(() => document.documentElement.dataset.theme === "sombre");
+  useEffect(() => { const f = () => setSombre(document.documentElement.dataset.theme === "sombre"); addEventListener("theme", f); return () => removeEventListener("theme", f); }, []);
+  if (nuit === undefined) nuit = sombre;
   const ciel = nuit ? "#2B2850" : "#BFE0F0", sol = nuit ? "#3A3550" : "#D9CFC1", vit = nuit ? "#FFD27A" : "#FFE7B8", s = hauteur - 24;
   const boutique = (x, w, hh, mur, store, nom, fs, moi) => { const y = s - hh; return html`<g>
     <rect x=${x} y=${y} width=${w} height=${hh} fill=${mur} />

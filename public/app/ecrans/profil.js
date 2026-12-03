@@ -9,6 +9,14 @@ import { NOMS_SECTEURS } from "./jeu.js";
 import { SectionSucces } from "./succes.js";
 import { FeuilleAvis } from "./avis.js";
 import { etatNotifs, activerNotifs, couperNotifs } from "../notifs.js";
+import { lireTheme, choisirTheme } from "../theme.js";
+
+function LigneApparence() {
+  const [t, setT] = useState(lireTheme);
+  const choisir = (x) => { setT(x); setTimeout(() => choisirTheme(x), 0); };
+  return html`<div class="ligne-reglage"><b style="flex:1">Apparence</b>
+    <div class="choix-theme" role="radiogroup" aria-label="Apparence">${[["clair", "Clair"], ["sombre", "Sombre"], ["auto", "Auto"]].map(([k, n]) => html`<button type="button" role="radio" aria-checked=${t === k} onClick=${() => choisir(k)}>${n}</button>`)}</div></div>`;
+}
 
 const TXT_NOTIFS = { ok: "Activées", off: "Désactivées", refusees: "Bloquées dans les réglages du téléphone", installer: "Ajoute d'abord l'appli à ton écran d'accueil", impossible: "Pas disponibles sur ce navigateur" };
 function LigneNotifs() {
@@ -86,6 +94,7 @@ function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer, avis }) {
       <div class="ligne-reglage"><div style="flex:1"><b>Pseudo</b></div>
         ${editPseudo ? html`<form onSubmit=${validerPseudo} style="display:flex;gap:6px"><input class="champ-pseudo" value=${pseudo} maxlength="16" onInput=${(e) => setPseudo(e.currentTarget.value)} aria-label="Nouveau pseudo" /><button type="submit" class="mini ok">OK</button></form>`
           : html`<span><b>${joueur.pseudo}</b> <button type="button" class="lien-mod" onClick=${() => setEditPseudo(true)}>Modifier</button></span>`}</div>
+      <${LigneApparence} />
       <div class="etiq" style="margin-top:6px">SON</div>
       ${[["musique", "Musique"], ["effets", "Effets sonores"]].map(([k, n]) => html`<label class="ligne-reglage"><b style="flex:1">${n}</b><input type="range" min="0" max="1" step=".05" value=${son[k]} onInput=${(e) => changerSon(k, +e.target.value)} aria-label=${n} /></label>`)}
       <div class="etiq" style="margin-top:6px">NOTIFICATIONS</div>
@@ -96,7 +105,7 @@ function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer, avis }) {
         <a class="ligne-reglage lien" href="#/avis"><b style="flex:1">Avis reçus (admin)</b><span aria-hidden="true">›</span></a>`}
       <a class="ligne-reglage lien" href="#/regles"><b style="flex:1">Les règles du jeu</b><span aria-hidden="true">›</span></a>
       <button type="button" class="btn btn-contour btn-large deco" onClick=${deconnecter}>Se déconnecter</button>
-      <p class="aide-petite version">Version 36 · écran ${innerWidth} × ${innerHeight}${getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() !== "0px" ? " · corrigé de " + getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() : ""}</p>
+      <p class="aide-petite version">Version 37 · écran ${innerWidth} × ${innerHeight}${getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() !== "0px" ? " · corrigé de " + getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() : ""}</p>
     </div>`;
 }
 
