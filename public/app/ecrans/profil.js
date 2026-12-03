@@ -92,7 +92,8 @@ function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer, avis }) {
       <${LigneNotifs} />
       <div class="etiq" style="margin-top:6px">AUTRE</div>
       <button type="button" class="ligne-reglage lien" onClick=${avis}><b style="flex:1;text-align:left">Donner mon avis ou signaler un bug</b><span aria-hidden="true">›</span></button>
-      ${admin && html`<a class="ligne-reglage lien" href="#/avis"><b style="flex:1">Avis reçus (admin)</b><span aria-hidden="true">›</span></a>`}
+      ${admin && html`<a class="ligne-reglage lien" href="#/stats"><b style="flex:1">Tableau de bord (admin)</b><span aria-hidden="true">›</span></a>
+        <a class="ligne-reglage lien" href="#/avis"><b style="flex:1">Avis reçus (admin)</b><span aria-hidden="true">›</span></a>`}
       <a class="ligne-reglage lien" href="#/regles"><b style="flex:1">Les règles du jeu</b><span aria-hidden="true">›</span></a>
       <button type="button" class="btn btn-contour btn-large deco" onClick=${deconnecter}>Se déconnecter</button>
     </div>`;

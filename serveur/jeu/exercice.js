@@ -61,6 +61,7 @@ function preparerExercice(etat) {
       actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)),
       innovations: j.innovationEnCours ? [] : (C.INNOVATIONS[j.secteur] || []).filter((i) => !j.innovations.some((x) => x.id === i[0])).map((i) => ({ id: i[0], nom: i[1], cout: i[2], effet: i[3], risque: i[4] })),
     };
+    j.actionsVues = { ...(j.actionsVues || {}), [an]: prep.joueurs[j.id].actions }; // pour les stats : actions proposées, prises ou non
   }
   // une affaire du quartier environ une année sur deux, jamais deux ans de suite, jamais deux fois la même
   const ha = flux(etat.graine, "affaire", an);

@@ -156,7 +156,7 @@ function terminer(etat, par) {
   etat.joueurs[par].forfait = true;
   const h = etat.historique.at(-1);
   if (h) h.classement = h.classement.filter((x) => x !== par).concat(par);
-  d.phase = "fin"; d.fin = null; d.arretee = { par, annee: etat.annee }; d.arret = null; d.enchere = null;
+  d.arretee = { par, annee: etat.annee, phase: d.phase }; d.phase = "fin"; d.fin = null; d.arret = null; d.enchere = null;
   etat.preparation = null;
   d.titres = etat.historique.length ? titres(etat) : {};
 }

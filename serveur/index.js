@@ -43,6 +43,7 @@ app.use("/api", require("./campagne").routes());
 app.use("/api", require("./succes").routes());
 app.use("/api", require("./notifs").routes());
 app.use("/api", require("./avis").routes());
+app.use("/api", require("./stats").routes());
 app.use("/api", require("./profil").routes());
 app.get("/api/sante", (req, res) => res.json({ ok: true }));
 app.use("/api", (req, res) => res.status(404).json({ erreur: "Introuvable." }));

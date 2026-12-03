@@ -15,6 +15,7 @@ import { Partie } from "./ecrans/partie.js";
 import { couper, presence } from "./temps-reel.js";
 import { etatNotifs, activerNotifs, rafraichirAbonnement } from "./notifs.js";
 import { ListeAvis } from "./ecrans/avis.js";
+import { Stats } from "./ecrans/stats.js";
 import { jouer } from "./son.js";
 
 // Petit bruit à chaque toucher de bouton
@@ -93,6 +94,7 @@ function Appli() {
     : r === "ami" ? html`<${AjoutParLien} ...${p} arg=${route.arg} />`
     : r === "rejoindre" ? html`<${Rejoindre} ...${p} />`
     : r === "avis" ? html`<${ListeAvis} />`
+    : r === "stats" ? html`<${Stats} />`
     : r === "partie" && route.arg ? html`<${Partie} ...${p} code=${route.arg.toUpperCase()} key=${route.arg} />`
     : html`<${Accueil} ...${p} />`;
   return html`${ecran}${r === "accueil" && html`<${BulleInstall} /><${BulleNotifs} />`}<${Toast} />`;

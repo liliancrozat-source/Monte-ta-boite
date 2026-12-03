@@ -8,6 +8,7 @@ const { q } = require("./db");
 const parties = require("./parties");
 const direct = require("./direct");
 const notifs = require("./notifs");
+const stats = require("./stats");
 
 function lireCookie(entete, nom) {
   const m = String(entete || "").split(/;\s*/).find((c) => c.startsWith(nom + "="));
@@ -55,7 +56,8 @@ function brancher(httpServer) {
     });
     // L'appli est-elle sous les yeux du joueur ? (pour ne pas lui envoyer de notification inutile)
     socket.data.visible = false;
-    const regler = (v) => { if (v !== socket.data.visible) { socket.data.visible = v; notifs.visible(socket.data.joueurId, v ? 1 : -1); } };
+    const temps = stats.suivreSocket(socket);
+    const regler = (v) => { if (v !== socket.data.visible) { socket.data.visible = v; notifs.visible(socket.data.joueurId, v ? 1 : -1); temps(v); } };
     socket.on("visible", (v) => regler(!!v));
     socket.on("disconnect", () => regler(false));
     socket.on("ne-plus-suivre", () => { for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle); });
@@ -68,6 +70,7 @@ function brancher(httpServer) {
       for (const s of sockets) s.emit("partie", await parties.vue(code, s.data.joueurId));
     } catch (e) { console.error("Temps réel :", e.message); }
   };
+  stats.vidangePeriodique(io);
   parties.brancherPrevenir(envoyer);
   direct.brancherPrevenir(envoyer);
   return io;

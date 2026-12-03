@@ -901,3 +901,35 @@ button.ligne-reglage { width: 100%; background: none; border-left: 0; border-rig
 .ecran { animation: ecran-in .22s ease-out both; }
 @keyframes ecran-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .squelette i, .ecran { animation: none; } }
+
+/* Tableau de bord (admin) */
+.stats .contenu { gap: 14px; }
+.st-cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.st-cartes > div { background: #fff; border: 2.5px solid var(--nuit); border-radius: 16px; box-shadow: 3px 3px 0 var(--nuit); padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
+.st-cartes small { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; color: var(--encre-2); }
+.st-cartes b { font-family: var(--titre); font-weight: 800; font-size: 26px; line-height: 1.15; }
+.st-cartes span { font-size: 12px; color: var(--encre-2); }
+.st-section { background: #fff; border: 2.5px solid var(--nuit); border-radius: 18px; padding: 12px 14px; }
+.st-section h2 { font-family: var(--titre); font-weight: 800; font-size: 17px; margin: 0 0 8px; }
+.st-jours { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; align-items: end; }
+.st-jours > button { background: none; border: 0; padding: 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.st-jours b { font-size: 11px; height: 14px; }
+.st-jours i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--or); min-height: 2px; }
+.st-jours span { font-size: 10px; color: var(--encre-2); white-space: nowrap; }
+.st-jours .js { font-size: 8px; margin-top: -2px; }
+.st-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.st-table th { text-align: left; font-size: 11px; color: var(--encre-2); font-weight: 700; padding: 4px 6px 6px 0; border-bottom: 1.5px solid var(--trait); }
+.st-table td { padding: 7px 6px 7px 0; border-bottom: 1px solid var(--trait-2); white-space: nowrap; }
+.st-table small { color: var(--encre-2); }
+.st-table .neg { color: #C8553D; font-weight: 700; }
+.st-defile { overflow-x: auto; }
+.st-ligne { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13.5px; }
+.st-ligne .n { width: 22px; height: 22px; border-radius: 50%; background: var(--nuit); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 800; flex-shrink: 0; }
+.st-ligne .t { width: 44%; min-width: 0; font-weight: 600; }
+.st-ligne .t small { display: block; font-weight: 500; font-size: 11.5px; color: var(--encre-2); }
+.st-ligne > b { width: 44px; text-align: right; font-size: 13px; }
+.st-barre { flex: 1; height: 10px; border-radius: 5px; background: #F3EBDD; overflow: hidden; }
+.st-barre i { display: block; height: 100%; border-radius: 5px; }
+.st-avis { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.st-avis span:not([aria-hidden]) { flex: 1; color: var(--encre-2); font-size: 13px; }
+.st-jours > button.on i { background: #C8553D; }

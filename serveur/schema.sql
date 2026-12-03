@@ -110,6 +110,13 @@ create table if not exists push_abos (
   abo         jsonb not null,
   cree_le     timestamptz not null default now()
 );
+-- Stats : temps passé sur l'appli (ouverte et visible), par joueur et par jour (heure de Paris)
+create table if not exists activite (
+  joueur_id   bigint not null references joueurs(id) on delete cascade,
+  jour        date not null,
+  secondes    integer not null default 0,
+  primary key (joueur_id, jour)
+);
 -- Avis et bugs envoyés depuis l'appli
 create table if not exists avis (
   id          bigserial primary key,
