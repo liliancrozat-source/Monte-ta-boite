@@ -32,11 +32,6 @@ function CarteEnCours({ p }) {
   return html`<a class="ligne-partie2" href=${"#/partie/" + p.code}>
     <div style="flex:1;min-width:0"><b>${titre}${ou ? " · " + ou : ""}</b><span>${r ? "Les autres jouent · " + sous.toLowerCase() : "En cours"}</span></div><span class="go">Ouvrir</span></a>`;
 }
-function CarteAttente({ p }) {
-  return html`<a class="ligne-partie2" href=${"#/partie/" + p.code}>
-    <div style="flex:1;min-width:0"><b>Partie ${p.code}</b><span>Salle d'attente · ${p.nb} joueur${p.nb > 1 ? "s" : ""} sur ${p.reglages.maxJoueurs}</span></div>
-    <span class="go">${p.hote ? "Lancer" : "Ouvrir"}</span></a>`;
-}
 
 const ILL_LIGNE = html`<svg width="90" height="60" viewBox="0 0 120 80" aria-hidden="true" class="ill"><g stroke="#1E1B2E" stroke-width="2.5"><circle cx="30" cy="30" r="13" fill="#FFCDB2" /><circle cx="60" cy="24" r="15" fill="#F4C7A1" /><circle cx="90" cy="30" r="13" fill="#E8B48F" /><path d="M14 70 q16 -26 32 0z" fill="#2A9D8F" /><path d="M40 72 q20 -32 40 0z" fill="#F2B134" /><path d="M74 70 q16 -26 32 0z" fill="#FFF8EE" /></g></svg>`;
 const ILL_SOLO = html`<svg width="80" height="61" viewBox="0 0 110 84" aria-hidden="true" class="ill"><g stroke="#1E1B2E" stroke-width="2.5"><circle cx="38" cy="30" r="14" fill="#FFCDB2" /><path d="M20 74 q18 -30 36 0z" fill="#C8553D" /><rect x="64" y="18" width="30" height="26" rx="7" fill="#CFC8D8" /><circle cx="74" cy="31" r="3" fill="#1E1B2E" /><circle cx="85" cy="31" r="3" fill="#1E1B2E" /><path d="M79 18 v-7" /><circle cx="79" cy="9" r="3" fill="#F2B134" /><path d="M62 74 q17 -28 34 0z" fill="#CFC8D8" /></g></svg>`;
@@ -120,9 +115,9 @@ export function Accueil({ joueur }) {
     api("/parties").then((r) => setParties(mettreEnCache("parties", r.parties))).catch(() => setParties((x) => x || []));
     api("/parties/invitations").then((r) => setInvitations(mettreEnCache("invitations", r.invitations))).catch(() => {});
   }, []);
-  const actives = (parties || []).filter((p) => p.etat !== "terminee");
+  // l'accueil ne montre que les parties lancées (en ligne ou solo) ; les salles d'attente restent dans « toutes tes parties »
+  const actives = (parties || []).filter((p) => p.etat === "en_cours");
   const enCours = actives.filter((p) => p.etat === "en_cours").sort((a, b) => ((b.resume && b.resume.aJouer) ? 1 : 0) - ((a.resume && a.resume.aJouer) ? 1 : 0));
-  const attente = actives.filter((p) => p.etat === "attente");
   // la vitrine en haut : ta partie en cours la plus récente, sinon ta dernière partie terminée
   const avecVitrine = (parties || []).find((p) => p.resume && p.resume.vitrine && p.resume.vitrine.enseigne);
   const vitrine = avecVitrine ? avecVitrine.resume.vitrine : null;
@@ -143,7 +138,7 @@ export function Accueil({ joueur }) {
       <main class="panneau">
         ${invitations.map((inv) => html`<${Invitation} inv=${inv} retirer=${(c) => setInvitations(invitations.filter((x) => x.code !== c))} />`)}
         ${(!parties || actives.length > 0) && html`<div class="etiq">TES PARTIES</div>`}
-        ${!parties ? html`<${Squelette} n=${2} haut=${86} />` : html`${enCours.concat(attente).slice(0, 2).map((p) => p.etat === "en_cours" ? html`<${CarteEnCours} p=${p} />` : html`<${CarteAttente} p=${p} />`)}
+        ${!parties ? html`<${Squelette} n=${2} haut=${86} />` : html`${enCours.slice(0, 2).map((p) => html`<${CarteEnCours} p=${p} />`)}
           ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`}
         <div class="etiq" style="margin-top:4px">NOUVELLE PARTIE</div>
         ${cartes(false)}
