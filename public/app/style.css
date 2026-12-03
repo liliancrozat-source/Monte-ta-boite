@@ -744,3 +744,49 @@ html:has(.classement2), html:has(.campagne2) { --fond-haut: var(--papier); }
 .ligue-l b { display: block; font-family: var(--titre); font-weight: 800; font-size: 18px; }
 .ligue-l span { font-size: 13px; color: var(--encre-2); }
 .ligue-l .tu-es { background: var(--nuit); color: var(--or); font-weight: 800; font-size: 12px; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+
+/* ================= Profil ================= */
+html:has(.profil2) { --fond-haut: #BFE0F0; }
+.profil2 .scene { padding-top: var(--haut); }
+.profil2 .panneau { gap: 12px; padding-bottom: 20px; }
+.profil-tete { display: flex; align-items: flex-start; gap: 12px; margin-top: -52px; }
+.grand-avatar { border-radius: 50%; border: 4px solid var(--nuit); box-shadow: 4px 4px 0 var(--nuit); line-height: 0; flex-shrink: 0; background: var(--papier); }
+.grand-avatar .avatar { border: 0; }
+.avatar.photo { border-radius: 50%; object-fit: cover; display: inline-block; }
+.profil-tete .nom { flex: 1; min-width: 0; padding-top: 40px; }
+.profil-tete h1 { font-family: var(--titre); font-weight: 800; font-size: 24px; line-height: 1.05; margin: 0; overflow-wrap: anywhere; }
+.profil-tete .nom span { font-size: 12.5px; color: var(--encre-2); }
+.profil-tete .btn-amis { margin-top: 42px; }
+.ligue-profil { display: flex; align-items: center; gap: 10px; background: var(--nuit); color: var(--sur-nuit); border-radius: 16px; padding: 10px 12px; box-shadow: 4px 4px 0 var(--brique); text-decoration: none; }
+.ligue-profil small { font-size: 11.5px; color: var(--or); font-weight: 700; letter-spacing: .05em; }
+.ligue-profil b { display: block; font-family: var(--titre); font-size: 22px; line-height: 1; }
+.ligue-profil b span { font-size: 13px; color: var(--sur-nuit-2); font-weight: 600; }
+.ligue-profil .droite { text-align: right; font-size: 12px; color: var(--sur-nuit-2); }
+.ligue-profil .droite b { font-family: var(--texte); font-size: 13px; color: var(--sur-nuit); }
+.tuiles3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tuiles3 > div, .tuiles2 > div { background: #fff; border: 2px solid var(--nuit); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.tuiles3 small, .tuiles2 small { display: block; font-size: 11.5px; font-weight: 700; color: var(--encre-2); letter-spacing: .04em; }
+.tuiles3 b { display: block; font-family: var(--titre); font-size: 24px; line-height: 1.1; }
+.tuiles3 span, .tuiles2 span { display: block; font-size: 12px; color: var(--encre-2); }
+.tuiles2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tuiles2 > div { border-color: var(--trait); }
+.tuiles2 b { display: block; font-size: 14px; }
+.t-fetiche { display: flex; gap: 10px; align-items: center; }
+.titre-section { display: flex; justify-content: space-between; align-items: baseline; }
+.titre-section a { font-size: 13px; font-weight: 700; color: var(--encre); }
+.partie-profil { display: flex; align-items: center; gap: 10px; background: #fff; border: 2px solid var(--trait); border-radius: 14px; padding: 8px 10px; text-decoration: none; color: var(--encre); }
+.partie-profil .rang { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--nuit); display: grid; place-items: center; font-family: var(--titre); font-weight: 800; font-size: 14px; flex-shrink: 0; }
+.partie-profil div b { display: block; font-size: 14px; }
+.partie-profil div span { font-size: 12px; color: var(--encre-2); }
+.partie-profil > b { font-size: 13px; color: var(--encre-2); white-space: nowrap; }
+.partie-profil > b.pos { color: var(--vert); } .partie-profil > b.neg { color: var(--rouge); }
+.avatar-choix { display: flex; gap: 12px; align-items: center; }
+.couleurs { display: flex; gap: 8px; flex-wrap: wrap; }
+.pastille-couleur { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--nuit); }
+.pastille-couleur[aria-pressed="true"] { border: 3px solid var(--or); box-shadow: 0 0 0 2px var(--nuit); }
+.ligne-reglage { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--trait); color: var(--encre); text-decoration: none; }
+.ligne-reglage input[type=range] { width: 140px; accent-color: var(--brique); }
+.ligne-reglage.lien span { font-size: 20px; font-weight: 800; }
+.lien-mod { background: none; border: 0; padding: 0; font-weight: 800; text-decoration: underline; color: var(--encre); }
+.champ-pseudo { width: 130px; height: 36px; border: 2px solid var(--nuit); border-radius: 10px; padding: 0 8px; font-size: 16px; }
+.feuille .deco { color: var(--rouge); margin-top: 8px; }

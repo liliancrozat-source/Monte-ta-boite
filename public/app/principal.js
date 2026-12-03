@@ -75,7 +75,8 @@ function Appli() {
   if (session.etat === "deconnecte")
     return html`<${Connexion} connecte=${(joueur) => { setSession({ etat: "connecte", joueur, stats: STATS_VIDES }); location.hash = /^#\/(partie|ami)\//.test(routeVoulue) ? routeVoulue : "#/accueil"; }} />`;
 
-  const p = { joueur: session.joueur, stats: session.stats || STATS_VIDES, deconnecter };
+  const majJoueur = (x) => setSession((s) => ({ ...s, joueur: { ...s.joueur, ...x } }));
+  const p = { joueur: session.joueur, stats: session.stats || STATS_VIDES, deconnecter, majJoueur };
   const r = route.nom;
   const ecran = r === "profil" ? html`<${Profil} ...${p} />`
     : r === "parties" ? html`<${Parties} ...${p} />`

@@ -86,3 +86,9 @@ create table if not exists campagne (
   maj_le      timestamptz not null default now(),
   primary key (joueur_id, niveau)
 );
+
+-- Profil : photo (petite image carrée), victoires en classé, et le résumé de chaque partie terminée
+alter table joueurs add column if not exists photo bytea;
+alter table joueurs add column if not exists photo_v integer not null default 0;
+alter table joueurs add column if not exists victoires_classees integer not null default 0;
+alter table participants add column if not exists resume jsonb;

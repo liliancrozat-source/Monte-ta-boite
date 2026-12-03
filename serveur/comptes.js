@@ -48,7 +48,7 @@ async function ouvrirSession(res, joueurId, prod) {
 }
 
 function publicJoueur(j) {
-  return { id: String(j.id), pseudo: j.pseudo, couleur: j.couleur, creeLe: j.cree_le };
+  return { id: String(j.id), pseudo: j.pseudo, couleur: j.couleur, creeLe: j.cree_le, photoV: j.photo_v || 0 };
 }
 
 // Middleware : retrouve le joueur connecté (req.joueur) à partir du cookie.
@@ -60,7 +60,7 @@ async function identifier(req, res, next) {
       `update sessions set vu_le = now() where jeton_hash = $1 and vu_le > now() - interval '${DUREE_SESSION_J} days'
        returning joueur_id`, [empreinte(jeton)]);
     if (r.rows.length) {
-      const j = await q("select id, pseudo, couleur, cree_le from joueurs where id = $1", [r.rows[0].joueur_id]);
+      const j = await q("select id, pseudo, couleur, cree_le, photo_v from joueurs where id = $1", [r.rows[0].joueur_id]);
       if (j.rows.length) {
         req.joueur = j.rows[0];
         // « vu il y a… » pour les amis : au plus une écriture par minute
@@ -106,7 +106,7 @@ function routes(prod) {
         return res.status(400).json({ erreur: "Entre ton pseudo et ton mot de passe." });
       const cle = "cnx:" + req.ip + ":" + pseudo.trim().toLowerCase();
       if (trop(cle)) return res.status(429).json({ erreur: "Trop d'essais. Réessaie dans quelques minutes." });
-      const j = await q("select id, pseudo, hash, couleur, cree_le from joueurs where lower(pseudo) = lower($1)", [pseudo.trim()]);
+      const j = await q("select id, pseudo, hash, couleur, cree_le, photo_v from joueurs where lower(pseudo) = lower($1)", [pseudo.trim()]);
       const ok = j.rows.length && await bcrypt.compare(mdp, j.rows[0].hash);
       if (!ok) { echec(cle); return res.status(401).json({ erreur: "Pseudo ou mot de passe incorrect." }); }
       await ouvrirSession(res, j.rows[0].id, prod);

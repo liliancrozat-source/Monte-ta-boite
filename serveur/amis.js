@@ -9,9 +9,9 @@ const action = (fn) => async (req, res, next) => {
   try { await fn(req, res); }
   catch (e) { if (e instanceof ErreurAmis) return res.status(e.statut).json({ erreur: e.message }); next(e); }
 };
-const joueurPublic = (j) => ({ id: String(j.id), pseudo: j.pseudo, couleur: j.couleur, elo: j.elo, classees: j.classees, delta: j.dernier_delta, vuLe: j.vu_le });
+const joueurPublic = (j) => ({ id: String(j.id), pseudo: j.pseudo, couleur: j.couleur, elo: j.elo, classees: j.classees, delta: j.dernier_delta, vuLe: j.vu_le, photoV: j.photo_v || 0 });
 // mes amis (statut ami, dans un sens ou dans l'autre)
-const AMIS = `select j.id, j.pseudo, j.couleur, j.elo, j.classees, j.dernier_delta, j.vu_le from amis x
+const AMIS = `select j.id, j.pseudo, j.couleur, j.elo, j.classees, j.dernier_delta, j.vu_le, j.photo_v from amis x
   join joueurs j on j.id = case when x.de = $1 then x.a else x.de end where (x.de = $1 or x.a = $1) and x.statut = 'ami'`;
 
 async function ajouter(moi, pseudo) {
@@ -33,8 +33,8 @@ function routes() {
   r.get("/amis", action(async (req, res) => {
     const moi = req.joueur.id;
     const amis = (await q(AMIS + " order by j.vu_le desc nulls last", [moi])).rows.map(joueurPublic);
-    const recues = (await q("select j.id, j.pseudo, j.couleur, j.elo, j.classees, j.dernier_delta, j.vu_le from amis x join joueurs j on j.id = x.de where x.a = $1 and x.statut = 'demande' order by x.cree_le desc", [moi])).rows.map(joueurPublic);
-    const envoyees = (await q("select j.id, j.pseudo, j.couleur, j.elo, j.classees, j.dernier_delta, j.vu_le from amis x join joueurs j on j.id = x.a where x.de = $1 and x.statut = 'demande' order by x.cree_le desc", [moi])).rows.map(joueurPublic);
+    const recues = (await q("select j.id, j.pseudo, j.couleur, j.elo, j.classees, j.dernier_delta, j.vu_le, j.photo_v from amis x join joueurs j on j.id = x.de where x.a = $1 and x.statut = 'demande' order by x.cree_le desc", [moi])).rows.map(joueurPublic);
+    const envoyees = (await q("select j.id, j.pseudo, j.couleur, j.elo, j.classees, j.dernier_delta, j.vu_le, j.photo_v from amis x join joueurs j on j.id = x.a where x.de = $1 and x.statut = 'demande' order by x.cree_le desc", [moi])).rows.map(joueurPublic);
     res.json({ amis, recues, envoyees });
   }));
   r.post("/amis", action(async (req, res) => res.json(await ajouter(req.joueur.id, (req.body || {}).pseudo))));
@@ -54,9 +54,9 @@ function routes() {
 
   r.get("/classement", action(async (req, res) => {
     const moi = req.joueur.id;
-    const m = (await q("select id, pseudo, couleur, elo, classees, dernier_delta, vu_le from joueurs where id = $1", [moi])).rows[0];
+    const m = (await q("select id, pseudo, couleur, elo, classees, dernier_delta, vu_le, photo_v from joueurs where id = $1", [moi])).rows[0];
     // mondial : les joueurs qui ont au moins une partie classée
-    const mondial = (await q("select id, pseudo, couleur, elo, classees, dernier_delta, vu_le from joueurs where classees > 0 order by elo desc, id limit 50")).rows.map(joueurPublic);
+    const mondial = (await q("select id, pseudo, couleur, elo, classees, dernier_delta, vu_le, photo_v from joueurs where classees > 0 order by elo desc, id limit 50")).rows.map(joueurPublic);
     const rangMondial = m.classees > 0 ? Number((await q("select count(*) n from joueurs where classees > 0 and (elo > $1 or (elo = $1 and id < $2))", [m.elo, moi])).rows[0].n) + 1 : null;
     const amisLignes = (await q(AMIS, [moi])).rows.concat([m]);
     const amis = amisLignes.map(joueurPublic).sort((a, b) => b.elo - a.elo);

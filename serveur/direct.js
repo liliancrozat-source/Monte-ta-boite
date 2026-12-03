@@ -5,6 +5,8 @@
 const crypto = require("crypto");
 const { q } = require("./db");
 const R = require("./jeu/deroule");
+const M = require("./jeu/moteur");
+const D = require("./jeu/donnees");
 
 const parties = new Map(); // code → { id, etat, places: { joueurId: place }, minuteur, file }
 let prevenir = () => {};
@@ -31,8 +33,24 @@ function enchainer(P, fn) {
 async function sauver(P) {
   const fini = P.etat.deroule.phase === "fin";
   if (fini && P.etat.classe && !P.etat.elo) await calculerElo(P).catch((e) => console.error("elo", e.message));
+  if (fini && !P.etat.resumeFait) await resumer(P).catch((e) => console.error("résumé", e.message));
   await q(`update parties set jeu = $2, maj_le = now()${fini ? ", etat = 'terminee'" : ""} where id = $1`, [P.id, P.etat]);
   if (fini) { clearTimeout(P.minuteur); setTimeout(() => parties.delete(P.code), 10 * 60 * 1000); }
+}
+
+// À la fin : le résumé de la partie pour le profil de chaque joueur (place, commerce, trésorerie nette, elo)
+async function resumer(P) {
+  P.etat.resumeFait = true;
+  const h = P.etat.historique.at(-1);
+  if (!h) return;
+  const lieu = (D.LIEUX[P.etat.contexte.lieu] || {}).nom || "";
+  for (const [joueurId, place] of Object.entries(P.places)) {
+    const j = P.etat.joueurs[place]; if (!j) continue;
+    const r = { rang: h.classement.indexOf(place) + 1, nb: h.classement.length, enseigne: j.enseigne || null, secteur: j.secteur || null, lieu,
+      duree: P.etat.duree, classe: !!P.etat.classe, tresoNette: Math.round(M.tresoNette(j)), elo: P.etat.elo && P.etat.elo[place] ? P.etat.elo[place].delta : null,
+      forfait: P.etat.deroule.arretee && P.etat.deroule.arretee.par === place ? true : undefined };
+    await q("update participants set resume = $3 where partie_id = $1 and joueur_id = $2", [P.id, joueurId, r]);
+  }
 }
 
 // Elo d'une partie classée : chaque joueur est comparé à chacun des autres vrais joueurs (les bots ne comptent pas).
@@ -53,7 +71,7 @@ async function calculerElo(P) {
     ordre.forEach((pl2, k) => { if (k === i) return; const lui = info[parPlace[pl2]]; somme += (i < k ? 1 : 0) - 1 / (1 + Math.pow(10, (lui.elo - moi.elo) / 400)); });
     deltas[pl] = Math.round(32 * poids * (moi.classees < 5 ? 1.5 : 1) * somme / (n - 1));
   });
-  for (const pl of ordre) await q("update joueurs set elo = greatest(0, elo + $2), classees = classees + 1, dernier_delta = $2 where id = $1", [parPlace[pl], deltas[pl]]);
+  for (const [i, pl] of ordre.entries()) await q("update joueurs set elo = greatest(0, elo + $2), classees = classees + 1, dernier_delta = $2, victoires_classees = victoires_classees + $3 where id = $1", [parPlace[pl], deltas[pl], i === 0 ? 1 : 0]);
   P.etat.elo = Object.fromEntries(ordre.map((pl) => { const a = info[parPlace[pl]].elo; return [pl, { delta: deltas[pl], avant: a, apres: Math.max(0, a + deltas[pl]) }]; }));
 }
 

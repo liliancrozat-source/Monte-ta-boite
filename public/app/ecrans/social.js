@@ -1,6 +1,6 @@
 // Amis, ligues et classements : l'onglet Classement, la gestion des amis, et la liste d'amis à inviter.
 import { useState, useEffect } from "preact/hooks";
-import { html, Barre, toast } from "../composants.js";
+import { html, Barre, toast, COULEURS } from "../composants.js";
 import { api } from "../api.js";
 
 // ---------- Ligues ----------
@@ -20,8 +20,9 @@ export const Blason = ({ elo, taille = 26 }) => {
     <path d="M17 8 L24 11 V17 C24 22 21 25 17 26 C13 25 10 22 10 17 V11Z" fill=${l.f} />
     <path d="M17 12 l1.6 3.3 3.6 .5 -2.6 2.5 .6 3.6 -3.2 -1.7 -3.2 1.7 .6 -3.6 -2.6 -2.5 3.6 -.5z" fill=${l.c} /></svg>`;
 };
-const COULEURS = ["#1E1B2E", "#C8553D", "#2A9D8F", "#6D597A", "#E09F3E", "#3D5A80", "#E07A2E", "#81B29A"];
-export const Pastille = ({ j, taille = 36 }) => html`<span class="pastille-j" style=${`width:${taille}px;height:${taille}px;background:${COULEURS[(j.couleur || 0) % COULEURS.length]}`} aria-hidden="true">${(j.pseudo || "?")[0].toUpperCase()}</span>`;
+export const Pastille = ({ j, taille = 36, sansPhoto }) => j.photoV && !sansPhoto
+  ? html`<img class="pastille-j" src=${"/api/photo/" + j.id + "?v=" + j.photoV} alt="" style=${`width:${taille}px;height:${taille}px;object-fit:cover`} />`
+  : html`<span class="pastille-j" style=${`width:${taille}px;height:${taille}px;background:${COULEURS[(j.couleur || 0) % COULEURS.length]}`} aria-hidden="true">${(j.pseudo || "?")[0].toUpperCase()}</span>`;
 export function vuIlYa(d) {
   if (!d) return "jamais vu";
   const m = (Date.now() - new Date(d)) / 60000;
@@ -106,11 +107,11 @@ function CarteMoi({ m, voirLigues }) {
       <span class="aide">${l.suivante ? `Il te manque ${l.manque} points pour passer ${l.suivante}` : "Tu es au sommet !"} · <button type="button" class="lien-ligues" onClick=${voirLigues}>voir les ligues</button></span></div>
     <div class="rangs"><span>Mondial</span><b>${m.rangMondial ? "#" + m.rangMondial : "–"}</b><span>Amis</span><b>${m.rangAmis === 1 ? "1er" : m.rangAmis + "e"}</b></div></div>`;
 }
-function Ligne({ rang, j, moi, valeur, sous, delta }) {
+function Ligne({ rang, j, moi, valeur, sous, delta, sansPhoto }) {
   const med = { 1: "#E0A526", 2: "#9AA3AE", 3: "#C98B5A" }[rang];
   return html`<div class=${"ligne-cl" + (moi ? " moi" : "")}>
     ${med ? html`<span class="medaille" style=${"background:" + med}>${rang}</span>` : html`<span class="rang">${rang}</span>`}
-    <${Pastille} j=${j} /><div style="flex:1;min-width:0"><b>${j.pseudo}${moi ? " (toi)" : ""}</b><span>${sous}</span></div>
+    <${Pastille} j=${j} sansPhoto=${sansPhoto} /><div style="flex:1;min-width:0"><b>${j.pseudo}${moi ? " (toi)" : ""}</b><span>${sous}</span></div>
     ${valeur === undefined && html`<${Blason} elo=${j.elo} />`}
     <div class="val"><b>${valeur !== undefined ? valeur : j.elo}</b>${delta != null && html`<span class=${delta >= 0 ? "pos" : "neg"}>${delta > 0 ? "+" : ""}${delta}</span>`}</div></div>`;
 }
@@ -127,7 +128,8 @@ export function Classement({ joueur }) {
   if (d) {
     if (vue === "mondial") {
       const dedans = d.mondial.some((j) => j.id === moiId);
-      liste = html`${d.mondial.length ? d.mondial.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} sous=${ligueDe(j.elo).nom} />`) : html`<div class="carte vide">Personne n'a encore joué de partie classée. Lance la première !</div>`}
+      const amisIds = new Set(d.amis.map((x) => x.id));
+      liste = html`${d.mondial.length ? d.mondial.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} sansPhoto=${!amisIds.has(j.id)} sous=${ligueDe(j.elo).nom} />`) : html`<div class="carte vide">Personne n'a encore joué de partie classée. Lance la première !</div>`}
         ${!dedans && html`<div class="points-suite" aria-hidden="true">• • •</div><${Ligne} rang=${d.moi.rangMondial || "–"} j=${d.moi} moi=${true} sous=${d.moi.rangMondial ? ligueDe(d.moi.elo).nom : "Joue une partie classée pour entrer au classement"} />`}`;
     } else if (vue === "amis") {
       liste = html`${d.amis.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} sous=${ligueDe(j.elo).nom} delta=${j.delta} />`)}

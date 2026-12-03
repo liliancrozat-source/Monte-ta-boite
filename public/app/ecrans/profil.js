@@ -1,54 +1,118 @@
-// Profil : statistiques, succès, dernières parties, déconnexion.
-import { useState } from "preact/hooks";
-import { html, Avatar, Barre, Icone } from "../composants.js";
-import { ListeParties } from "./liste-parties.js";
+// Profil : ta vitrine, ta ligue, tes statistiques, tes dernières parties, et les réglages (photo, couleur, pseudo, son).
+import { useState, useEffect, useRef } from "preact/hooks";
+import { html, Avatar, Barre, toast, COULEURS } from "../composants.js";
+import { api } from "../api.js";
 import { lireReglages, regler, jouer } from "../son.js";
-
-function ReglagesSon() {
-  const [r, setR] = useState(lireReglages);
-  const changer = (nom, v) => { regler(nom, v); setR({ ...r, [nom]: v }); if (nom === "effets") jouer("choix"); };
-  return html`<section class="rubrique" aria-labelledby="t-son"><h2 id="t-son" class="surtitre" style="color:var(--encre-2);margin:0">Son</h2>
-    <div class="carte" style="display:flex;flex-direction:column;gap:6px">
-      ${[["musique", "Musique"], ["effets", "Bruitages"]].map(([k, n]) => html`<label style="display:flex;align-items:center;gap:12px;font-weight:600">${n}<input type="range" min="0" max="1" step=".05" value=${r[k]} style="flex:1;accent-color:var(--nuit);height:32px" onInput=${(e) => changer(k, +e.target.value)} aria-label=${n} /></label>`)}
-    </div></section>`;
-}
+import { RueAccueil, Glyphe, murDe } from "./vitrine.js";
+import { Blason, ligueDe } from "./social.js";
+import { NOMS_SECTEURS } from "./jeu.js";
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const montant = (n) => Math.abs(n) >= 1e6 ? (Math.round(n / 1e4) / 100).toLocaleString("fr-FR") + " M€" : Math.round(n).toLocaleString("fr-FR") + " €";
+const ilYa = (d) => { const j = Math.floor((Date.now() - new Date(d)) / 864e5); return j <= 0 ? "aujourd'hui" : j === 1 ? "hier" : "il y a " + j + " j"; };
 
-export function Profil({ joueur, stats, deconnecter }) {
-  const d = new Date(joueur.creeLe);
-  const euros = (n) => n == null ? "–" : (Math.round(n / 100) / 10).toLocaleString("fr-FR") + " k€";
-  return html`<div class="ecran">
-    <header class="entete simple" style="padding-bottom:22px">
-      <div class="haut" style="gap:16px;padding-top:24px">
-        <${Avatar} joueur=${joueur} taille=${68} anneau=${true} />
-        <div style="flex:1;min-width:0">
-          <h1 class="titre-ecran" style="font-size:24px;overflow-wrap:anywhere">${joueur.pseudo}</h1>
-          <div style="font-size:13px;color:var(--sur-nuit-2);margin-top:2px">Entrepreneur depuis ${MOIS[d.getMonth()]} ${d.getFullYear()}</div>
+// Recadre la photo en carré et la réduit à 256 px, en JPEG : quelques dizaines de ko
+function reduirePhoto(fichier) {
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(fichier), img = new Image();
+    img.onload = () => {
+      const c = Math.min(img.naturalWidth, img.naturalHeight), t = 256, cv = document.createElement("canvas");
+      cv.width = t; cv.height = t;
+      cv.getContext("2d").drawImage(img, (img.naturalWidth - c) / 2, (img.naturalHeight - c) / 2, c, c, 0, 0, t, t);
+      URL.revokeObjectURL(url);
+      ok(cv.toDataURL("image/jpeg", .85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error("Cette image ne peut pas être lue. Essaie avec une autre photo.")); };
+    img.src = url;
+  });
+}
+
+function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer }) {
+  const [son, setSon] = useState(lireReglages);
+  const [pseudo, setPseudo] = useState(joueur.pseudo);
+  const [editPseudo, setEditPseudo] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const fichier = useRef(null);
+  useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  const changerSon = (nom, v) => { regler(nom, v); setSon({ ...son, [nom]: v }); if (nom === "effets") jouer("choix"); };
+  async function couleur(c) { try { await api("/moi/couleur", { couleur: c }); majJoueur({ couleur: c }); } catch (e) { toast(e.message); } }
+  async function photo(e) {
+    const f = e.currentTarget.files[0]; e.currentTarget.value = ""; if (!f) return;
+    setEnvoi(true);
+    try { const data = await reduirePhoto(f); const r = await api("/moi/photo", { data }); majJoueur({ photoV: r.photoV }); toast("Photo mise à jour"); }
+    catch (err) { toast(err.message); }
+    setEnvoi(false);
+  }
+  async function retirerPhoto() { try { await api("/moi/photo", null, "DELETE"); majJoueur({ photoV: 0 }); } catch (e) { toast(e.message); } }
+  async function validerPseudo(e) {
+    e.preventDefault();
+    try { const r = await api("/moi/pseudo", { pseudo }); majJoueur({ pseudo: r.pseudo }); setEditPseudo(false); toast("Pseudo changé"); } catch (err) { toast(err.message); }
+  }
+  return html`<div class="voile" onClick=${fermer}></div>
+    <div class="feuille" role="dialog" aria-modal="true" aria-label="Réglages"><span class="poignee" aria-hidden="true"></span>
+      <div class="feuille-h"><h2>Réglages</h2><button type="button" class="fermer" aria-label="Fermer" onClick=${fermer}>×</button></div>
+      <div class="etiq">TON AVATAR</div>
+      <div class="avatar-choix">
+        <${Avatar} joueur=${joueur} taille=${64} />
+        <div style="display:flex;flex-direction:column;gap:8px;flex:1">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="mini ok" disabled=${envoi} onClick=${() => fichier.current.click()}>${envoi ? "Envoi…" : joueur.photoV ? "Changer la photo" : "Mettre une photo"}</button>
+            ${joueur.photoV ? html`<button type="button" class="mini" onClick=${retirerPhoto}>Retirer</button>` : null}
+          </div>
+          <input ref=${fichier} type="file" accept="image/*" hidden onChange=${photo} />
+          <span class="aide-petite">Visible par tes amis et dans tes parties. ${joueur.photoV ? "" : "Sinon, choisis une couleur :"}</span>
         </div>
       </div>
-    </header>
-    <main class="contenu">
-      <div class="deux">
-        <div class="carte stat"><div class="etiq">Parties jouées</div><div class="val">${stats.parties}</div></div>
-        <div class="carte stat"><div class="etiq">Victoires</div><div class="val" style="color:var(--vert)">${stats.victoires}</div></div>
-        <div class="carte stat"><div class="etiq">Meilleur score</div><div class="val">${euros(stats.meilleurScore)}</div></div>
-        <div class="carte stat"><div class="etiq">Secteur préféré</div><div class="val petit">${stats.secteurPrefere || "–"}</div></div>
+      ${!joueur.photoV && html`<div class="couleurs">${COULEURS.map((c, i) => html`<button type="button" class="pastille-couleur" aria-label=${"Couleur " + (i + 1)} aria-pressed=${joueur.couleur === i} style=${"background:" + c} onClick=${() => couleur(i)}></button>`)}</div>`}
+      <div class="ligne-reglage"><div style="flex:1"><b>Pseudo</b></div>
+        ${editPseudo ? html`<form onSubmit=${validerPseudo} style="display:flex;gap:6px"><input class="champ-pseudo" value=${pseudo} maxlength="16" onInput=${(e) => setPseudo(e.currentTarget.value)} aria-label="Nouveau pseudo" /><button type="submit" class="mini ok">OK</button></form>`
+          : html`<span><b>${joueur.pseudo}</b> <button type="button" class="lien-mod" onClick=${() => setEditPseudo(true)}>Modifier</button></span>`}</div>
+      <div class="etiq" style="margin-top:6px">SON</div>
+      ${[["musique", "Musique"], ["effets", "Effets sonores"]].map(([k, n]) => html`<label class="ligne-reglage"><b style="flex:1">${n}</b><input type="range" min="0" max="1" step=".05" value=${son[k]} onInput=${(e) => changerSon(k, +e.target.value)} aria-label=${n} /></label>`)}
+      <div class="etiq" style="margin-top:6px">AUTRE</div>
+      <a class="ligne-reglage lien" href="#/regles"><b style="flex:1">Les règles du jeu</b><span aria-hidden="true">›</span></a>
+      <button type="button" class="btn btn-contour btn-large deco" onClick=${deconnecter}>Se déconnecter</button>
+    </div>`;
+}
+
+export function Profil({ joueur, deconnecter, majJoueur }) {
+  const [d, setD] = useState(null);
+  const [reglages, setReglages] = useState(false);
+  useEffect(() => { api("/moi/profil").then(setD).catch((e) => toast(e.message)); }, []);
+  const cree = new Date(joueur.creeLe);
+  const vitrine = d && d.dernieres[0] && d.dernieres[0].secteur ? { secteur: d.dernieres[0].secteur, enseigne: d.dernieres[0].enseigne, gamme: "milieu" } : null;
+  const taux = d && d.classees ? Math.round(100 * d.victoiresClassees / d.classees) : null;
+  return html`<div class="ecran profil2">
+    <div class="scene"><${RueAccueil} vitrine=${vitrine} hauteur=${200} /></div>
+    <main class="panneau">
+      <div class="profil-tete">
+        <span class="grand-avatar"><${Avatar} joueur=${joueur} taille=${78} /></span>
+        <div class="nom"><h1>${joueur.pseudo}</h1><span>Joue depuis ${MOIS[cree.getMonth()]} ${cree.getFullYear()}</span></div>
+        <button type="button" class="btn-amis" onClick=${() => setReglages(true)}>⚙ Réglages</button>
       </div>
-      <${ReglagesSon} />
-      <section class="rubrique" aria-labelledby="t-succes">
-        <h2 id="t-succes" class="surtitre" style="color:var(--encre-2);margin:0">Succès · bientôt</h2>
-        <div class="grille-succes">
-          ${[1, 2, 3, 4].map(() => html`<div class="succes" role="img" aria-label="Succès à débloquer"><${Icone} nom="cadenas" /></div>`)}
+      ${d ? html`
+        <a class="ligue-profil" href="#/classement"><${Blason} elo=${d.elo} taille=${40} />
+          <div style="flex:1"><small>LIGUE ${ligueDe(d.elo).nom.toUpperCase()}</small><b>${d.elo.toLocaleString("fr-FR")} <span>elo</span></b></div>
+          <div class="droite">${d.classees} partie${d.classees > 1 ? "s" : ""} classée${d.classees > 1 ? "s" : ""}<b>${d.rangMondial ? "#" + d.rangMondial + " mondial" : "pas encore classé"}</b></div></a>
+        <div class="tuiles3">
+          <div><small>PARTIES</small><b>${d.parties}</b><span>toutes confondues</span></div>
+          <div><small>VICTOIRES</small><b style="color:var(--vert)">${d.victoiresClassees}</b><span>${taux === null ? "en classé" : taux + " % en classé"}</span></div>
+          <div><small>ÉTOILES</small><b style="color:#B07A00">${d.etoiles}</b><span>campagne</span></div>
         </div>
-      </section>
-      <section class="rubrique" aria-labelledby="t-dernieres">
-        <h2 id="t-dernieres" class="surtitre" style="color:var(--encre-2);margin:0">Dernières parties</h2>
-        <${ListeParties} quoi="terminees" vide="Tes parties terminées apparaîtront ici." />
-      </section>
-      <a class="btn btn-contour btn-large" href="#/regles" style="text-decoration:none">Les règles du jeu</a>
-      <button class="btn btn-contour btn-large" type="button" onClick=${deconnecter} style="margin-top:4px"><${Icone} nom="sortie" taille=${20} />Se déconnecter</button>
+        <div class="tuiles2">
+          <div class="t-fetiche">${d.fetiche ? html`<svg width="34" height="34" viewBox="-17 -17 34 34" aria-hidden="true"><rect x="-17" y="-17" width="34" height="34" rx="9" fill=${murDe(d.fetiche.secteur)} /><${Glyphe} s=${d.fetiche.secteur} e=${.75} /></svg>` : null}
+            <div><small>SECTEUR FÉTICHE</small><b>${d.fetiche ? (NOMS_SECTEURS[d.fetiche.secteur] || d.fetiche.secteur) + " · " + d.fetiche.n + " partie" + (d.fetiche.n > 1 ? "s" : "") : "–"}</b></div></div>
+          <div><small>MEILLEURE PARTIE</small><b>${d.meilleure ? montant(d.meilleure.tresoNette) + " de trésorerie" : "–"}</b>${d.meilleure && html`<span>${[d.meilleure.enseigne, d.meilleure.lieu].filter(Boolean).join(" · ")}</span>`}</div>
+        </div>
+        <div class="titre-section"><span class="etiq">DERNIÈRES PARTIES</span><a href="#/parties">Tout voir</a></div>
+        ${d.dernieres.length ? d.dernieres.map((x) => html`<a class="partie-profil" href=${"#/partie/" + x.code}>
+          <span class="rang" style=${"background:" + ({ 1: "#E0A526", 2: "#9AA3AE", 3: "#C98B5A" }[x.rang] || "#E8DED0")}>${x.rang}</span>
+          <div style="flex:1;min-width:0"><b>${x.enseigne || "Partie " + x.code}${x.classe ? " · classée" : ""}</b><span>${[x.lieu, x.duree + " années", ilYa(x.finiLe)].filter(Boolean).join(" · ")}</span></div>
+          <b class=${x.elo > 0 ? "pos" : x.elo < 0 ? "neg" : ""}>${x.elo != null ? (x.elo > 0 ? "+" : "") + x.elo + " elo" : x.rang + (x.rang === 1 ? "er" : "e") + " sur " + x.nb}</b></a>`)
+          : html`<div class="carte vide">Tes parties terminées apparaîtront ici.</div>`}`
+      : html`<div class="carte vide">Chargement…</div>`}
     </main>
+    ${reglages && html`<${FeuilleReglages} joueur=${joueur} majJoueur=${majJoueur} deconnecter=${deconnecter} fermer=${() => setReglages(false)} />`}
     <${Barre} actif="profil" />
   </div>`;
 }

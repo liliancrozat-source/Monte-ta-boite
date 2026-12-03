@@ -48,6 +48,7 @@ export function Rue() {
 }
 
 export function Avatar({ joueur, taille = 44, anneau }) {
+  if (joueur && joueur.photoV) return html`<img class="avatar photo" src=${"/api/photo/" + joueur.id + "?v=" + joueur.photoV} alt="" width=${taille} height=${taille} style=${`width:${taille}px;height:${taille}px${anneau ? ";box-shadow:0 0 0 3px var(--or)" : ""}`} />`;
   const c = COULEURS[(joueur && joueur.couleur) % COULEURS.length] || COULEURS[0];
   const lettre = joueur ? joueur.pseudo.charAt(0).toUpperCase() : "?";
   return html`<span class="avatar" aria-hidden="true" style=${`width:${taille}px;height:${taille}px;font-size:${Math.round(taille * 0.4)}px;background:${c};color:${c === "#E3B04B" ? "#14213D" : "#fff"}${anneau ? ";box-shadow:0 0 0 3px var(--or)" : ""}`}>${lettre}</span>`;

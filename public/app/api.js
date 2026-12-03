@@ -1,11 +1,11 @@
 // Appels au serveur. Renvoie les données, ou lève une erreur avec un message lisible.
-export async function api(chemin, donnees) {
+export async function api(chemin, donnees, methode) {
   let r;
   try {
     r = await fetch("/api" + chemin, {
-      method: donnees === undefined ? "GET" : "POST",
-      headers: donnees === undefined ? {} : { "Content-Type": "application/json" },
-      body: donnees === undefined ? undefined : JSON.stringify(donnees),
+      method: methode || (donnees === undefined ? "GET" : "POST"),
+      headers: donnees == null ? {} : { "Content-Type": "application/json" },
+      body: donnees == null ? undefined : JSON.stringify(donnees),
       credentials: "same-origin"
     });
   } catch (e) {

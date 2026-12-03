@@ -19,6 +19,8 @@ app.use((req, res, next) => {
   res.set("Referrer-Policy", "same-origin");
   next();
 });
+// La photo de profil passe avant le lecteur général (limité à 20 ko)
+require("./profil").routePhoto(app);
 app.use(express.json({ limit: "20kb" }));
 app.use(cookieParser());
 
@@ -37,6 +39,7 @@ app.use("/api", comptes.identifier);
 app.use("/api", comptes.routes(PROD));
 app.use("/api/parties", parties.routes());
 app.use("/api", require("./amis").routes());
+app.use("/api", require("./profil").routes());
 app.get("/api/sante", (req, res) => res.json({ ok: true }));
 app.use("/api", (req, res) => res.status(404).json({ erreur: "Introuvable." }));
 
