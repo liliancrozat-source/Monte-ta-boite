@@ -140,12 +140,12 @@ export function RueJoueurs({ joueurs, nuit = false, hauteur = 300, anime = true 
       const eclat = j.eclat === undefined ? 1 : j.eclat;
       const vitre = nuit ? (eclat > .66 ? "#FFD27A" : eclat > .33 ? "#D9B46A" : "#6E6390") : "#FFE7B8";
       const nom = (j.enseigne || j.nom || "").toUpperCase();
-      const fs = Math.max(6.5, Math.min(9.5, (w - 12) / Math.max(6, nom.length) * 1.7));
+      const fs = Math.max(6, Math.min(9.5, (w - 14) / Math.max(6, nom.length) * 1.75));
       return html`<g class=${anime && !moinsAnime() ? "rj-monte" : ""} style=${"animation-delay:" + i * .45 + "s"}>
         <rect x=${x} y=${y} width=${w} height=${h} fill=${murDe(j.secteur, i)} />
         ${h > 150 && html`<g fill=${nuit ? "#4A4468" : "#7AA6BF"}>${[.25, .75].map((p) => html`<rect x=${x + w * p - 7} y=${y + 14} width="14" height="18" rx="2" />`)}</g>`}
         <rect x=${x + 6} y=${sol - 104} width=${w - 12} height="18" rx="3" fill=${ENCRE} />
-        <text x=${x + w / 2} y=${sol - 91.5} text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size=${fs} fill=${j.moi ? JAUNE : CREME}>${nom.slice(0, 16)}</text>
+        <text x=${x + w / 2} y=${sol - 91.5} text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size=${fs} fill=${j.moi ? JAUNE : CREME}>${nom.slice(0, 22)}</text>
         <rect x=${x + 6} y=${sol - 80} width=${w - 12} height="80" fill=${vitre} />
         ${nuit && eclat > .5 && html`<path d=${`M${x + 6} ${sol} h${w - 12} l10 30 h${-(w + 8)} z`} fill="#FFD27A" opacity=${.15 + eclat * .2} />`}
         <${Glyphe} s=${j.secteur} x=${x + w / 2} y=${sol - 44} e=${Math.min(1, w / 70)} />

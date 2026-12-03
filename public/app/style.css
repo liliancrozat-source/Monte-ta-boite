@@ -637,3 +637,8 @@ html:has(.accueil2 .hero-nuit) { --fond-haut: #2B2850; }
 .salle-cette-annee > span:first-child { flex: 1; min-width: 0; }
 .salle-cette-annee .j-jauge { width: 90px; background: #3E3856; }
 .salle-cette-annee .queue { flex-basis: 100%; color: var(--or); font-weight: 600; font-size: 12.5px; }
+
+/* les pastilles du haut tiennent toujours sur une ligne */
+.scene .pilules { flex-wrap: nowrap; }
+.scene .pil { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.scene .pilules .fin { flex-shrink: 0; }

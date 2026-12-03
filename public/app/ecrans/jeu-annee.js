@@ -174,7 +174,7 @@ export function EcranBilan({ code, jeu }) {
   const res = bi.classement.map((x) => x.resultat), ech = Math.max(1, ...res.map(Math.abs));
   const rue = jeu.joueurs.map((j) => { const x = bi.classement.find((y) => y.id === j.id) || {}; return { nom: j.nom, secteur: j.secteur, enseigne: x.enseigne || j.nom, m2: j.local ? j.local.m2 : 60, moi: j.id === jeu.moi.id, eclat: fini ? .5 + (x.resultat || 0) / ech / 2 : .7 }; });
   return html`<div class="ecran">
-    <${Scene} jeu=${jeu} nuit=${true} pilules=${html`<span class="pil clair">Bilan de l'année ${bi.annee}</span><span class="pil jaune">${objectif(jeu)[0]}</span>`}>
+    <${Scene} jeu=${jeu} nuit=${true} pilules=${html`<span class="pil clair">Bilan de l'année ${bi.annee} sur ${jeu.duree}</span>`}>
       <${RueJoueurs} joueurs=${rue} nuit=${true} hauteur=${300} anime=${false} /></${Scene}>
     <main class="panneau">
       ${!fini ? html`<section class="j-bloc"><h2>Les révélations · ${etape + 1} sur ${cartes.length}</h2>
@@ -225,7 +225,7 @@ export function EcranFin({ jeu }) {
   const x = (i) => 10 + i * (W - 20) / (n - 1), y = (s) => H - 10 - (s - min) / (max - min || 1) * (H - 20);
   const COUL = ["#1E1B2E", "#C8553D", "#2A9D8F", "#6D597A", "#E09F3E", "#3D5A80"];
   return html`<div class="ecran">
-    <${Scene} jeu=${jeu} chrono=${false} nuit=${jeu.nuit} pilules=${html`<span class="pil">Partie terminée</span><span class="pil jaune">${objectif(jeu)[0]}</span>`}>
+    <${Scene} jeu=${jeu} chrono=${false} nuit=${jeu.nuit} pilules=${html`<span class="pil">Partie terminée</span>`}>
       <${RueJoueurs} joueurs=${podium.map((p) => { const j = jr(jeu, p.id); return { nom: p.nom, secteur: p.secteur, enseigne: p.enseigne || p.nom, m2: j.local ? j.local.m2 : 60, moi: p.id === jeu.moi.id }; })} nuit=${jeu.nuit} hauteur=${260} /></${Scene}>
     <main class="panneau"><h2 class="gros">${podium[0].id === jeu.moi.id ? "Tu l'emportes !" : podium[0].nom + " l'emporte !"}</h2>
       ${arret}
