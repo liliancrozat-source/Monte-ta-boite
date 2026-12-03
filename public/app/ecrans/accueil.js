@@ -125,7 +125,8 @@ export function Accueil({ joueur }) {
         <a class="hero-avatar" href="#/profil" aria-label="Mon profil"><${Avatar} joueur=${joueur} taille=${42} /></a></div>
       <main class="panneau">
         <div class="etiq">TES PARTIES</div>
-        ${!parties ? html`<div class="carte vide">Chargement…</div>` : html`${enCours.map((p) => html`<${CarteEnCours} p=${p} />`)}${attente.map((p) => html`<${CarteAttente} p=${p} />`)}`}
+        ${!parties ? html`<div class="carte vide">Chargement…</div>` : html`${enCours.concat(attente).slice(0, 2).map((p) => p.etat === "en_cours" ? html`<${CarteEnCours} p=${p} />` : html`<${CarteAttente} p=${p} />`)}
+          ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`}
         <div class="etiq" style="margin-top:4px">NOUVELLE PARTIE</div>
         ${cartes(false)}
         <${SaisieCode} />

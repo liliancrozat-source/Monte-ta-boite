@@ -36,12 +36,13 @@ function MenuPartie({ jeu }) {
   return html`<div class="j-menu">
     <button type="button" class="j-son" aria-label="Menu de la partie" aria-expanded=${ouvert} onClick=${() => { setOuvert(!ouvert); setConfirmer(false); }}>⋯</button>
     ${ouvert && html`<div class="j-menu-liste">
+      <a href="#/accueil" class="lien-menu">↩ Retour au menu${!fini ? html`<small>La partie continue, tu la reprends quand tu veux</small>` : ""}</a>
       <button type="button" onClick=${() => { couperTout(!coupe); setCoupe(!coupe); }}>${coupe ? "🔊 Remettre le son" : "🔇 Couper le son"}</button>
       ${!fini && (!confirmer
         ? html`<button type="button" disabled=${!jeu.seulHumain && (!!jeu.arret || !jeu.peutProposerArret)} onClick=${() => setConfirmer(true)}>${jeu.seulHumain ? "⏹ Arrêter la partie" : "🏳️ Déclarer forfait"}</button>`
         : html`<div class="j-confirmer"><p>${jeu.seulHumain ? "La partie s'arrête tout de suite. Tu es compté comme ayant abandonné." : "Tu seras classé dernier. Les autres joueurs doivent tous accepter d'arrêter la partie ; les autres places suivent le classement actuel."}</p>
             <div class="j-deux"><button type="button" class="btn btn-contour" onClick=${() => setConfirmer(false)}>Annuler</button>
-            <button type="button" class="btn btn-plein" disabled=${occupe} onClick=${async () => { await agir("arreter"); setOuvert(false); setConfirmer(false); }}>${jeu.seulHumain ? "Arrêter" : "Déclarer forfait"}</button></div></div>`)}
+            <button type="button" class="btn btn-plein" disabled=${occupe} onClick=${async () => { const ok = await agir("arreter"); setOuvert(false); setConfirmer(false); if (jeu.seulHumain && ok !== false) location.hash = "#/accueil"; }}>${jeu.seulHumain ? "Arrêter" : "Déclarer forfait"}</button></div></div>`)}
     </div>`}
   </div>`;
 }
@@ -78,8 +79,8 @@ export function useAgir(code) {
   const agir = async (type, data) => {
     setOccupe(true);
     try { await agirJeu(code, type, data); if (type === "creation") jouer("caisse"); else if (!["monter", "lacher", "pret"].includes(type)) jouer("valider"); }
-    catch (e) { jouer("echec"); toast(e.message); }
-    setOccupe(false);
+    catch (e) { jouer("echec"); toast(e.message); setOccupe(false); return false; }
+    setOccupe(false); return true;
   };
   return [agir, occupe];
 }

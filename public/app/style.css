@@ -626,3 +626,9 @@ html:has(.accueil2 .hero-nuit) { --fond-haut: #2B2850; }
 .bloc-code { background: #fff; border: 2px solid var(--nuit); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .bloc-code > b { font-family: var(--titre); font-weight: 800; font-size: 17px; }
 @media (prefers-reduced-motion: reduce) { .feuille, .voile { animation: none; } .mode, .a-toi, .option-ligne { transition: none; } }
+
+.scene:has(.j-menu-liste) { overflow: visible; z-index: 10; }
+.j-menu-liste { border: 3px solid var(--nuit); box-shadow: 5px 5px 0 var(--nuit); z-index: 20; }
+.j-menu-liste .lien-menu { display: block; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 700; text-decoration: none; color: var(--encre); }
+.j-menu-liste .lien-menu small { display: block; font-weight: 500; font-size: 12.5px; color: var(--encre-2); margin-top: 2px; }
+.voir-tout { align-self: center; font-size: 14px; font-weight: 700; color: var(--encre); padding: 6px 10px; }
