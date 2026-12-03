@@ -536,3 +536,16 @@ html { background: var(--fond-haut, var(--nuit)); }
 .scene .pilules, .j-menu, .j-chrono, .j-pastille { margin-top: 22px; }
 .objectif { margin-top: 22px; }
 .scene .pilules .j-chrono { margin-top: 0; }
+
+/* enchère en direct */
+.rue-enchere { display: block; width: 100%; height: auto; }
+.scene:has(.rue-enchere) { background: #F6C98F; }
+html:has(.scene .rue-enchere) { --fond-haut: #F6C98F; }
+.ench-prix { display: flex; align-items: center; gap: 16px; justify-content: center; }
+.ench-prix span { display: block; font-size: 14px; color: var(--encre-2); }
+.ench-prix b { display: block; font-family: var(--titre); font-weight: 800; font-size: 38px; line-height: 1.05; }
+.ench-budget { border: 2px dashed var(--brique); border-radius: 14px; padding: 10px 12px; text-align: center; font-size: 14px; background: #fff; }
+.ench-budget .emp { color: var(--brique); }
+.ench-public { text-align: center; font-size: 13px; color: var(--encre-2); margin: 10px 0 0; }
+.ench-boutons { grid-template-columns: 1fr 1.7fr !important; }
+.ench-boutons .btn { white-space: nowrap; font-size: 16px; padding: 0 10px; }

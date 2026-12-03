@@ -5,10 +5,10 @@ import { html, toast } from "../composants.js";
 import { agirJeu } from "../temps-reel.js";
 import { jouer, changerAmbiance, lireReglages, couperTout } from "../son.js";
 import { EcranAnnee, EcranBilan, EcranFin } from "./jeu-annee.js";
-import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe } from "./vitrine.js";
+import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe, RueEnchere } from "./vitrine.js";
 
 export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR").format(Math.abs(Math.round(n))).replace(/\s/g, " ") + " €";
-export const COUL = ["#14213D", "#C23B46", "#1F8A57", "#7A5AF8", "#E07A2E", "#2E86AB"];
+export const COUL = ["#1E1B2E", "#C8553D", "#2A9D8F", "#6D597A", "#E09F3E", "#3D5A80"];
 export const Pastille = ({ j, petit, eteint }) => html`<span class=${"j-av" + (petit ? " petit" : "") + (eteint ? " eteint" : "")} style=${"background:" + COUL[+j.id % COUL.length]} title=${j.nom}>${(j.nom || "?")[0].toUpperCase()}</span>`;
 const SECTEUR_IC = { restaurant: "🍽️", boulangerie: "🥐", bar: "🍸", coiffeur: "✂️", vetements: "👕", sport: "🏋️", boite: "🪩", bateaux: "⛵", casino: "🎰", tacos: "🌯", brasserie: "🍺" };
 export const icSecteur = (s) => SECTEUR_IC[s] || "🏪";
@@ -213,7 +213,7 @@ function Locaux({ code, jeu }) {
 }
 
 // ---------------- Attribution et enchères en direct ----------------
-function Encheres({ code, jeu }) {
+export function Encheres({ code, jeu }) {
   const [agir, occupe] = useAgir(code);
   const nom = (id) => (jeu.joueurs.find((j) => j.id === id) || {}).nom;
   const jr = (id) => jeu.joueurs.find((j) => j.id === id);
@@ -233,26 +233,31 @@ function Encheres({ code, jeu }) {
   const moi = jeu.moi.id, dedans = e.actifs.includes(moi);
   const prochain = e.leader === null ? e.prix : e.prix + e.pas;
   const emprunt = Math.max(0, prochain - e.treso);
+  const derniere = (id) => { const x = e.journal.slice().reverse().find((y) => y.id === id && y.t === "monte"); return x ? x.prix : null; };
+  const spectateurs = jeu.joueurs.filter((j) => !e.part.includes(j.id)).map((j) => j.id === moi ? "Toi" : j.nom);
   return html`<div class="ecran">
-    <${Entete} jeu=${jeu} surtitre="Enchère en direct · tout le monde regarde" titre=${l.rue} sous=${l.m2 + " m² · prix de départ " + euros(l.pdp)} chrono=${false} />
-    <main class="contenu j-contenu">
-      <div class="j-ench">
-        <div class="surtitre">Prix actuel</div>
-        <div class="prix">${euros(e.prix)}</div>
-        <div class="lead">${e.leader === null ? "Personne n'a encore misé" : html`En tête : <b>${nom(e.leader)}</b>`}</div>
-        <div class="j-joueurs" style="justify-content:center;margin-top:10px">${e.part.map((id) => html`<${Pastille} j=${jr(id)} eteint=${!e.actifs.includes(id)} />`)}</div>
-        <${Minuteur} jeu=${jeu} fin=${e.fin} />
-      </div>
-      <div class="j-journal">${e.journal.slice().reverse().map((x) => html`<div><${Pastille} j=${jr(x.id)} petit /><span>${x.t === "monte" ? "mise " + euros(x.prix) : x.t === "lache" ? "lâche" : "remporte le local"}</span></div>`)}</div>
+    <${Scene} jeu=${jeu} chrono=${false} pilules=${html`<span class="pil">Enchère</span><span class="pil clair">${l.rue} · ${l.m2} m²</span>`}>
+      <${RueEnchere} joueurs=${e.part.map((id) => ({ id, nom: id === moi ? "Toi" : nom(id), couleur: COUL[+id % COUL.length], mise: derniere(id), mene: e.leader === id, sorti: !e.actifs.includes(id) }))} /></${Scene}>
+    <main class="panneau">
+      <div class="ench-prix"><${Anneau} jeu=${jeu} fin=${e.fin} />
+        <div><span>${e.leader === null ? "Personne n'a encore misé" : (e.leader === moi ? "Tu mènes à" : nom(e.leader) + " mène à")}</span><b>${euros(e.prix)}</b></div></div>
+      ${dedans && html`<div class="ench-budget">Ta caisse : <b>${euros(e.treso)}</b>. ${prochain > e.plafond ? html`Tu as atteint ton plafond de ${euros(e.plafond)}.` : emprunt > 0 ? html`Au-delà, la banque te prête le reste : miser ${euros(prochain)}, c'est <b class="emp">${euros(emprunt)} d'emprunt</b>.` : html`Tu peux miser jusqu'à ${euros(e.plafond)} avec l'aide de la banque.`}</div>`}
+      ${!dedans && html`<div class="ench-budget">Tu regardes l'enchère.${e.part.includes(moi) ? " Tu as lâché." : ""}</div>`}
     </main>
-    <div class="pied">${dedans ? html`
-      <p class="j-budget">Ta trésorerie <b>${euros(e.treso)}</b> · plafond avec prêt <b>${euros(e.plafond)}</b>
-        ${emprunt > 0 && prochain <= e.plafond ? html`<br /><span class="emp">Miser ${euros(prochain)} = emprunt de ${euros(emprunt)}</span>` : null}
-        ${prochain > e.plafond ? html`<br /><span class="emp">Tu as atteint ton plafond</span>` : null}</p>
-      <div class="j-deux"><button class="btn btn-contour" type="button" disabled=${occupe} onClick=${() => agir("lacher")}>Lâcher</button>
-        <button class="btn btn-plein" type="button" disabled=${occupe || e.leader === moi || prochain > e.plafond} onClick=${() => agir("monter")}>${e.leader === moi ? "Tu mènes" : "Miser " + euros(prochain)}</button></div>`
-      : html`<div class="carte" style="text-align:center;font-size:14px">Tu regardes l'enchère. ${e.part.includes(moi) ? "Tu as lâché." : ""}</div>`}</div>
+    <div class="pied">${dedans && html`<div class="j-deux ench-boutons"><button class="btn btn-contour" type="button" disabled=${occupe} onClick=${() => agir("lacher")}>Je lâche</button>
+        <button class="btn btn-plein" type="button" disabled=${occupe || e.leader === moi || prochain > e.plafond} onClick=${() => agir("monter")}>${e.leader === moi ? "Tu mènes" : "Je monte à " + euros(prochain)}</button></div>`}
+      ${spectateurs.length > 0 && html`<p class="ench-public">${spectateurs.join(" et ")} ${spectateurs.length > 1 ? "regardent" : "regarde"} l'enchère en direct</p>`}</div>
   </div>`;
+}
+// Le compte à rebours en anneau : chaque mise relance les secondes
+function Anneau({ jeu, fin }) {
+  const decalage = useMemo(() => jeu.maintenant - Date.now(), [jeu.maintenant]);
+  const [, tic] = useState(0);
+  useEffect(() => { const t = setInterval(() => tic((x) => x + 1), 100); return () => clearInterval(t); }, []);
+  const reste = Math.max(0, fin - (Date.now() + decalage)), part = Math.min(1, reste / 6000), r = 34, c = 2 * Math.PI * r;
+  return html`<svg width="84" height="84" viewBox="0 0 84 84" role="timer" aria-label=${Math.ceil(reste / 1000) + " secondes"}><circle cx="42" cy="42" r=${r} fill="none" stroke="#E8DED0" stroke-width="10" />
+    <circle cx="42" cy="42" r=${r} fill="none" stroke="#C8553D" stroke-width="10" stroke-linecap="round" stroke-dasharray=${c} stroke-dashoffset=${c * (1 - part)} transform="rotate(-90 42 42)" />
+    <text x="42" y="51" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="26" fill="#1E1B2E">${Math.ceil(reste / 1000)}</text></svg>`;
 }
 function Minuteur({ jeu, fin }) {
   const decalage = useMemo(() => jeu.maintenant - Date.now(), [jeu.maintenant]);

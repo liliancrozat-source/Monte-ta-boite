@@ -194,3 +194,27 @@ export function useCompteur(cible, duree = 900) {
   }, [cible]);
   return v;
 }
+
+// L'enchère : l'immeuble « À vendre », et les joueurs devant, chacun avec sa dernière mise dans une bulle
+export function RueEnchere({ joueurs, hauteur = 350 }) {
+  const n = joueurs.length, sol = hauteur - 56;
+  const xs = joueurs.map((_, i) => n === 1 ? 195 : 70 + i * (250 / (n - 1)));
+  return html`<svg class="rue-enchere" viewBox=${"0 0 390 " + hauteur} aria-hidden="true">
+    <rect width="390" height=${hauteur} fill="#F6C98F" />
+    <circle cx="70" cy="74" r="32" fill="#FBE3B0" />
+    <rect x="60" y="84" width="270" height=${sol - 84} fill="#E9E2D4" /><rect x="60" y="84" width="270" height="10" fill="#CFC5B5" />
+    <g fill="#B9D6E8">${[100, 180, 260].map((x) => html`<rect x=${x} y="104" width="40" height="30" />`)}</g>
+    <rect x="80" y=${sol - 106} width="230" height="106" fill="#5E5868" /><rect x="88" y=${sol - 100} width="150" height="100" fill="#8E889A" />
+    <path d=${`M88 ${sol - 100} L238 ${sol} M238 ${sol - 100} L88 ${sol}`} stroke="#6E6880" stroke-width="3" />
+    <g transform=${`translate(195 ${sol - 132}) rotate(-5)`}><rect x="-66" y="-22" width="132" height="44" rx="6" fill="#fff" stroke=${BRIQUE} stroke-width="4" /><text y="8" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="21" fill=${BRIQUE}>À VENDRE</text></g>
+    <rect x="0" y=${sol} width="390" height="14" fill="#D9CFC1" /><rect x="0" y=${sol + 14} width="390" height=${hauteur - sol - 14} fill="#4A4458" />
+    ${joueurs.map((j, i) => { const x = xs[i], y = sol + 40, o = j.sorti ? .35 : 1;
+      return html`<g opacity=${o}>
+        <circle cx=${x} cy=${y - 92} r="17" fill="#F4C7A1" /><path d=${`M${x - 17} ${y - 98} q17 -20 34 0`} fill=${j.couleur === ENCRE ? "#3A3550" : ENCRE} />
+        <rect x=${x - 19} y=${y - 72} width="38" height="54" rx="12" fill=${j.couleur} /><rect x=${x - 13} y=${y - 22} width="10" height="24" rx="4" fill=${j.couleur} /><rect x=${x + 3} y=${y - 22} width="10" height="24" rx="4" fill=${j.couleur} />
+        <text x=${x} y=${y + 16} text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#fff">${j.nom}</text>
+        ${(j.mise || j.sorti) && html`<g transform=${`translate(${x} ${y - 128})`}><rect x="-44" y="-17" width="88" height="34" rx="12" fill=${j.mene ? j.couleur : "#fff"} stroke=${ENCRE} stroke-width="2.5" />
+          <text y="6" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="15" fill=${j.mene ? "#fff" : ENCRE}>${j.sorti ? "Je lâche" : Math.round(j.mise).toLocaleString("fr-FR").replace(/\s/g, " ") + " €"}</text></g>`}
+      </g>`; })}
+  </svg>`;
+}
