@@ -121,7 +121,7 @@ export function Accueil({ joueur }) {
   // la vitrine en haut : ta partie en cours la plus récente, sinon ta dernière partie terminée
   const avecVitrine = (parties || []).find((p) => p.resume && p.resume.vitrine && p.resume.vitrine.enseigne);
   const vitrine = avecVitrine ? avecVitrine.resume.vitrine : null;
-  const vide = parties && !actives.length && !invitations.length;
+  const vide = false; // toujours la même disposition ; sans partie en cours, un cadre en pointillés
   const cartes = (grand) => html`<div class=${"modes" + (grand ? " grand" : "")}>
     <button type="button" class="mode" style="background:#C8553D" onClick=${() => setFeuille("ligne")}>${ILL_LIGNE}<b>${grand ? "Jouer en ligne" : "En ligne"}</b><span>${grand ? "Crée une partie privée ou classée, ou rejoins tes potes" : "Avec tes potes, privée ou classée"}</span></button>
     <button type="button" class="mode" style="background:#2A9D8F" onClick=${() => setFeuille("solo")}>${ILL_SOLO}<b>${grand ? "Jouer en solo" : "Solo"}</b><span>${grand ? "Une partie contre des bots, à ton rythme" : "Contre des bots, 3 niveaux"}</span></button></div>`;
@@ -137,8 +137,8 @@ export function Accueil({ joueur }) {
         <a class="hero-avatar" href="#/profil" aria-label="Mon profil"><${Avatar} joueur=${joueur} taille=${42} /></a></div>
       <main class="panneau">
         ${invitations.map((inv) => html`<${Invitation} inv=${inv} retirer=${(c) => setInvitations(invitations.filter((x) => x.code !== c))} />`)}
-        ${(!parties || actives.length > 0) && html`<div class="etiq">TES PARTIES</div>`}
-        ${!parties ? html`<${Squelette} n=${2} haut=${86} />` : html`${enCours.slice(0, 2).map((p) => html`<${CarteEnCours} p=${p} />`)}
+        <div class="etiq">TES PARTIES</div>
+        ${!parties ? html`<${Squelette} n=${2} haut=${86} />` : html`${enCours.length ? enCours.slice(0, 2).map((p) => html`<${CarteEnCours} p=${p} />`) : html`<div class="carte vide">Aucune partie en cours pour l'instant.</div>`}
           ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`}
         <div class="etiq" style="margin-top:4px">NOUVELLE PARTIE</div>
         ${cartes(false)}
