@@ -1,0 +1,147 @@
+// Amis, ligues et classements : l'onglet Classement, la gestion des amis, et la liste d'amis à inviter.
+import { useState, useEffect } from "preact/hooks";
+import { html, Barre, toast } from "../composants.js";
+import { api } from "../api.js";
+
+// ---------- Ligues ----------
+export const LIGUES = [
+  ["Bronze", 0, "#C98B5A", "#F4E0CF"], ["Argent", 1100, "#9AA3AE", "#E9EDF1"], ["Or", 1250, "#E0A526", "#FBEBC4"],
+  ["Platine", 1400, "#4FA3A0", "#D9EFEE"], ["Diamant", 1550, "#6D7FD8", "#E2E6FA"],
+];
+export function ligueDe(elo) {
+  let i = 0; while (i + 1 < LIGUES.length && elo >= LIGUES[i + 1][1]) i++;
+  const [nom, min, c, f] = LIGUES[i], suivante = LIGUES[i + 1];
+  return { nom, c, f, min, suivante: suivante ? suivante[0] : null, manque: suivante ? suivante[1] - elo : 0, part: suivante ? (elo - min) / (suivante[1] - min) : 1 };
+}
+export const Blason = ({ elo, taille = 26 }) => {
+  const l = ligueDe(elo);
+  return html`<svg width=${taille} height=${taille} viewBox="0 0 34 34" role="img" aria-label=${"Ligue " + l.nom} style="flex-shrink:0">
+    <path d="M17 2 L30 7 V17 C30 25 24 30 17 32 C10 30 4 25 4 17 V7Z" fill=${l.c} stroke="#1E1B2E" stroke-width="2.2" />
+    <path d="M17 8 L24 11 V17 C24 22 21 25 17 26 C13 25 10 22 10 17 V11Z" fill=${l.f} />
+    <path d="M17 12 l1.6 3.3 3.6 .5 -2.6 2.5 .6 3.6 -3.2 -1.7 -3.2 1.7 .6 -3.6 -2.6 -2.5 3.6 -.5z" fill=${l.c} /></svg>`;
+};
+const COULEURS = ["#1E1B2E", "#C8553D", "#2A9D8F", "#6D597A", "#E09F3E", "#3D5A80", "#E07A2E", "#81B29A"];
+export const Pastille = ({ j, taille = 36 }) => html`<span class="pastille-j" style=${`width:${taille}px;height:${taille}px;background:${COULEURS[(j.couleur || 0) % COULEURS.length]}`} aria-hidden="true">${(j.pseudo || "?")[0].toUpperCase()}</span>`;
+export function vuIlYa(d) {
+  if (!d) return "jamais vu";
+  const m = (Date.now() - new Date(d)) / 60000;
+  if (m < 3) return "en ligne";
+  if (m < 60) return "vu il y a " + Math.round(m) + " min";
+  if (m < 1440) return "vu il y a " + Math.round(m / 60) + " h";
+  return "vu il y a " + Math.round(m / 1440) + " j";
+}
+
+// ---------- Gestion des amis (panneau qui monte du bas) ----------
+export function FeuilleAmis({ fermer, moi, change }) {
+  const [d, setD] = useState(null);
+  const [pseudo, setPseudo] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const charger = () => api("/amis").then(setD).catch((e) => toast(e.message));
+  useEffect(() => { charger(); const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  async function ajouter(e) {
+    e.preventDefault(); if (!pseudo.trim()) return;
+    setEnvoi(true);
+    try { const r = await api("/amis", { pseudo }); toast(r.statut === "ami" ? r.pseudo + " est maintenant ton ami" : "Demande envoyée à " + r.pseudo); setPseudo(""); charger(); change && change(); }
+    catch (err) { toast(err.message); }
+    setEnvoi(false);
+  }
+  const repondre = async (id, quoi) => { try { await api("/amis/" + id + "/" + quoi, {}); charger(); change && change(); } catch (e) { toast(e.message); } };
+  const lien = location.origin + "/#/ami/" + encodeURIComponent(moi.pseudo);
+  async function partager() {
+    const texte = "Ajoute-moi sur Monte ta boîte : " + lien;
+    try { if (navigator.share) { await navigator.share({ title: "Monte ta boîte", text: texte }); return; } } catch (e) { if (e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(lien); toast("Lien copié"); } catch (e) { toast(lien); }
+  }
+  return html`<div class="voile" onClick=${fermer}></div>
+    <div class="feuille" role="dialog" aria-modal="true" aria-label="Mes amis"><span class="poignee" aria-hidden="true"></span>
+      <div class="feuille-h"><h2>Mes amis</h2><button type="button" class="fermer" aria-label="Fermer" onClick=${fermer}>×</button></div>
+      <form class="ajout-ami" onSubmit=${ajouter}><input type="text" placeholder="Pseudo de ton ami" value=${pseudo} onInput=${(e) => setPseudo(e.currentTarget.value)} aria-label="Pseudo de ton ami" autocomplete="off" autocapitalize="off" />
+        <button type="submit" disabled=${envoi || !pseudo.trim()} aria-label="Ajouter">+</button></form>
+      <div class="ligne-lien"><span>Ou envoie-lui ton lien d'invitation</span><button type="button" class="passer" onClick=${partager}><b>Partager mon lien</b></button></div>
+      ${!d ? html`<div class="carte vide">Chargement…</div>` : html`
+        ${d.recues.length > 0 && html`<div class="etiq">DEMANDES REÇUES · ${d.recues.length}</div>
+          ${d.recues.map((j) => html`<div class="demande"><${Pastille} j=${j} /><div style="flex:1;min-width:0"><b>${j.pseudo}</b><span>Ligue ${ligueDe(j.elo).nom} · ${j.elo}</span></div>
+            <button type="button" class="mini" onClick=${() => repondre(j.id, "refuser")}>Refuser</button><button type="button" class="mini ok" onClick=${() => repondre(j.id, "accepter")}>Accepter</button></div>`)}`}
+        <div class="etiq">TES AMIS · ${d.amis.length}</div>
+        ${d.amis.length ? d.amis.map((j) => { const v = vuIlYa(j.vuLe); return html`<div class="ami"><${Pastille} j=${j} /><div style="flex:1;min-width:0"><b>${j.pseudo}</b><span class=${v === "en ligne" ? "en-ligne" : ""}>${v === "en ligne" ? "● en ligne" : v}</span></div>
+          <a class="mini" href=${"#/creer/" + j.id}>Inviter</a></div>`; }) : html`<div class="carte vide">Ajoute tes potes avec leur pseudo, ou envoie-leur ton lien.</div>`}
+        ${d.envoyees.length > 0 && html`<div class="etiq">EN ATTENTE DE RÉPONSE</div>${d.envoyees.map((j) => html`<div class="ami"><${Pastille} j=${j} taille=${30} /><div style="flex:1"><b>${j.pseudo}</b></div><span class="aide-petite">demande envoyée</span></div>`)}`}`}
+    </div>`;
+}
+
+// ---------- Choisir des amis à inviter (création de partie, salle d'attente) ----------
+export function ChoixAmis({ choisis, setChoisis, max = 5 }) {
+  const [amis, setAmis] = useState(null);
+  useEffect(() => { api("/amis").then((r) => setAmis(r.amis)).catch(() => setAmis([])); }, []);
+  if (!amis) return html`<div class="carte vide">Chargement de tes amis…</div>`;
+  if (!amis.length) return html`<div class="carte vide">Tu n'as pas encore d'amis dans le jeu. Ajoute-les depuis l'onglet Classement, ou partage le code de la partie.</div>`;
+  const basculer = (id) => setChoisis(choisis.includes(id) ? choisis.filter((x) => x !== id) : choisis.length >= max ? choisis : choisis.concat(id));
+  return html`<div class="liste-amis">${amis.map((j) => { const on = choisis.includes(j.id), v = vuIlYa(j.vuLe);
+    return html`<button type="button" class=${"ami-choix" + (on ? " on" : "")} aria-pressed=${on} onClick=${() => basculer(j.id)}>
+      <${Pastille} j=${j} /><span class="t"><b>${j.pseudo}</b><span class=${v === "en ligne" ? "en-ligne" : ""}>${v === "en ligne" ? "● en ligne" : v} · ${ligueDe(j.elo).nom} ${j.elo}</span></span>
+      <span class="coche" aria-hidden="true">${on ? "✓" : ""}</span></button>`; })}</div>`;
+}
+
+// ---------- L'onglet Classement ----------
+function CarteMoi({ m }) {
+  const l = ligueDe(m.elo);
+  return html`<div class="carte-moi"><${Blason} elo=${m.elo} taille=${58} />
+    <div style="flex:1;min-width:0"><small>LIGUE ${l.nom.toUpperCase()}</small><div class="elo">${m.elo} <span>elo</span></div>
+      <div class="barre-ligue"><i style=${`width:${Math.round(l.part * 100)}%;background:${l.c}`}></i></div>
+      <span class="aide">${l.suivante ? `Il te manque ${l.manque} points pour passer ${l.suivante}` : "Tu es au sommet !"}</span></div>
+    <div class="rangs"><span>Mondial</span><b>${m.rangMondial ? "#" + m.rangMondial : "–"}</b><span>Amis</span><b>${m.rangAmis === 1 ? "1er" : m.rangAmis + "e"}</b></div></div>`;
+}
+function Ligne({ rang, j, moi, valeur, sous, delta }) {
+  const med = { 1: "#E0A526", 2: "#9AA3AE", 3: "#C98B5A" }[rang];
+  return html`<div class=${"ligne-cl" + (moi ? " moi" : "")}>
+    ${med ? html`<span class="medaille" style=${"background:" + med}>${rang}</span>` : html`<span class="rang">${rang}</span>`}
+    <${Pastille} j=${j} /><div style="flex:1;min-width:0"><b>${j.pseudo}${moi ? " (toi)" : ""}</b><span>${sous}</span></div>
+    ${valeur === undefined && html`<${Blason} elo=${j.elo} />`}
+    <div class="val"><b>${valeur !== undefined ? valeur : j.elo}</b>${delta != null && html`<span class=${delta >= 0 ? "pos" : "neg"}>${delta > 0 ? "+" : ""}${delta}</span>`}</div></div>`;
+}
+export function Classement({ joueur }) {
+  const [d, setD] = useState(null);
+  const [vue, setVue] = useState("mondial");
+  const [feuille, setFeuille] = useState(false);
+  const [nbAmis, setNbAmis] = useState(null);
+  const charger = () => { api("/classement").then(setD).catch((e) => toast(e.message)); api("/amis").then((r) => setNbAmis({ n: r.amis.length, d: r.recues.length })).catch(() => {}); };
+  useEffect(charger, []);
+  const moiId = String(joueur.id);
+  let liste = null;
+  if (d) {
+    if (vue === "mondial") {
+      const dedans = d.mondial.some((j) => j.id === moiId);
+      liste = html`${d.mondial.length ? d.mondial.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} sous=${ligueDe(j.elo).nom} />`) : html`<div class="carte vide">Personne n'a encore joué de partie classée. Lance la première !</div>`}
+        ${!dedans && html`<div class="points-suite" aria-hidden="true">• • •</div><${Ligne} rang=${d.moi.rangMondial || "–"} j=${d.moi} moi=${true} sous=${d.moi.rangMondial ? ligueDe(d.moi.elo).nom : "Joue une partie classée pour entrer au classement"} />`}`;
+    } else if (vue === "amis") {
+      liste = html`${d.amis.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} sous=${ligueDe(j.elo).nom} delta=${j.delta} />`)}
+        ${d.amis.length === 1 && html`<div class="carte vide">Ajoute des amis pour te comparer à eux.</div>`}
+        <p class="aide-petite" style="text-align:center">Chiffre en couleur : ce que chacun a gagné ou perdu à sa dernière partie classée</p>`;
+    } else {
+      liste = html`${d.campagne.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} valeur=${j.etoiles + " ★"} sous=${"Chapitre " + (Math.floor((j.niveau - 1) / 10) + 1) + " · niveau " + j.niveau} />`)}
+        <p class="aide-petite" style="text-align:center">Classé par niveau atteint, puis par étoiles</p>`;
+    }
+  }
+  return html`<div class="ecran classement2">
+    <main class="contenu" style="gap:12px">
+      <div class="cl-haut"><div><small>TON NIVEAU</small><h1>Classement</h1></div>
+        <button type="button" class="btn-amis" onClick=${() => setFeuille(true)}>👥 Mes amis${nbAmis ? " · " + nbAmis.n : ""}${nbAmis && nbAmis.d ? html`<span class="pastille-notif">${nbAmis.d}</span>` : ""}</button></div>
+      ${d ? html`<${CarteMoi} m=${d.moi} />` : html`<div class="carte vide">Chargement…</div>`}
+      <div class="segments" role="tablist">${[["mondial", "Mondial"], ["amis", "Amis"], ["campagne", "Campagne"]].map(([k, n]) => html`<button type="button" role="tab" aria-selected=${vue === k} onClick=${() => setVue(k)}>${n}</button>`)}</div>
+      <div class="liste-cl">${liste}</div>
+    </main>
+    ${feuille && html`<${FeuilleAmis} moi=${joueur} fermer=${() => { setFeuille(false); charger(); }} change=${charger} />`}
+    <${Barre} actif="classement" />
+  </div>`;
+}
+
+// Lien d'invitation : #/ami/PSEUDO → demande d'ami, puis l'onglet Classement
+export function AjoutParLien({ arg }) {
+  useEffect(() => {
+    api("/amis", { pseudo: decodeURIComponent(arg || "") })
+      .then((r) => toast(r.statut === "ami" ? r.pseudo + " est maintenant ton ami" : "Demande d'ami envoyée à " + r.pseudo))
+      .catch((e) => toast(e.message))
+      .finally(() => { location.hash = "#/classement"; });
+  }, []);
+  return html`<div class="ecran"><main class="contenu"><div class="carte vide">Un instant…</div></main></div>`;
+}

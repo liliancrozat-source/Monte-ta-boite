@@ -228,6 +228,7 @@ export function EcranFin({ jeu }) {
     <${Scene} jeu=${jeu} chrono=${false} nuit=${jeu.nuit} pilules=${html`<span class="pil">Partie terminée</span>`}>
       <${RueJoueurs} joueurs=${podium.map((p) => { const j = jr(jeu, p.id); return { nom: p.nom, secteur: p.secteur, enseigne: p.enseigne || p.nom, m2: j.local ? j.local.m2 : 60, moi: p.id === jeu.moi.id }; })} nuit=${jeu.nuit} hauteur=${260} /></${Scene}>
     <main class="panneau"><h2 class="gros">${podium[0].id === jeu.moi.id ? "Tu l'emportes !" : podium[0].nom + " l'emporte !"}</h2>
+      ${f.elo && html`<div class=${"elo-fin " + (f.elo.delta >= 0 ? "pos" : "neg")}><span>Partie classée</span><b>${f.elo.delta > 0 ? "+" : ""}${f.elo.delta} elo</b><span>${f.elo.avant} → ${f.elo.apres}</span></div>`}
       ${arret}
       <section class="j-bloc"><h2>Le podium</h2>${podium.map((p, k) => html`<div class=${"j-rang" + (p.id === jeu.moi.id ? " moi" : "")} style=${"animation-delay:" + (podium.length - k) * .5 + "s"}>
         <span class="n">${k + 1}</span><${Pastille} j=${jr(jeu, p.id)} /><span class="nom"><b>${p.nom}</b><small>${p.forfait ? "a déclaré forfait" : f.titres[p.id] || ""}${p.faillites ? " · a fait faillite" : ""}</small></span><span class="val">${formatScore(v, p.score)}</span></div>`)}</section>

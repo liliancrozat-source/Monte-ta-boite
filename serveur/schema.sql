@@ -50,3 +50,39 @@ alter table participants add column if not exists dernier_an smallint not null d
 alter table participants add column if not exists derniere_action timestamptz;
 -- les parties déjà terminées avant cette règle restent visibles
 update participants pa set dernier_an = 99 from parties p where p.id = pa.partie_id and p.etat = 'terminee' and pa.dernier_an = 0 and pa.derniere_action is null and p.maj_le < '2026-12-03 08:00+00';
+
+-- Elo et ligues : un seul elo par joueur, qui bouge à chaque partie classée contre de vrais joueurs
+alter table joueurs add column if not exists elo integer not null default 1000;
+alter table joueurs add column if not exists classees integer not null default 0;
+alter table joueurs add column if not exists dernier_delta integer;
+alter table joueurs add column if not exists vu_le timestamptz;
+alter table parties add column if not exists elo_fait boolean not null default false;
+
+-- Amis : une ligne par paire ; « demande » tant que l'autre n'a pas accepté
+create table if not exists amis (
+  de          bigint not null references joueurs(id) on delete cascade,
+  a           bigint not null references joueurs(id) on delete cascade,
+  statut      text not null default 'demande',          -- demande | ami
+  cree_le     timestamptz not null default now(),
+  primary key (de, a)
+);
+create index if not exists amis_a on amis (a);
+
+-- Invitations à une partie, envoyées à des amis
+create table if not exists invitations (
+  partie_id   bigint not null references parties(id) on delete cascade,
+  joueur_id   bigint not null references joueurs(id) on delete cascade,
+  de_id       bigint references joueurs(id) on delete set null,
+  cree_le     timestamptz not null default now(),
+  primary key (partie_id, joueur_id)
+);
+create index if not exists invitations_joueur on invitations (joueur_id);
+
+-- Campagne : les étoiles gagnées sur chaque niveau (les niveaux arrivent plus tard)
+create table if not exists campagne (
+  joueur_id   bigint not null references joueurs(id) on delete cascade,
+  niveau      smallint not null,
+  etoiles     smallint not null default 0,
+  maj_le      timestamptz not null default now(),
+  primary key (joueur_id, niveau)
+);

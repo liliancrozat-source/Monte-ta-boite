@@ -69,8 +69,8 @@ function FeuilleEnLigne({ fermer }) {
   return html`<${Feuille} titre="Jouer en ligne" fermer=${fermer}>
     <a class="option-ligne" href="#/creer"><span class="pic" style="background:#FFE7B8"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="9" cy="9" r="4.5" fill="#1E1B2E" /><circle cx="18" cy="9" r="4.5" fill="#1E1B2E" /><path d="M1 24 q8 -12 16 0z M10 24 q8 -12 16 0z" fill="#1E1B2E" /></svg></span>
       <span class="t"><b>Partie entre potes</b><span>Tu choisis tout : durée, lieux, coups en douce. Ne compte pas au classement.</span></span><span class="fl">›</span></a>
-    <div class="option-ligne off" aria-disabled="true"><span class="pic" style="background:#F2B134"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M6 3 h14 v6 a7 7 0 0 1 -14 0z" fill="#1E1B2E" /><path d="M6 5 h-3 a4 4 0 0 0 4 6 M20 5 h3 a4 4 0 0 1 -4 6" fill="none" stroke="#1E1B2E" stroke-width="2" /><rect x="11" y="15" width="4" height="5" fill="#1E1B2E" /><rect x="7" y="20" width="12" height="3" rx="1" fill="#1E1B2E" /></svg></span>
-      <span class="t"><b>Partie classée <em>bientôt</em></b><span>Règles fixes, compte pour ton classement entre amis. 3, 5 ou 8 années.</span></span></div>
+    <a class="option-ligne" href="#/creer/classe"><span class="pic" style="background:#F2B134"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M6 3 h14 v6 a7 7 0 0 1 -14 0z" fill="#1E1B2E" /><path d="M6 5 h-3 a4 4 0 0 0 4 6 M20 5 h3 a4 4 0 0 1 -4 6" fill="none" stroke="#1E1B2E" stroke-width="2" /><rect x="11" y="15" width="4" height="5" fill="#1E1B2E" /><rect x="7" y="20" width="12" height="3" rx="1" fill="#1E1B2E" /></svg></span>
+      <span class="t"><b>Partie classée</b><span>Règles fixes, compte pour ton elo et ta ligue. 3, 5 ou 8 années.</span></span><span class="fl">›</span></a>
     <div class="bloc-code"><b>Rejoindre avec un code</b><${SaisieCode} grand=${true} /></div>
   </${Feuille}>`;
 }
@@ -99,17 +99,31 @@ function FeuilleSolo({ fermer }) {
   </${Feuille}>`;
 }
 
+// Les invitations de tes amis, en tête de l'accueil
+function Invitation({ inv, retirer }) {
+  const [envoi, setEnvoi] = useState(false);
+  async function rejoindre() { setEnvoi(true); try { await api("/parties/" + inv.code + "/rejoindre", {}); location.hash = "#/partie/" + inv.code; } catch (e) { toast(e.message); setEnvoi(false); } }
+  async function decliner() { try { await api("/parties/" + inv.code + "/decliner", {}); } catch (e) {} retirer(inv.code); }
+  return html`<div class="invitation"><div style="flex:1;min-width:0"><small>INVITATION${inv.reglages.classe ? " · CLASSÉE" : ""}</small>
+    <b>${inv.de || "Un ami"} t'invite</b><span>${NOM_DUREE[inv.reglages.duree] || "Partie"} · ${inv.nb} joueur${inv.nb > 1 ? "s" : ""} sur ${inv.reglages.maxJoueurs}</span></div>
+    <button type="button" class="mini" onClick=${decliner}>Non</button><button type="button" class="mini ok" disabled=${envoi} onClick=${rejoindre}>Rejoindre</button></div>`;
+}
+
 export function Accueil({ joueur }) {
   const [parties, setParties] = useState(null);
+  const [invitations, setInvitations] = useState([]);
   const [feuille, setFeuille] = useState(null);
-  useEffect(() => { api("/parties").then((r) => setParties(r.parties)).catch(() => setParties([])); }, []);
+  useEffect(() => {
+    api("/parties").then((r) => setParties(r.parties)).catch(() => setParties([]));
+    api("/parties/invitations").then((r) => setInvitations(r.invitations)).catch(() => {});
+  }, []);
   const actives = (parties || []).filter((p) => p.etat !== "terminee");
   const enCours = actives.filter((p) => p.etat === "en_cours").sort((a, b) => ((b.resume && b.resume.aJouer) ? 1 : 0) - ((a.resume && a.resume.aJouer) ? 1 : 0));
   const attente = actives.filter((p) => p.etat === "attente");
   // la vitrine en haut : ta partie en cours la plus récente, sinon ta dernière partie terminée
   const avecVitrine = (parties || []).find((p) => p.resume && p.resume.vitrine && p.resume.vitrine.enseigne);
   const vitrine = avecVitrine ? avecVitrine.resume.vitrine : null;
-  const vide = parties && !actives.length;
+  const vide = parties && !actives.length && !invitations.length;
   const cartes = (grand) => html`<div class=${"modes" + (grand ? " grand" : "")}>
     <button type="button" class="mode" style="background:#C8553D" onClick=${() => setFeuille("ligne")}>${ILL_LIGNE}<b>${grand ? "Jouer en ligne" : "En ligne"}</b><span>${grand ? "Crée une partie privée ou classée, ou rejoins tes potes" : "Avec tes potes, privée ou classée"}</span></button>
     <button type="button" class="mode" style="background:#2A9D8F" onClick=${() => setFeuille("solo")}>${ILL_SOLO}<b>${grand ? "Jouer en solo" : "Solo"}</b><span>${grand ? "Une partie contre des bots, à ton rythme" : "Contre des bots, 3 niveaux"}</span></button></div>`;
@@ -124,7 +138,8 @@ export function Accueil({ joueur }) {
         <div class="logo-carte"><small>Salut ${joueur.pseudo}</small><b>Monte ta boîte</b></div>
         <a class="hero-avatar" href="#/profil" aria-label="Mon profil"><${Avatar} joueur=${joueur} taille=${42} /></a></div>
       <main class="panneau">
-        <div class="etiq">TES PARTIES</div>
+        ${invitations.map((inv) => html`<${Invitation} inv=${inv} retirer=${(c) => setInvitations(invitations.filter((x) => x.code !== c))} />`)}
+        ${(!parties || actives.length > 0) && html`<div class="etiq">TES PARTIES</div>`}
         ${!parties ? html`<div class="carte vide">Chargement…</div>` : html`${enCours.concat(attente).slice(0, 2).map((p) => p.etat === "en_cours" ? html`<${CarteEnCours} p=${p} />` : html`<${CarteAttente} p=${p} />`)}
           ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`}
         <div class="etiq" style="margin-top:4px">NOUVELLE PARTIE</div>

@@ -27,7 +27,7 @@ const bots = (etat) => ids(etat).filter((id) => etat.joueurs[id].bot);
 // ======================= Démarrage =======================
 // participants : [{ id, nom, bot }] ; reglages : { exercices, coups, region, difficulte }
 function demarrer(graine, participants, reglages, now) {
-  const etat = M.creerPartie(graine, participants, { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris" });
+  const etat = M.creerPartie(graine, participants, { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris", classe: !!reglages.classe });
   etat.difficulte = reglages.difficulte || "normal";
   etat.deroule = { phase: "secteur", fin: now + DUREES.lancement, prets: {}, choix: {}, attribution: {}, file: [], perdants: [], creations: {}, decisions: {}, tour: 0 };
   for (const id of bots(etat)) etat.joueurs[id].secteur = B.choisirSecteur(etat, etat.joueurs[id]);
@@ -386,7 +386,7 @@ function vue(etat, id, now) {
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
   if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; }
   if (d.phase === "bilan" || d.phase === "fin") v.bilan = vueBilan(etat, id);
-  if (d.phase === "fin") v.fin = vueFin(etat, id);
+  if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; }
   return v;
 }
 

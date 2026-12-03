@@ -4,6 +4,24 @@ import { html, EnteteSimple, Icone, Avatar, toast } from "../composants.js";
 import { api } from "../api.js";
 import { suivrePartie, estConnecte, surConnexion } from "../temps-reel.js";
 import { Jeu } from "./jeu.js";
+import { ChoixAmis } from "./social.js";
+
+// Inviter des amis depuis la salle d'attente : ils voient l'invitation en haut de leur onglet Jouer
+function FeuilleInviter({ code, fermer }) {
+  const [choisis, setChoisis] = useState([]);
+  const [envoi, setEnvoi] = useState(false);
+  async function envoyer() {
+    setEnvoi(true);
+    try { await api("/parties/" + code + "/inviter", { invites: choisis }); toast(choisis.length > 1 ? "Invitations envoyées" : "Invitation envoyée"); fermer(); }
+    catch (e) { toast(e.message); setEnvoi(false); }
+  }
+  return html`<div class="voile" onClick=${fermer}></div>
+    <div class="feuille" role="dialog" aria-modal="true" aria-label="Inviter mes amis"><span class="poignee" aria-hidden="true"></span>
+      <div class="feuille-h"><h2>Inviter mes amis</h2><button type="button" class="fermer" aria-label="Fermer" onClick=${fermer}>×</button></div>
+      <${ChoixAmis} choisis=${choisis} setChoisis=${setChoisis} />
+      <button type="button" class="btn btn-plein btn-large" disabled=${!choisis.length || envoi} onClick=${envoyer}>Envoyer ${choisis.length > 1 ? "les invitations" : "l'invitation"}</button>
+    </div>`;
+}
 
 const NOM_DUREE = { rapide: "Partie rapide", normale: "Partie normale", longue: "Partie longue" };
 
@@ -25,6 +43,7 @@ export function Partie({ code, joueur }) {
   const [erreur, setErreur] = useState("");
   const [connecte, setConnecte] = useState(true);
   const [occupe, setOccupe] = useState(false);
+  const [inviter, setInviter] = useState(false);
 
   useEffect(() => {
     setV(null); setErreur("");
@@ -95,6 +114,7 @@ export function Partie({ code, joueur }) {
   }
 
   // ---------- Salle d'attente ----------
+  
   const libres = Array.from({ length: Math.max(0, max - n) });
   return html`<div class="ecran">
     ${bandeauReseau}
@@ -107,14 +127,16 @@ export function Partie({ code, joueur }) {
       <div style="display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:18px">
         <div style="font-size:13px;color:var(--sur-nuit-2)">Code de la partie</div>
         <div class="code-lettres" aria-label=${"Code " + code.split("").join(" ")}>${code.split("").map((l) => html`<span aria-hidden="true">${l}</span>`)}</div>
-        <button type="button" class="btn btn-or" style="padding:0 20px" onClick=${partager}><${Icone} nom="partager" taille=${18} />Inviter des amis</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn btn-or" style="padding:0 16px" onClick=${() => setInviter(true)}>Inviter mes amis</button>
+          <button type="button" class="btn btn-contour" style="padding:0 16px" onClick=${partager}><${Icone} nom="partager" taille=${18} />Partager le code</button></div>
+        ${v.reglages.classe && html`<span class="badge-classe">Partie classée</span>`}
       </div>
     </header>
     <main class="contenu">
       <section class="rubrique" aria-label="Joueurs">
         <h2 class="surtitre" style="color:var(--encre-2);margin:0">Joueurs · ${n} sur ${max}</h2>
         ${v.participants.map((p) => html`<${LigneJoueur} p=${p} hote=${v.hote} peutRetirer=${estHote && p.bot} retirer=${(place) => agir("/bots/retirer", { place })} />`)}
-        ${libres.map((_, i) => estHote && i === 0
+        ${libres.map((_, i) => estHote && i === 0 && !v.reglages.classe
           ? html`<button type="button" class="place-libre ajout" disabled=${occupe} onClick=${() => agir("/bots")}><${Icone} nom="bot" taille=${20} />Ajouter un bot</button>`
           : html`<div class="place-libre">Place libre</div>`)}
       </section>
@@ -123,9 +145,10 @@ export function Partie({ code, joueur }) {
     <div class="pied" style="display:flex;flex-direction:column;gap:8px">
       ${estHote
         ? html`<button class="btn btn-plein btn-large" type="button" disabled=${occupe || n < 2} onClick=${() => agir("/lancer")}>Lancer la partie</button>
-               <div class="aide-petite" style="text-align:center">${n < 2 ? "Il faut au moins 2 joueurs : invite un ami ou ajoute un bot." : "Tout le monde est là ? C'est toi qui lances."}</div>`
+               <div class="aide-petite" style="text-align:center">${n < 2 ? (v.reglages.classe ? "Une partie classée se joue à au moins 2 vrais joueurs : invite un ami." : "Il faut au moins 2 joueurs : invite un ami ou ajoute un bot.") : "Tout le monde est là ? C'est toi qui lances."}</div>`
         : html`<div class="carte" style="text-align:center;font-size:14px">En attente du lancement par <b>${hotePseudo}</b>…</div>`}
       <button type="button" class="lien-discret" disabled=${occupe} onClick=${() => agir("/quitter", {}, () => { location.hash = "#/accueil"; })}>Quitter la partie</button>
     </div>
+    ${inviter && html`<${FeuilleInviter} code=${code} fermer=${() => setInviter(false)} />`}
   </div>`;
 }

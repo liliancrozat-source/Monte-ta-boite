@@ -36,6 +36,7 @@ app.use("/vendor/fonts/jetbrains-mono", express.static(nm("@fontsource/jetbrains
 app.use("/api", comptes.identifier);
 app.use("/api", comptes.routes(PROD));
 app.use("/api/parties", parties.routes());
+app.use("/api", require("./amis").routes());
 app.get("/api/sante", (req, res) => res.json({ ok: true }));
 app.use("/api", (req, res) => res.status(404).json({ erreur: "Introuvable." }));
 

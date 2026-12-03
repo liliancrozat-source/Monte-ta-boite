@@ -17,6 +17,11 @@ const NOMS_BOTS = ["Gérard", "Josiane", "Kevin", "Mireille", "Bernard", "Nadia"
 // Une partie lâchée : commencée, mais le joueur n'a pas atteint la 3e année et n'y touche plus depuis 30 min.
 // Elle continue sans lui (pilote automatique) mais disparaît de ses listes et ne compte pas.
 const LACHEE = `(p.etat in ('en_cours','terminee') and pa.dernier_an < 3 and coalesce(pa.derniere_action, p.lance_le, p.cree_le) < now() - interval '30 minutes')`;
+// Inviter des joueurs, à condition qu'ils soient amis avec celui qui invite
+const INVITER = `insert into invitations (partie_id, joueur_id, de_id)
+  select $1, j.id, $2 from joueurs j where j.id = any($3::bigint[])
+    and exists (select 1 from amis x where x.statut = 'ami' and ((x.de = $2 and x.a = j.id) or (x.a = $2 and x.de = j.id)))
+  on conflict do nothing`;
 // Ménage régulier : une salle d'attente jamais lancée au bout de 24 h est abandonnée.
 async function menage() {
   try { await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'attente' and maj_le < now() - interval '24 hours'"); }
@@ -91,7 +96,10 @@ function routes() {
     const b = req.body || {};
     const duree = DUREES[b.duree] ? b.duree : "normale";
     const maxJoueurs = Math.max(MIN_JOUEURS, Math.min(MAX_JOUEURS, parseInt(b.maxJoueurs, 10) || 4));
-    const reglages = { duree, exercices: DUREES[duree], maxJoueurs, coups: !!b.coups, region: b.region === "france" ? "france" : "paris", difficulte: ["facile", "normal", "difficile"].includes(b.difficulte) ? b.difficulte : "normal" };
+    const classe = !!b.classe;
+    // partie classée : règles fixes (toute la France, coups en douce), entre vrais joueurs seulement
+    const reglages = { duree, exercices: DUREES[duree], maxJoueurs, coups: classe ? true : !!b.coups, region: classe || b.region === "france" ? "france" : "paris", difficulte: ["facile", "normal", "difficile"].includes(b.difficulte) ? b.difficulte : "normal", classe };
+    const invites = Array.isArray(b.invites) ? b.invites.map(String).filter((x) => /^\d+$/.test(x)).slice(0, 5) : [];
     const actives = (await q(
       `select count(*) n from participants pa join parties p on p.id = pa.partie_id
        where pa.joueur_id = $1 and p.etat in ('attente','en_cours') and not ${LACHEE}`, [req.joueur.id])).rows[0].n;
@@ -103,12 +111,34 @@ function routes() {
         await transaction(async (sql) => {
           const p = (await sql("insert into parties (code, hote_id, reglages) values ($1, $2, $3) returning id", [c, req.joueur.id, reglages])).rows[0];
           await sql("insert into participants (partie_id, place, joueur_id) values ($1, 0, $2)", [p.id, req.joueur.id]);
+          // invitations : seulement à de vrais amis
+          if (invites.length) await sql(INVITER, [p.id, req.joueur.id, invites]);
         });
         code = c;
       } catch (e) { if (e.code !== "23505") throw e; } // code déjà pris : on en tire un autre
     }
     if (!code) throw new ErreurJeu(503, "Réessaie dans un instant.");
     res.json({ partie: await vue(code, req.joueur.id) });
+  }));
+
+  r.get("/invitations", action(async (req, res) => {
+    const rows = (await q(`select p.code, p.reglages, j.pseudo de, j.couleur, (select count(*) from participants x where x.partie_id = p.id) nb
+      from invitations i join parties p on p.id = i.partie_id left join joueurs j on j.id = i.de_id
+      where i.joueur_id = $1 and p.etat = 'attente' order by i.cree_le desc limit 10`, [req.joueur.id])).rows;
+    res.json({ invitations: rows.map((x) => ({ code: x.code, de: x.de, couleur: x.couleur, reglages: x.reglages, nb: Number(x.nb) })) });
+  }));
+  r.post("/:code/decliner", action(async (req, res) => {
+    await q("delete from invitations where joueur_id = $1 and partie_id in (select id from parties where code = $2)", [req.joueur.id, nettoyerCode(req.params.code)]);
+    res.json({ ok: true });
+  }));
+  r.post("/:code/inviter", action(async (req, res) => {
+    const code = nettoyerCode(req.params.code), ids = (Array.isArray((req.body || {}).invites) ? req.body.invites : []).map(String).filter((x) => /^\d+$/.test(x)).slice(0, 5);
+    const p = (await q("select id from parties where code = $1 and etat = 'attente' order by id desc limit 1", [code])).rows[0];
+    if (!p) throw new ErreurJeu(404, "Cette partie n'attend plus de joueurs.");
+    const dedans = (await q("select 1 from participants where partie_id = $1 and joueur_id = $2", [p.id, req.joueur.id])).rows.length;
+    if (!dedans) throw new ErreurJeu(403, "Tu ne joues pas dans cette partie.");
+    await q(INVITER, [p.id, req.joueur.id, ids]);
+    res.json({ ok: true });
   }));
 
   r.get("/:code", action(async (req, res) => {
@@ -126,6 +156,7 @@ function routes() {
       if (p.etat !== "attente") throw new ErreurJeu(409, "Cette partie a déjà commencé.");
       if (parts.length >= p.reglages.maxJoueurs) throw new ErreurJeu(409, "La partie est complète.");
       await sql("insert into participants (partie_id, place, joueur_id) values ($1, $2, $3)", [p.id, placeLibre(parts), req.joueur.id]);
+      await sql("delete from invitations where partie_id = $1 and joueur_id = $2", [p.id, req.joueur.id]);
       await sql("update parties set maj_le = now() where id = $1", [p.id]);
     });
     prevenir(code);
@@ -155,6 +186,7 @@ function routes() {
       const { p, parts } = await verrouiller(sql, code);
       if (String(p.hote_id) !== String(req.joueur.id)) throw new ErreurJeu(403, "Seul l'hôte peut ajouter des bots.");
       if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a déjà commencé.");
+      if (p.reglages.classe) throw new ErreurJeu(409, "Pas de bots en partie classée : seuls de vrais joueurs comptent.");
       if (parts.length >= p.reglages.maxJoueurs) throw new ErreurJeu(409, "La partie est complète.");
       const pris = new Set(parts.map((x) => x.bot_nom).filter(Boolean));
       const libres = NOMS_BOTS.filter((n) => !pris.has(n));
@@ -185,6 +217,7 @@ function routes() {
       if (String(p.hote_id) !== String(req.joueur.id)) throw new ErreurJeu(403, "Seul l'hôte peut lancer la partie.");
       if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a déjà commencé.");
       if (parts.length < MIN_JOUEURS) throw new ErreurJeu(409, "Il faut au moins 2 joueurs (ou un joueur et un bot).");
+      if (p.reglages.classe && parts.filter((x) => x.joueur_id != null).length < 2) throw new ErreurJeu(409, "Une partie classée se joue à au moins 2 vrais joueurs.");
       const complets = (await sql(`select pa.place, pa.bot_nom, j.pseudo from participants pa left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
       await direct.lancer(sql, p, complets);
       await sql("update parties set etat = 'en_cours', lance_le = now(), maj_le = now() where id = $1", [p.id]);

@@ -6,7 +6,9 @@ import { api } from "./api.js";
 import { Connexion } from "./ecrans/connexion.js";
 import { Accueil } from "./ecrans/accueil.js";
 import { Profil } from "./ecrans/profil.js";
-import { Parties, Regles, Campagne, Classement } from "./ecrans/autres.js";
+import { Parties, Regles } from "./ecrans/autres.js";
+import { Campagne } from "./ecrans/campagne.js";
+import { Classement, AjoutParLien } from "./ecrans/social.js";
 import { Creer } from "./ecrans/creer.js";
 import { Rejoindre } from "./ecrans/rejoindre.js";
 import { Partie } from "./ecrans/partie.js";
@@ -71,7 +73,7 @@ function Appli() {
   if (session.etat === "chargement") return html`<${Attente} lent=${lent} />`;
   if (session.etat === "erreur") return html`<${Attente} erreur=${session.message} reessayer=${charger} />`;
   if (session.etat === "deconnecte")
-    return html`<${Connexion} connecte=${(joueur) => { setSession({ etat: "connecte", joueur, stats: STATS_VIDES }); location.hash = /^#\/partie\//.test(routeVoulue) ? routeVoulue : "#/accueil"; }} />`;
+    return html`<${Connexion} connecte=${(joueur) => { setSession({ etat: "connecte", joueur, stats: STATS_VIDES }); location.hash = /^#\/(partie|ami)\//.test(routeVoulue) ? routeVoulue : "#/accueil"; }} />`;
 
   const p = { joueur: session.joueur, stats: session.stats || STATS_VIDES, deconnecter };
   const r = route.nom;
@@ -80,7 +82,8 @@ function Appli() {
     : r === "regles" ? html`<${Regles} ...${p} />`
     : r === "campagne" ? html`<${Campagne} ...${p} />`
     : r === "classement" ? html`<${Classement} ...${p} />`
-    : r === "creer" ? html`<${Creer} ...${p} />`
+    : r === "creer" ? html`<${Creer} ...${p} arg=${route.arg} key=${route.arg} />`
+    : r === "ami" ? html`<${AjoutParLien} ...${p} arg=${route.arg} />`
     : r === "rejoindre" ? html`<${Rejoindre} ...${p} />`
     : r === "partie" && route.arg ? html`<${Partie} ...${p} code=${route.arg.toUpperCase()} key=${route.arg} />`
     : html`<${Accueil} ...${p} />`;

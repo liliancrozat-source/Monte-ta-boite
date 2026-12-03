@@ -30,8 +30,31 @@ function enchainer(P, fn) {
 
 async function sauver(P) {
   const fini = P.etat.deroule.phase === "fin";
+  if (fini && P.etat.classe && !P.etat.elo) await calculerElo(P).catch((e) => console.error("elo", e.message));
   await q(`update parties set jeu = $2, maj_le = now()${fini ? ", etat = 'terminee'" : ""} where id = $1`, [P.id, P.etat]);
   if (fini) { clearTimeout(P.minuteur); setTimeout(() => parties.delete(P.code), 10 * 60 * 1000); }
+}
+
+// Elo d'une partie classée : chaque joueur est comparé à chacun des autres vrais joueurs (les bots ne comptent pas).
+// Partie rapide ×0,5, normale ×1, longue ×1,25 ; les 5 premières parties classées comptent 1,5 fois plus.
+const POIDS_DUREE = { 3: .5, 5: 1, 8: 1.25 };
+async function calculerElo(P) {
+  const h = P.etat.historique.at(-1);
+  const parPlace = Object.fromEntries(Object.entries(P.places).map(([joueurId, place]) => [place, joueurId]));
+  const ordre = h ? h.classement.filter((place) => parPlace[place] !== undefined) : []; // humains, du 1er au dernier
+  if (ordre.length < 2) { P.etat.elo = {}; return; }
+  const ok = (await q("update parties set elo_fait = true where id = $1 and not elo_fait returning id", [P.id])).rows.length;
+  if (!ok) { P.etat.elo = {}; return; }
+  const js = (await q("select id, elo, classees from joueurs where id = any($1::bigint[])", [ordre.map((pl) => parPlace[pl])])).rows;
+  const info = Object.fromEntries(js.map((j) => [String(j.id), j]));
+  const poids = POIDS_DUREE[P.etat.duree] || 1, n = ordre.length, deltas = {};
+  ordre.forEach((pl, i) => {
+    const moi = info[parPlace[pl]]; let somme = 0;
+    ordre.forEach((pl2, k) => { if (k === i) return; const lui = info[parPlace[pl2]]; somme += (i < k ? 1 : 0) - 1 / (1 + Math.pow(10, (lui.elo - moi.elo) / 400)); });
+    deltas[pl] = Math.round(32 * poids * (moi.classees < 5 ? 1.5 : 1) * somme / (n - 1));
+  });
+  for (const pl of ordre) await q("update joueurs set elo = greatest(0, elo + $2), classees = classees + 1, dernier_delta = $2 where id = $1", [parPlace[pl], deltas[pl]]);
+  P.etat.elo = Object.fromEntries(ordre.map((pl) => { const a = info[parPlace[pl]].elo; return [pl, { delta: deltas[pl], avant: a, apres: Math.max(0, a + deltas[pl]) }]; }));
 }
 
 function planifier(P, reveil) {

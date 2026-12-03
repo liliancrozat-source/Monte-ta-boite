@@ -61,7 +61,11 @@ async function identifier(req, res, next) {
        returning joueur_id`, [empreinte(jeton)]);
     if (r.rows.length) {
       const j = await q("select id, pseudo, couleur, cree_le from joueurs where id = $1", [r.rows[0].joueur_id]);
-      if (j.rows.length) req.joueur = j.rows[0];
+      if (j.rows.length) {
+        req.joueur = j.rows[0];
+        // « vu il y a… » pour les amis : au plus une écriture par minute
+        q("update joueurs set vu_le = now() where id = $1 and (vu_le is null or vu_le < now() - interval '1 minute')", [req.joueur.id]).catch(() => {});
+      }
     }
   } catch (e) { return next(e); }
   next();
