@@ -860,3 +860,24 @@ html:has(.profil2) { --fond-haut: #BFE0F0; }
 .succes-bandeau span { display: block; font-size: 12.5px; color: #CFC8DF; }
 @keyframes sb-in { from { opacity: 0; transform: scale(.85); } }
 @media (prefers-reduced-motion: reduce) { .succes-bandeau .sb { animation: none; } }
+
+/* Écran de connexion : la rue de nuit et le titre, puis le formulaire dans le panneau */
+html:has(.connexion) { --fond-haut: #22203A; }
+.connexion { background: var(--papier); }
+.connexion-scene { background: #22203A; padding-top: calc(var(--haut) + 22px); }
+.connexion-scene .rue-joueurs { display: block; width: 100%; height: auto; margin-top: -44px; }
+.connexion-titre { position: relative; z-index: 2; text-align: center; padding: 8px 24px 0; color: var(--sur-nuit); }
+.connexion-titre h1 { font-family: var(--titre); font-weight: 800; font-size: 42px; line-height: 1; margin: 0; letter-spacing: -.01em; }
+.connexion-titre h1 span { color: var(--or); }
+.connexion-titre p { font-size: 15px; line-height: 1.4; color: var(--sur-nuit-2); margin: 12px auto 0; max-width: 300px; text-wrap: balance; }
+.connexion-form { gap: 11px; }
+.connexion-form .erreur:empty { display: none; }
+.connexion-form .champ { gap: 4px; }
+.onglets-gros { background: #fff; border: 2.5px solid var(--nuit); border-radius: 16px; padding: 4px; box-shadow: 3px 3px 0 var(--nuit); }
+.onglets-gros button { font-weight: 700; }
+.onglets-gros button[aria-selected="true"] { background: var(--nuit); color: var(--papier); box-shadow: none; }
+.connexion .champ label { font-weight: 700; }
+.connexion .champ input { border: 2.5px solid var(--nuit); box-shadow: 3px 3px 0 var(--nuit); }
+.connexion .champ input:focus { outline: none; box-shadow: 3px 3px 0 var(--or); border-color: var(--nuit); }
+.connexion .mdp button { top: 6px; }
+.connexion-scene .rue-joueurs > g[fill="#F4EBD0"] { display: none; }
