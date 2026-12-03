@@ -66,6 +66,9 @@ async function agir(code, joueurId, type, data) {
   return enchainer(P, async () => {
     const now = Date.now();
     R.agir(P.etat, place, type, data, now);
+    // jusqu'où ce joueur a joué (année en cours de décision, 0 pendant le lancement)
+    const an = P.etat.deroule.phase === "annee" ? P.etat.annee + 1 : P.etat.annee;
+    q("update participants set dernier_an = greatest(dernier_an, $3), derniere_action = now() where joueur_id = $2 and partie_id = (select id from parties where code = $1 order by id desc limit 1)", [code, joueurId, an]).catch((e) => console.error(e));
     planifier(P, R.avancer(P.etat, now));
     await sauver(P);
     prevenir(code);

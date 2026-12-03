@@ -44,3 +44,9 @@ create table if not exists participants (
 );
 create unique index if not exists participants_joueur on participants (partie_id, joueur_id) where joueur_id is not null;
 create index if not exists participants_par_joueur on participants (joueur_id);
+
+-- Jusqu'où chaque joueur a vraiment joué : une partie lâchée avant la 3e année disparaît de ses listes
+alter table participants add column if not exists dernier_an smallint not null default 0;
+alter table participants add column if not exists derniere_action timestamptz;
+-- les parties déjà terminées avant cette règle restent visibles
+update participants pa set dernier_an = 99 from parties p where p.id = pa.partie_id and p.etat = 'terminee' and pa.dernier_an = 0 and pa.derniere_action is null and p.maj_le < '2026-12-03 08:00+00';

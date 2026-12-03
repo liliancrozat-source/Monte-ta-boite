@@ -14,6 +14,16 @@ const MIN_JOUEURS = 2, MAX_JOUEURS = 6;
 const MAX_PARTIES_ACTIVES = 10; // par joueur, pour éviter les abus
 const NOMS_BOTS = ["Gérard", "Josiane", "Kevin", "Mireille", "Bernard", "Nadia", "Yvon", "Sabrina", "Marcel", "Inès", "Fabrice", "Chantal"];
 
+// Une partie lâchée : commencée, mais le joueur n'a pas atteint la 3e année et n'y touche plus depuis 30 min.
+// Elle continue sans lui (pilote automatique) mais disparaît de ses listes et ne compte pas.
+const LACHEE = `(p.etat in ('en_cours','terminee') and pa.dernier_an < 3 and coalesce(pa.derniere_action, p.lance_le, p.cree_le) < now() - interval '30 minutes')`;
+// Ménage régulier : une salle d'attente jamais lancée au bout de 24 h est abandonnée.
+async function menage() {
+  try { await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'attente' and maj_le < now() - interval '24 hours'"); }
+  catch (e) { console.error("ménage", e.message); }
+}
+setTimeout(menage, 5000); setInterval(menage, 3600 * 1000).unref();
+
 // Fonction appelée après chaque changement, pour prévenir les téléphones en direct (temps-reel.js).
 let prevenir = () => {};
 function brancherPrevenir(fn) { prevenir = fn; }
@@ -66,9 +76,11 @@ function routes() {
       `select p.code, p.etat, p.reglages, p.cree_le, p.lance_le, p.hote_id,
               (select count(*) from participants x where x.partie_id = p.id) as nb
        from parties p join participants pa on pa.partie_id = p.id and pa.joueur_id = $1
-       where p.etat <> 'abandonnee'
+       where p.etat <> 'abandonnee' and not ${LACHEE}
        order by (p.etat = 'terminee'), p.maj_le desc limit 30`, [req.joueur.id])).rows;
-    const parties = rows.map((x) => ({ code: x.code, etat: x.etat, reglages: x.reglages, nb: Number(x.nb), hote: String(x.hote_id) === String(req.joueur.id), creeLe: x.cree_le }));
+    // toutes les parties actives (10 au plus), et les 10 dernières terminées
+    let fin = 0; const gardees = rows.filter((x) => x.etat !== "terminee" || ++fin <= 10);
+    const parties = gardees.map((x) => ({ code: x.code, etat: x.etat, reglages: x.reglages, nb: Number(x.nb), hote: String(x.hote_id) === String(req.joueur.id), creeLe: x.cree_le }));
     // résumé des parties en cours, et de la dernière terminée (pour dessiner ta vitrine à l'accueil)
     const aResumer = parties.filter((x) => x.etat === "en_cours").concat(parties.filter((x) => x.etat === "terminee").slice(0, 1));
     await Promise.all(aResumer.map(async (x) => { x.resume = await direct.resumeJeu(x.code, req.joueur.id).catch(() => null); }));
@@ -82,7 +94,7 @@ function routes() {
     const reglages = { duree, exercices: DUREES[duree], maxJoueurs, coups: !!b.coups, region: b.region === "france" ? "france" : "paris", difficulte: ["facile", "normal", "difficile"].includes(b.difficulte) ? b.difficulte : "normal" };
     const actives = (await q(
       `select count(*) n from participants pa join parties p on p.id = pa.partie_id
-       where pa.joueur_id = $1 and p.etat in ('attente','en_cours')`, [req.joueur.id])).rows[0].n;
+       where pa.joueur_id = $1 and p.etat in ('attente','en_cours') and not ${LACHEE}`, [req.joueur.id])).rows[0].n;
     if (Number(actives) >= MAX_PARTIES_ACTIVES) throw new ErreurJeu(429, "Tu as déjà " + MAX_PARTIES_ACTIVES + " parties en cours. Termine ou quitte-en une avant d'en créer une autre.");
     let code = null;
     for (let essai = 0; essai < 20 && !code; essai++) {
