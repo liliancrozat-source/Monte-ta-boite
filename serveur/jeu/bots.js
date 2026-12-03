@@ -39,6 +39,9 @@ function choisirLocal(etat, j, libres) {
   const p = personnalite(etat, j);
   const budget = j.treso + j.pretMax * (p.style === "prudent" ? .2 : p.style === "ambitieux" ? .8 : .5);
   const ok = libres.filter((l) => M.compatible(l, j.secteur));
+  // campagne, local de rêve : les ambitieux le visent s'ils peuvent se le payer
+  const reve = etat.reve != null && p.style === "ambitieux" && ok.find((l) => l.id === etat.reve && l.pdp <= j.treso + j.pretMax);
+  if (reve) return reve.id;
   const abordables = ok.filter((l) => l.pdp <= budget).sort((a, b) => b.score - a.score);
   return (abordables[0] || ok.sort((a, b) => a.pdp - b.pdp)[0] || libres[0]).id;
 }

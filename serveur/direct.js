@@ -7,6 +7,7 @@ const { q } = require("./db");
 const R = require("./jeu/deroule");
 const M = require("./jeu/moteur");
 const D = require("./jeu/donnees");
+const CAMP = require("./jeu/campagne");
 
 const parties = new Map(); // code → { id, etat, places: { joueurId: place }, minuteur, file }
 let prevenir = () => {};
@@ -33,6 +34,7 @@ function enchainer(P, fn) {
 async function sauver(P) {
   const fini = P.etat.deroule.phase === "fin";
   if (fini && P.etat.classe && !P.etat.elo) await calculerElo(P).catch((e) => console.error("elo", e.message));
+  if (fini && P.etat.campagne && !P.etat.campagneRes) await etoilesCampagne(P).catch((e) => console.error("campagne", e.message));
   if (fini && !P.etat.resumeFait) await resumer(P).catch((e) => console.error("résumé", e.message));
   await q(`update parties set jeu = $2, maj_le = now()${fini ? ", etat = 'terminee'" : ""} where id = $1`, [P.id, P.etat]);
   if (fini) { clearTimeout(P.minuteur); setTimeout(() => parties.delete(P.code), 10 * 60 * 1000); }
@@ -51,6 +53,25 @@ async function resumer(P) {
       forfait: P.etat.deroule.arretee && P.etat.deroule.arretee.par === place ? true : undefined };
     await q("update participants set resume = $3 where partie_id = $1 and joueur_id = $2", [P.id, joueurId, r]);
   }
+}
+
+// Campagne : les étoiles de cette partie s'ajoutent à celles déjà gagnées sur le niveau (on garde chaque étoile faite une fois),
+// et le record de l'objectif chiffré.
+async function etoilesCampagne(P) {
+  const [joueurId, place] = Object.entries(P.places)[0] || [];
+  const n = P.etat.campagne;
+  if (joueurId === undefined) { P.etat.campagneRes = { niveau: n, faites: [false, false, false] }; return; }
+  const r = CAMP.etoilesDe(P.etat, place);
+  const avant = (await q("select etoiles, detail from campagne where joueur_id = $1 and niveau = $2", [joueurId, n])).rows[0];
+  const d0 = (avant && avant.detail) || { faites: [false, false, false], record: null };
+  const faites = d0.faites.map((x, k) => x || r.faites[k]);
+  const record = r.mesure == null ? d0.record : d0.record == null ? r.mesure : Math.max(d0.record, r.mesure);
+  const total = faites.filter(Boolean).length;
+  await q(`insert into campagne (joueur_id, niveau, etoiles, detail, maj_le) values ($1, $2, $3, $4, now())
+    on conflict (joueur_id, niveau) do update set etoiles = $3, detail = $4, maj_le = now()`, [joueurId, n, total, { faites, record }]);
+  const niv = CAMP.niveau(n);
+  P.etat.campagneRes = { niveau: n, titre: niv.titre, textes: CAMP.publicNiveau(niv).etoiles, faites: r.faites, avant: d0.faites, total, mesure: r.mesure, record, unite: niv.etoiles[1].unite || null,
+    nouvelles: r.faites.filter((x, k) => x && !d0.faites[k]).length, suivant: CAMP.niveau(n + 1) ? n + 1 : null, debloque: total > 0 };
 }
 
 // Elo d'une partie classée : chaque joueur est comparé à chacun des autres vrais joueurs (les bots ne comptent pas).

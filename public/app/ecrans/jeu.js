@@ -97,7 +97,28 @@ export function Jeu({ code, partie, joueur }) {
   if (!jeu) return html`<div class="ecran"><main class="contenu"><div class="carte vide">Chargement de la partie…</div></main></div>`;
   codeCourant = code;
   const p = { code, jeu, joueur };
-  return html`<${BandeauArret} jeu=${jeu} />${ecranPhase(jeu, p)}`;
+  return html`<${BandeauArret} jeu=${jeu} />${ecranPhase(jeu, p)}${jeu.campagne && jeu.campagne.tuto && html`<${Tuto} phase=${jeu.phase} />`}`;
+}
+
+// ---------------- Tutoriel du niveau 1 de campagne : une bulle par étape, une seule fois ----------------
+const TUTO = {
+  secteur: ["Bienvenue dans le Marais", "Voici les cartes de ta partie : le quartier, sa règle, le climat, ton profil et ton budget. Ici ton commerce est imposé : un bar. Le but : finir avec le plus d'argent (trésorerie moins dettes)."],
+  local: ["Choisis ton local", "Fais glisser les fiches. Le pas-de-porte se paie une fois, le loyer chaque mois. Plus il y a de passage, plus il y a de clients. Prix en vert : tu peux payer cash ; en orange : il faudra emprunter."],
+  enchere: ["Une enchère", "Quelqu'un veut le même local. Monte tant que le prix te paraît raisonnable : celui qui mène quand le temps est écoulé l'emporte. Le perdant se replie sur un autre local."],
+  revelation: ["Qui a ouvert quoi", "La rue se dévoile. Ton voisin coiffeur ne te prend pas de clients, mais il joue lui aussi pour finir le plus riche."],
+  creation: ["Règle ton bar", "La gamme fixe ta fourchette de prix. Les salariés font ta capacité : si des clients font la queue dehors, il te manque du monde ; si la salle est vide, tu paies des salaires pour rien. Regarde la vitrine réagir."],
+  annee: ["Ton année", "Chaque année : ajuste prix et salariés, choisis une action parmi celles proposées, réponds au moment fort. Valide avant la fin du chrono, sinon tes réglages restent les mêmes."],
+  bilan: ["Le bilan", "Chiffre d'affaires moins les charges : c'est ton résultat, qui s'ajoute à ta trésorerie. Le classement se fait sur la trésorerie moins les dettes. Encore deux années à jouer !"],
+};
+const lireTuto = () => { try { return JSON.parse(localStorage.getItem("mtb-tuto") || "[]"); } catch (e) { return []; } };
+function Tuto({ phase }) {
+  const cle = phase === "attribution" ? "enchere" : phase;
+  const [vus, setVus] = useState(lireTuto);
+  const t = TUTO[cle];
+  if (!t || vus.includes(cle) || vus.includes("tout")) return null;
+  const marquer = (k) => { const v = vus.concat(k); setVus(v); try { localStorage.setItem("mtb-tuto", JSON.stringify(v)); } catch (e) {} };
+  return html`<div class="tuto" role="note"><div class="t-h"><b>${t[0]}</b></div><p>${t[1]}</p>
+    <div class="t-b"><button type="button" onClick=${() => marquer("tout")}>Passer le tuto</button><button type="button" class="ok" onClick=${() => marquer(cle)}>Compris</button></div></div>`;
 }
 function ecranPhase(jeu, p) {
   switch (jeu.phase) {
@@ -137,7 +158,7 @@ function Contexte({ code, jeu, suite }) {
   const [titre, detail] = objectif(jeu);
   const taux = String(Math.round(m.taux * 1000) / 10).replace(".", ",");
   return html`<div class="ecran" onClick=${() => vu < 6 && setVu(9)}>
-    <${Scene} jeu=${jeu} nuit=${jeu.nuit} chrono=${vu >= 6} pilules=${html`<span class="pil">${jeu.duree} années · ${jeu.joueurs.length} joueurs</span>`}
+    <${Scene} jeu=${jeu} nuit=${jeu.nuit} chrono=${vu >= 6} pilules=${html`<span class="pil">${jeu.campagne ? "Niveau " + jeu.campagne.niveau + " · " + jeu.duree + " années" : jeu.duree + " années · " + jeu.joueurs.length + " joueurs"}</span>`}
       apres=${html`<div class=${"objectif " + cl(0)}><small>POUR GAGNER</small><b>${titre}</b><span>${detail}</span></div>`}>
       <${Quartier} ville=${c.lieu.ville} nuit=${jeu.nuit} hauteur=${250} /></${Scene}>
     <main class="panneau">
@@ -161,18 +182,20 @@ const Coffre = () => html`<svg width="34" height="34" viewBox="0 0 34 34" aria-h
 
 function Secteur({ code, jeu }) {
   const [vu, setVu] = useState(false);
-  const [choix, setChoix] = useState(null);
+  const [choix, setChoix] = useState(() => jeu.secteurs && jeu.secteurs.length === 1 ? jeu.secteurs[0].id : null);
   const [agir, occupe] = useAgir(code);
+  const impose = jeu.secteurs && jeu.secteurs.length === 1;
   if (jeu.moi.secteur) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Choix secret" titre="Les autres choisissent" etape=${2} /><${Attente} jeu=${jeu} /></div>`;
   if (!vu) return html`<${Contexte} code=${code} jeu=${jeu} suite=${() => setVu(true)} />`;
   return html`<div class="ecran">
-    <${Entete} jeu=${jeu} surtitre="Choix secret · 1 sur 2" titre=${html`Qu'est-ce que tu <span>ouvres</span> ?`} sous="Les autres ne le découvriront qu'à l'ouverture." etape=${2} />
+    <${Entete} jeu=${jeu} surtitre=${impose ? "Imposé dans ce niveau" : "Choix secret · 1 sur 2"} titre=${impose ? html`Tu ouvres un <span>${jeu.secteurs[0].nom.toLowerCase()}</span>` : html`Qu'est-ce que tu <span>ouvres</span> ?`}
+      sous=${impose ? "Dans ce niveau, le secteur est fixé. Les autres ne le découvriront qu'à l'ouverture." : jeu.campagne && jeu.campagne.secteurs ? "Dans ce niveau, tu choisis parmi ces secteurs." : "Les autres ne le découvriront qu'à l'ouverture."} etape=${2} />
     <main class="contenu j-contenu">
       <div class="j-grille">${jeu.secteurs.map((s) => html`<button type="button" class=${"j-choix" + (choix === s.id ? " sel" : "")} aria-pressed=${choix === s.id} onClick=${() => setChoix(s.id)}>
         <svg width="46" height="38" viewBox="-23 -19 46 38" aria-hidden="true"><rect x="-23" y="-19" width="46" height="38" rx="10" fill=${murDe(s.id)} /><${Glyphe} s=${s.id} /></svg>
         <b>${s.nom}</b><span>${s.desc}</span><span class="min">${s.min} m² minimum</span></button>`)}</div>
     </main>
-    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${!choix || occupe} onClick=${() => agir("secteur", { secteur: choix })}>Valider mon secteur</button></div>
+    <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${!choix || occupe} onClick=${() => agir("secteur", { secteur: choix })}>${impose ? "C'est parti" : "Valider mon secteur"}</button></div>
   </div>`;
 }
 
@@ -193,8 +216,8 @@ function ChoixLocal({ jeu, locaux, choix, setChoix }) {
         <div class="h"><b>${l.rue}</b><span style="font-weight:700">${l.m2} m²</span></div>
         <div class="trois"><div><small>Pas-de-porte</small><b>${euros(l.pdp)}</b></div><div><small>Loyer</small><b>${euros(l.loyerMois)}/mois</b></div>
           <div><small>Passage</small><b class="passage">${"●".repeat(l.passage)}${"○".repeat(3 - l.passage)}</b></div></div>
-        ${(l.atout || l.defaut || emprunt || c === "gris") && html`<div class="j-tags">${!l.compatible ? html`<span class="tag moins">Ne convient pas à ton secteur</span>` : l.pris ? html`<span class="tag moins">Déjà pris</span>` : c === "gris" ? html`<span class="tag moins">Au-dessus de ton budget</span>` : null}
-          ${emprunt && html`<span class="tag emp">Emprunt nécessaire</span>`}${l.atout && html`<span class="tag plus">+ ${l.atout}</span>`}${l.defaut && html`<span class="tag moins">− ${l.defaut}</span>`}</div>`}
+        ${(l.atout || l.defaut || emprunt || l.reve || c === "gris") && html`<div class="j-tags">${!l.compatible ? html`<span class="tag moins">Ne convient pas à ton secteur</span>` : l.pris ? html`<span class="tag moins">Déjà pris</span>` : c === "gris" ? html`<span class="tag moins">Au-dessus de ton budget</span>` : null}
+          ${emprunt && html`<span class="tag emp">Emprunt nécessaire</span>`}${l.reve && html`<span class="tag reve">★ Le local de rêve</span>`}${l.atout && html`<span class="tag plus">+ ${l.atout}</span>`}${l.defaut && html`<span class="tag moins">− ${l.defaut}</span>`}</div>`}
       </div>`; })}</div>
     <div class="points-nav" role="img" aria-label=${"Local " + (index + 1) + " sur " + locaux.length}>${locaux.map((l, i) => html`<i class=${i === index ? "on" : ""}></i>`)}</div>`;
 }
@@ -326,7 +349,8 @@ const GAMMES_TXT = { entree: ["€", "Petit prix", "beaucoup de monde, petite ma
 const prixTxt = (n) => n >= 100 ? euros(n) : String(Math.round(n * 100) / 100).replace(".", ",") + " €";
 function Creation({ code, jeu }) {
   const est = jeu.estimations, s = jeu.moi.secteur;
-  const [f, setF] = useState(() => ({ enseigne: (IDEES[s] || ["Mon commerce"])[0], gamme: "milieu", prix: Math.round((est.gammes.milieu.bande[0] + est.gammes.milieu.bande[1]) / 2), salaries: Math.max(1, Math.min(est.maxSalaries, Math.round(est.gammes.milieu.capaciteLocal / Math.max(1, est.gammes.milieu.parSalarie) * .6))), emprunt: 0 }));
+  const g0 = est.gammes.milieu ? "milieu" : Object.keys(est.gammes)[0], e0 = est.gammes[g0];
+  const [f, setF] = useState(() => ({ enseigne: (IDEES[s] || ["Mon commerce"])[0], gamme: g0, prix: Math.round((e0.bande[0] + e0.bande[1]) / 2 / e0.pas) * e0.pas, salaries: Math.max(1, Math.min(est.maxSalaries, Math.round(e0.capaciteLocal / Math.max(1, e0.parSalarie) * .6))), emprunt: 0 }));
   const [emprunt, voirEmprunt] = useState(false);
   const [agir, occupe] = useAgir(code);
   if (jeu.maCreation) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Création" titre=${jeu.maCreation.enseigne} /><${Attente} jeu=${jeu} /></div>`;

@@ -1,6 +1,7 @@
 // Une année de jeu, son bilan, et la fin de partie.
 import { useState, useEffect } from "preact/hooks";
-import { html } from "../composants.js";
+import { html, toast } from "../composants.js";
+import { api } from "../api.js";
 import { Entete, Attente, Pastille, useAgir, euros, icSecteur, estimer, Jauge, Scene, ambianceSalle, objectif, nomLieu, NOMS_SECTEURS } from "./jeu.js";
 import { Vitrine, RueJoueurs, useCompteur } from "./vitrine.js";
 import { jouer } from "../son.js";
@@ -217,6 +218,7 @@ export function EcranFin({ jeu }) {
   if (f.vide || !bi) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre=${jeu.contexte.lieu.nom} titre="Partie arrêtée" chrono=${false} />
     <main class="contenu j-contenu"><div class="carte vide">La partie a été arrêtée avant la fin du premier exercice : pas de classement.</div>${arret}</main>
     <div class="pied"><div class="j-deux"><a class="btn btn-contour" href="#/accueil" style="text-decoration:none">Menu principal</a><a class="btn btn-plein" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div></div>`;
+  if (f.campagne) return html`<${FinCampagne} jeu=${jeu} />`;
   const v = bi.victoire;
   const podium = bi.classement;
   const max = Math.max(1, ...f.courbes.flatMap((c) => c.points.filter((x) => x !== null)));
@@ -238,5 +240,44 @@ export function EcranFin({ jeu }) {
         </svg><div class="j-legende">${f.courbes.map((c) => html`<span><i style=${"background:" + COUL[+c.id % COUL.length]}></i>${c.nom}</span>`)}</div></div></section>
     </main>
     <div class="pied"><div class="j-deux"><a class="btn btn-contour" href="#/accueil" style="text-decoration:none">Menu principal</a><a class="btn btn-plein" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div>
+  </div>`;
+}
+
+// ---------------- Fin d'un niveau de campagne : les étoiles au-dessus de la vitrine allumée ----------------
+const Etoile = ({ on, k, taille = 54 }) => html`<svg class=${"etoile-fin" + (on ? " on" : "")} style=${"animation-delay:" + (.4 + k * .45) + "s"} width=${taille} height=${taille} viewBox="-12 -12 24 24" aria-hidden="true">
+  <path d="M0 -10.5 L3.1 -3.6 L10.5 -3.2 L4.8 1.7 L6.6 9.2 L0 5.1 L-6.6 9.2 L-4.8 1.7 L-10.5 -3.2 L-3.1 -3.6 Z" fill=${on ? "#F2B134" : "#E2D8C6"} stroke="#1E1B2E" stroke-width="1.6" stroke-linejoin="round" /></svg>`;
+const enChiffre = (m, unite) => m == null ? "" : unite === "note" ? String(m.toFixed(2)).replace(".", ",") + " / 5" : euros(m);
+function FinCampagne({ jeu }) {
+  const c = jeu.fin.campagne, m = jeu.moi, bi = jeu.bilan;
+  const [occupe, setOccupe] = useState(false);
+  const rang = bi.classement.findIndex((p) => p.id === m.id) + 1;
+  const reussi = c.faites[0];
+  useEffect(() => { if (reussi) setTimeout(() => jouer("fanfare"), 300); }, []);
+  async function lancer(n) {
+    setOccupe(true);
+    try { const r = await api("/campagne/" + n + "/jouer", {}); location.hash = "#/partie/" + r.code; }
+    catch (e) { toast(e.message); setOccupe(false); }
+  }
+  const nb = c.faites.filter(Boolean).length;
+  return html`<div class="ecran fin-niveau">
+    <${Scene} jeu=${jeu} chrono=${false} nuit=${true} pilules=${html`<span class="pil">Niveau ${c.niveau} · ${c.titre}</span>`}>
+      <${Vitrine} secteur=${m.secteur} gamme=${m.gamme} enseigne=${m.enseigne} salaries=${m.salaries} m2=${m.local ? m.local.m2 : 60} nuit=${true} remplissage=${reussi ? .9 : .2} file=${reussi ? 3 : 0} innovations=${m.innovations} renov=${m.renov} humeur=${reussi ? "bien" : "mal"} hauteur=${270} /></${Scene}>
+    <main class="panneau">
+      <div class="etoiles-fin" role="img" aria-label=${nb + " étoile" + (nb > 1 ? "s" : "") + " sur 3 dans cette partie"}>${[0, 1, 2].map((k) => html`<${Etoile} on=${c.faites[k]} k=${k} taille=${k === 1 ? 74 : 58} />`)}</div>
+      <div class="etiq" style=${"text-align:center;color:" + (reussi ? "var(--vert)" : "#C8553D")}>${reussi ? "NIVEAU " + c.niveau + " RÉUSSI" : "NIVEAU " + c.niveau + " RATÉ"}</div>
+      <h2 class="gros" style="margin:2px 0 4px;text-align:center">${reussi ? (nb === 3 ? "Sans faute !" : nb + " étoile" + (nb > 1 ? "s" : "") + " sur 3") : "Faillite…"}</h2>
+      <p class="sous" style="margin:0 0 12px;text-align:center">${reussi ? "Tu finis " + rang + (rang === 1 ? "er" : "e") + " sur " + bi.classement.length + "." : "Ton commerce n'a pas tenu. Le niveau suivant reste fermé : retente ta chance."}
+        ${c.nouvelles > 0 ? html` <b style="color:#B07A00">+${c.nouvelles} étoile${c.nouvelles > 1 ? "s" : ""} gagnée${c.nouvelles > 1 ? "s" : ""}.</b>` : ""}</p>
+      <div class="conditions-fin">${c.textes.map((t, k) => { const fait = c.faites[k], avant = c.avant && c.avant[k];
+        return html`<div class=${"cond" + (fait ? " ok" : avant ? " avant" : "")}><span class="coche" aria-hidden="true">${fait || avant ? "★" : "☆"}</span>
+          <span style="flex:1">${t}${k === 2 && c.mesure != null ? html`<small>Cette partie : ${enChiffre(c.mesure, c.unite)}${c.record != null && c.record !== c.mesure ? " · record : " + enChiffre(c.record, c.unite) : ""}</small>` : ""}</span>
+          <span class="etat">${fait ? "fait" : avant ? "déjà gagnée" : "raté"}</span></div>`; })}</div>
+      <p class="aide-petite" style="margin-top:10px">Les étoiles gagnées restent acquises : pas besoin de tout réussir dans la même partie.</p>
+    </main>
+    <div class="pied"><div class="j-deux">
+      <button type="button" class="btn btn-contour" disabled=${occupe} onClick=${() => lancer(c.niveau)}>Rejouer</button>
+      ${c.suivant && c.debloque ? html`<button type="button" class="btn btn-plein" disabled=${occupe} onClick=${() => lancer(c.suivant)}>Niveau suivant</button>`
+        : html`<a class="btn btn-plein" href="#/campagne" style="text-decoration:none">La carte</a>`}
+    </div>${c.suivant && c.debloque ? html`<a class="lien-carte" href="#/campagne">Retour à la carte</a>` : null}</div>
   </div>`;
 }

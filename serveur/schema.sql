@@ -87,6 +87,9 @@ create table if not exists campagne (
   primary key (joueur_id, niveau)
 );
 
+-- Campagne : le détail des étoiles (lesquelles sont faites) et le record de l'objectif chiffré
+alter table campagne add column if not exists detail jsonb;
+
 -- Profil : photo (petite image carrée), victoires en classé, et le résumé de chaque partie terminée
 alter table joueurs add column if not exists photo bytea;
 alter table joueurs add column if not exists photo_v integer not null default 0;

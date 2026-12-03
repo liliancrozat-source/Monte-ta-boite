@@ -1,7 +1,10 @@
 // Onglet Campagne : la carte des niveaux, façon Candy Crush. Un chapitre tous les 10 niveaux, chacun avec son décor.
-// Les niveaux eux-mêmes arrivent plus tard : pour l'instant la carte, la fiche d'un niveau et la porte du chapitre 2.
+// Les étoiles gagnées restent acquises d'une partie à l'autre ; le chapitre 2 s'ouvre à 15 étoiles.
 import { useState, useEffect } from "preact/hooks";
-import { html, Barre } from "../composants.js";
+import { html, Barre, toast } from "../composants.js";
+import { api, enCache, mettreEnCache } from "../api.js";
+import { Glyphe, murDe } from "./vitrine.js";
+import { NOMS_SECTEURS } from "./jeu.js";
 
 const INK = "#1E1B2E";
 const etoile = (x, y, t, on, rot = 0) => {
@@ -45,9 +48,20 @@ function Noeud({ x, y, n, etat, choisir }) {
     <text x=${x} y=${y + 7} text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="20" fill=${INK}>${n}</text>${arcEtoiles(x, y, etat)}</g>`;
 }
 
-function Carte({ progres, choisir }) {
-  const etats = NIVEAUX.map((_, i) => progres[i + 1] !== undefined ? progres[i + 1] : i === Object.keys(progres).length ? "actuel" : "verrou");
-  const iActuel = Math.max(0, etats.indexOf("actuel"));
+// état de chaque nœud : nombre d'étoiles (niveau réussi), "actuel" (le prochain à jouer) ou "verrou"
+function etatsDe(progres) {
+  const e = []; let ouvert = true;
+  for (let n = 1; n <= NIVEAUX.length; n++) {
+    const p = progres[n];
+    if (p && p.etoiles > 0) e.push(p.etoiles);
+    else if (ouvert) { e.push("actuel"); ouvert = false; }
+    else e.push("verrou");
+  }
+  return e;
+}
+function Carte({ progres, choisir, seuil }) {
+  const etats = etatsDe(progres);
+  const iActuel = etats.indexOf("actuel") < 0 ? NIVEAUX.length - 1 : etats.indexOf("actuel");
   const pts = NIVEAUX;
   return html`<svg class="carte-campagne" viewBox=${"0 0 390 " + H} aria-hidden="true">
     <rect width="390" height=${H} fill="#EFE3CC" />
@@ -75,34 +89,64 @@ function Carte({ progres, choisir }) {
       <rect x="105" y="308" width="180" height="40" rx="10" fill="#2A9D8F" stroke=${INK} stroke-width="3" />
       <text x="195" y="324" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="10" fill="#DFF3EF" letter-spacing="1">CHAPITRE 2 · MARSEILLE</text>
       <text x="195" y="340" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="16" fill="#fff">Le Vieux-Port</text>
-      <g transform="translate(195 364)"><rect x="-66" y="-11" width="132" height="22" rx="11" fill=${INK} /><text y="5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="11.5" fill="#F2B134">20 ★ pour entrer</text></g></g>
+      <g transform="translate(195 364)"><rect x="-66" y="-11" width="132" height="22" rx="11" fill=${INK} /><text y="5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="11.5" fill="#F2B134">${seuil} ★ pour entrer</text></g></g>
     ${pts.map(([x, y], i) => html`<${Noeud} x=${x} y=${y} n=${i + 1} etat=${etats[i]} choisir=${choisir} />`)}
   </svg>`;
 }
 
-function FicheNiveau({ n, fermer }) {
+const DIFF = { facile: "Rivaux faciles", normal: "Rivaux normaux", difficile: "Rivaux coriaces" };
+const kE = (n) => n >= 1e6 ? String(n / 1e6).replace(".", ",") + " M€" : Math.round(n / 1000) + " k€";
+const enChiffre = (m, unite) => m == null ? "" : unite === "note" ? String(Number(m).toFixed(2)).replace(".", ",") + " / 5" : Math.round(m).toLocaleString("fr-FR") + " €";
+
+function FicheNiveau({ n, d, fermer }) {
+  const x = d.niveaux.find((y) => y.n === n), p = d.progres[n] || null, etat = etatsDe(d.progres)[n - 1];
+  const [occupe, setOccupe] = useState(false);
   useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  if (!x) return null;
+  const enCours = d.enCours[n];
+  async function jouer(nouvelle) {
+    setOccupe(true);
+    try { const r = await api("/campagne/" + n + "/jouer", nouvelle ? { nouvelle: true } : {}); location.hash = "#/partie/" + r.code; }
+    catch (e) { toast(e.message); setOccupe(false); }
+  }
+  const faites = p ? p.faites : [false, false, false];
+  const secteurs = x.secteurs || [];
   return html`<div class="voile" onClick=${fermer}></div>
     <div class="feuille" role="dialog" aria-modal="true" aria-label=${"Niveau " + n}><span class="poignee" aria-hidden="true"></span>
-      <div class="fiche-niv-h"><span class="num">${n}</span><div style="flex:1"><small>NIVEAU ${n} · LE MARAIS</small><h2>${n === 10 ? "Le grand final du Marais" : "Bientôt disponible"}</h2></div><button type="button" class="fermer" aria-label="Fermer" onClick=${fermer}>×</button></div>
-      <p class="feuille-sous" style="margin:0">Les niveaux de la campagne sont en préparation : chacun aura son histoire, ses conditions (secteur imposé ou au choix, durée, budget de départ) et ses 3 étoiles à gagner.</p>
-      <div class="etoiles-niv"><div class="etiq">TES ÉTOILES</div>
-        ${["Finir le niveau sans faillite", "Un objectif propre au niveau", "Un défi encore plus dur"].map((t) => html`<div class="l"><span aria-hidden="true">☆</span>${t}</div>`)}</div>
-      <button type="button" class="btn btn-plein btn-large" disabled>Bientôt</button>
+      <div class="fiche-niv-h"><span class=${"num" + (x.boss ? " boss" : "")}>${n}</span><div style="flex:1;min-width:0"><small>NIVEAU ${n} · LE MARAIS</small><h2>${x.titre}</h2></div><button type="button" class="fermer" aria-label="Fermer" onClick=${fermer}>×</button></div>
+      <p class="feuille-sous" style="margin:0 0 12px">${x.histoire}</p>
+      <div class="tuiles-niv">
+        <div><small>SECTEUR</small>${secteurs.length === 1 ? html`<span class="secteur-niv"><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><rect x="-11" y="-11" width="22" height="22" rx="6" fill=${murDe(secteurs[0])} /><${Glyphe} s=${secteurs[0]} e=${.5} /></svg><b>${NOMS_SECTEURS[secteurs[0]] || secteurs[0]}</b></span>`
+          : html`<b>Au choix</b><span>${secteurs.length ? secteurs.length + " possibles" : "tous les secteurs"}</span>`}${x.gamme ? html`<span>gamme ${x.gamme} imposée</span>` : null}</div>
+        <div><small>DURÉE</small><b>${x.duree} années</b><span>${x.nbBots} ${x.nbBots > 1 ? "rivaux" : "rival"} · ${(DIFF[x.difficulte] || "").split(" ")[1]}</span></div>
+        <div><small>DÉPART</small><b>${kE(x.budget)}</b><span>${x.banque === "genereuse" ? "banque généreuse" : x.banque === "frileuse" ? "banque frileuse" : "banque classique"}</span></div>
+      </div>
+      ${x.coups && html`<div class="alerte-niv">Coups bas autorisés dans ce niveau.</div>`}
+      <div class="etoiles-niv"><div class="etiq">TES ÉTOILES · ${faites.filter(Boolean).length} / 3</div>
+        ${x.etoiles.map((t, k) => html`<div class=${"l" + (faites[k] ? " fait" : "")}><span aria-hidden="true">${faites[k] ? "★" : "☆"}</span><span style="flex:1">${t}${k === 2 && p && p.record != null ? html`<small> · ton record : ${enChiffre(p.record, x.unite)}</small>` : null}</span>${faites[k] ? html`<em>fait</em>` : null}</div>`)}</div>
+      ${etat === "verrou" ? html`<button type="button" class="btn btn-plein btn-large" disabled>Finis d'abord le niveau ${n - 1}</button>`
+        : enCours ? html`<button type="button" class="btn btn-plein btn-large" disabled=${occupe} onClick=${() => jouer(false)}>Reprendre ma partie</button>
+          <button type="button" class="lien-mod" style="display:block;margin:10px auto 0" disabled=${occupe} onClick=${() => jouer(true)}>Abandonner et recommencer</button>`
+        : html`<button type="button" class="btn btn-plein btn-large" disabled=${occupe} onClick=${() => jouer(false)}>${p && p.etoiles > 0 ? "Rejouer" : "Jouer"}</button>`}
     </div>`;
 }
 
 export function Campagne() {
+  const [d, setD] = useState(() => enCache("campagne"));
   const [fiche, setFiche] = useState(null);
-  const progres = {}; // niveau → étoiles ; vide tant que les niveaux ne sont pas jouables
-  const etoiles = Object.values(progres).reduce((a, b) => a + b, 0);
+  useEffect(() => { api("/campagne").then((r) => setD(mettreEnCache("campagne", r))).catch((e) => toast(e.message)); }, []);
+  const progres = d ? d.progres : {};
+  const etoiles = Object.values(progres).reduce((a, b) => a + b.etoiles, 0);
+  const seuil = d ? d.seuilChapitre2 : 15;
+  const etats = etatsDe(progres), suivant = etats.indexOf("actuel") + 1;
   useEffect(() => { const el = document.querySelector(".carte-campagne"); if (el) el.scrollIntoView({ block: "end" }); scrollTo(0, document.body.scrollHeight); }, []);
   return html`<div class="ecran campagne2">
     <div class="chap-entete"><div class="l1"><div style="flex:1"><small>CHAPITRE 1 · PARIS</small><b>Le Marais</b></div><span class="et">${etoiles}<span> / 30</span> <i>★</i></span></div>
-      <div class="jauge-et"><i style=${"width:" + Math.round(etoiles / 30 * 100) + "%"}></i></div></div>
-    <${Carte} progres=${progres} choisir=${setFiche} />
-    <div class="pied pied-campagne"><button type="button" class="btn btn-plein btn-large" onClick=${() => setFiche(Object.keys(progres).length + 1)}>Niveau ${Object.keys(progres).length + 1} · Jouer</button></div>
-    ${fiche && html`<${FicheNiveau} n=${fiche} fermer=${() => setFiche(null)} />`}
+      <div class="jauge-et"><i style=${"width:" + Math.round(etoiles / 30 * 100) + "%"}></i><b class="cran" style=${"left:" + Math.round(seuil / 30 * 100) + "%"} title=${seuil + " étoiles pour le chapitre 2"}></b></div></div>
+    <${Carte} progres=${progres} choisir=${(n) => d && setFiche(n)} seuil=${seuil} />
+    <div class="pied pied-campagne">${suivant > 0 ? html`<button type="button" class="btn btn-plein btn-large" disabled=${!d} onClick=${() => setFiche(suivant)}>Niveau ${suivant} · ${d && d.enCours[suivant] ? "Reprendre" : "Jouer"}</button>`
+      : html`<div class="chap-fini">${etoiles >= seuil ? "Chapitre 1 bouclé ! Le Vieux-Port arrive bientôt." : "Chapitre 1 fini. Encore " + (seuil - etoiles) + " ★ pour ouvrir le Vieux-Port."}</div>`}</div>
+    ${fiche && d && html`<${FicheNiveau} n=${fiche} d=${d} fermer=${() => setFiche(null)} />`}
     <${Barre} actif="campagne" />
   </div>`;
 }

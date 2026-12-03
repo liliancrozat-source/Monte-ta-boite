@@ -11,20 +11,25 @@ const mult = (...v) => v.reduce((a, b) => a * (b === undefined ? 1 : b), 1);
 
 // ================= Lancement =================
 
-// options : { duree, region: "paris" | "france", classe, victoire? }
+// options : { duree, region: "paris" | "france", classe, victoire?, contexte?: { lieu, regle, climat, banque, budget, victoire }, profils?: { id: profil } }
 function creerPartie(graine, joueurs, options = {}) {
   const h = flux(graine, "contexte");
   const region = options.region || "paris";
-  const lieu = h.choisir(region === "paris" ? D.LIEUX_PARIS : Object.keys(D.LIEUX));
+  const force = options.contexte || {}; // campagne : contexte imposé par le niveau
+  // on tire toujours tout, dans le même ordre, puis on remplace ce qui est imposé
+  const lieuTire = h.choisir(region === "paris" ? D.LIEUX_PARIS : Object.keys(D.LIEUX));
+  const lieu = force.lieu || lieuTire;
   const victoiresPossibles = Object.keys(D.VICTOIRES).filter((v) => !options.classe || D.VICTOIRES[v].classe);
-  const budget = h.choisir(D.BUDGETS);
+  const budgetTire = h.choisir(D.BUDGETS);
+  const budget = force.budget ? D.BUDGETS.find((b) => b.montant === force.budget) : budgetTire;
+  const regle = h.choisir(D.REGLES).id, climat = h.choisir(D.CLIMATS).id, banque = h.choisir(D.BANQUES).id;
   const contexte = {
     lieu,
-    regle: h.choisir(D.REGLES).id,
-    climat: h.choisir(D.CLIMATS).id,
-    banque: h.choisir(D.BANQUES).id,
+    regle: force.regle || regle,
+    climat: force.climat || climat,
+    banque: force.banque || banque,
     budget: budget.montant,
-    victoire: options.victoire || h.choisir(victoiresPossibles),
+    victoire: force.victoire || options.victoire || h.choisir(victoiresPossibles),
     gouts: {},
   };
   // la demande par secteur garde le caractère du quartier, mais varie à chaque partie
@@ -40,7 +45,8 @@ function creerPartie(graine, joueurs, options = {}) {
   };
   for (const s of Object.keys(contexte.gouts)) etat.tendances[s] = 1;
   joueurs.forEach((j, i) => {
-    const p = profils[i % profils.length];
+    const impose = options.profils && options.profils[j.id] && D.PROFILS.find((x) => x.id === options.profils[j.id]);
+    const p = impose || profils[i % profils.length];
     const treso = arrondi(budget.montant * (p.effets.treso || 1), 1000);
     etat.joueurs[j.id] = {
       id: j.id, nom: j.nom, bot: !!j.bot, profil: p.id,

@@ -8,6 +8,7 @@ const M = require("./moteur");
 const X = require("./exercice");
 const C = require("./contenu");
 const B = require("./bots");
+const CAMP = require("./campagne");
 
 const DUREES = { lancement: 155000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
 const DESC_SECTEURS = {
@@ -27,11 +28,30 @@ const bots = (etat) => ids(etat).filter((id) => etat.joueurs[id].bot);
 // ======================= Démarrage =======================
 // participants : [{ id, nom, bot }] ; reglages : { exercices, coups, region, difficulte }
 function demarrer(graine, participants, reglages, now) {
-  const etat = M.creerPartie(graine, participants, { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris", classe: !!reglages.classe });
-  etat.difficulte = reglages.difficulte || "normal";
+  const niv = reglages.campagne ? CAMP.niveau(reglages.campagne) : null;
+  const humain = participants.find((p) => !p.bot);
+  const options = niv ? { ...CAMP.optionsMoteur(niv), profils: niv.profil && humain ? { [humain.id]: niv.profil } : undefined }
+    : { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris", classe: !!reglages.classe };
+  const etat = M.creerPartie(graine, participants, options);
+  etat.difficulte = niv ? niv.difficulte : reglages.difficulte || "normal";
   etat.deroule = { phase: "secteur", fin: now + DUREES.lancement, prets: {}, choix: {}, attribution: {}, file: [], perdants: [], creations: {}, decisions: {}, tour: 0 };
-  for (const id of bots(etat)) etat.joueurs[id].secteur = B.choisirSecteur(etat, etat.joueurs[id]);
+  if (niv) {
+    etat.campagne = niv.n;
+    // les bots du niveau, dans l'ordre : secteur et style imposés s'il y en a
+    bots(etat).forEach((id, k) => {
+      const spec = niv.bots[k] || {}, j = etat.joueurs[id];
+      if (spec.style) j.perso = { style: spec.style, second: spec.style, intensite: spec.intensite || 1 };
+      if (spec.secteur) j.secteur = spec.secteur;
+    });
+  }
+  for (const id of bots(etat)) if (!etat.joueurs[id].secteur) etat.joueurs[id].secteur = B.choisirSecteur(etat, etat.joueurs[id]);
   return etat;
+}
+const niveauDe = (etat) => etat.campagne ? CAMP.niveau(etat.campagne) : null;
+// secteurs proposés à un humain (tous ceux du quartier, ou ceux du niveau de campagne)
+function secteursPermis(etat) {
+  const n = niveauDe(etat), tous = D.secteursDuLieu(etat.contexte.lieu);
+  return n && n.secteurs ? tous.filter((s) => n.secteurs.includes(s)) : tous;
 }
 
 // ======================= Actions des joueurs =======================
@@ -41,7 +61,7 @@ function agir(etat, id, type, data = {}, now) {
   switch (type) {
     case "secteur": {
       if (d.phase !== "secteur") refuser("Le choix du secteur est terminé.");
-      if (!D.secteursDuLieu(etat.contexte.lieu).includes(data.secteur)) refuser("Secteur inconnu.");
+      if (!secteursPermis(etat).includes(data.secteur)) refuser("Ce secteur n'est pas proposé ici.");
       j.secteur = data.secteur; return;
     }
     case "local": {
@@ -72,6 +92,7 @@ function agir(etat, id, type, data = {}, now) {
       if (d.phase !== "creation") refuser("La création est terminée.");
       const s = D.SECTEURS[j.secteur];
       if (!s.bandes[data.gamme]) refuser("Gamme inconnue.");
+      if (niveauDe(etat) && niveauDe(etat).gamme && data.gamme !== niveauDe(etat).gamme) refuser("Dans ce niveau, la gamme est imposée.");
       d.creations[id] = { enseigne: String(data.enseigne || "").trim().slice(0, 30) || s.nom, gamme: data.gamme, prix: +data.prix, salaries: +data.salaries, emprunt: Math.max(0, +data.emprunt || 0) };
       return;
     }
@@ -118,7 +139,7 @@ function nettoyerDecisions(etat, id, x) {
   const r = { prix: +x.prix, salaries: Math.round(+x.salaries), action: typeof x.action === "string" ? x.action : "rien", moment: x.moment, affaire: x.affaire };
   if (!isFinite(r.prix)) delete r.prix;
   if (!isFinite(r.salaries)) delete r.salaries;
-  if (D.SECTEURS[j.secteur].bandes[x.gamme]) r.gamme = x.gamme;
+  if (D.SECTEURS[j.secteur].bandes[x.gamme] && !(niveauDe(etat) && niveauDe(etat).gamme)) r.gamme = x.gamme;
   if (+x.emprunt > 0) r.emprunt = Math.min(+x.emprunt, j.pretMax);
   if (Number.isInteger(x.demenage) && prep.offres[x.demenage]) r.demenage = x.demenage;
   if (x.innovation && prep.innovations.some((i) => i.id === x.innovation)) r.innovation = x.innovation;
@@ -188,8 +209,9 @@ function etape(etat, now) {
   switch (d.phase) {
     case "secteur": {
       if (tous.every((id) => etat.joueurs[id].secteur) || expire) {
-        for (const id of tous) if (!etat.joueurs[id].secteur) etat.joueurs[id].secteur = flux(etat.graine, "auto-secteur", id).choisir(D.secteursDuLieu(etat.contexte.lieu).filter((s) => s !== "boite"));
+        for (const id of tous) if (!etat.joueurs[id].secteur) { const ps = secteursPermis(etat); etat.joueurs[id].secteur = flux(etat.graine, "auto-secteur", id).choisir(ps.length > 1 ? ps.filter((s) => s !== "boite") : ps); }
         M.genererLocaux(etat);
+        if (niveauDe(etat) && niveauDe(etat).reve) localDeReve(etat);
         for (const id of bots(etat)) d.choix[id] = B.choisirLocal(etat, etat.joueurs[id], etat.locaux);
         d.phase = "local"; return "encore";
       }
@@ -263,7 +285,7 @@ function etape(etat, now) {
       for (const id of tous) {
         const j = etat.joueurs[id];
         let c = d.creations[id];
-        if (!c) { const s = D.SECTEURS[j.secteur]; j.gamme = "milieu"; j.prix = s.bandes.milieu[0]; j.salaries = 1; c = { enseigne: s.nom, gamme: "milieu", ...regler(etat, j) }; }
+        if (!c) { const s = D.SECTEURS[j.secteur], g = (niveauDe(etat) && niveauDe(etat).gamme) || "milieu"; j.gamme = g; j.prix = s.bandes[g][0]; j.salaries = 1; c = { enseigne: s.nom, gamme: g, ...regler(etat, j) }; }
         M.creerCommerce(etat, id, c);
       }
       return debuterAnnee(etat, now);
@@ -284,6 +306,15 @@ function etape(etat, now) {
     case "fin": return null;
   }
   return null;
+}
+// Niveau « local de rêve » : le meilleur local devient un 140 m² d'angle, sans défaut, le plus cher de la liste.
+function localDeReve(etat) {
+  const l = etat.locaux.slice().sort((a, b) => b.score - a.score)[0];
+  const max = Math.max(...etat.locaux.map((x) => x.pdp));
+  const lieu = D.LIEUX[etat.contexte.lieu];
+  Object.assign(l, { m2: 140, passage: 3, atout: "angle", defaut: null, loyerMois: Math.round(140 * lieu.loyer * 1.3 / 50) * 50, pdp: max + Math.round(etat.contexte.budget * .1 / 1000) * 1000 });
+  l.rue = l.rue.split(" ")[0] + " rue des Francs-Bourgeois";
+  etat.reve = l.id;
 }
 function versRepli(etat, now) {
   const d = etat.deroule;
@@ -370,13 +401,14 @@ function vue(etat, id, now) {
       ...(etat.annee > 0 || d.phase === "annee" ? { enseigne: o.enseigne, gamme: o.gamme, note: Math.round(o.note * 10) / 10, salaries: o.salaries } : {}),
     }; }),
   };
-  if (d.phase === "secteur") v.secteurs = D.secteursDuLieu(ctx.lieu).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min }));
+  if (etat.campagne) { const n = niveauDe(etat); v.campagne = { niveau: n.n, titre: n.titre, tuto: !!n.tuto, gamme: n.gamme || null, secteurs: n.secteurs, reve: etat.reve ?? null }; }
+  if (d.phase === "secteur") v.secteurs = secteursPermis(etat).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min }));
   if (["local", "attribution", "enchere", "repli"].includes(d.phase)) {
     v.locaux = etat.locaux.map((l) => ({ id: l.id, rue: l.rue, m2: l.m2, passage: l.passage, loyerMois: l.loyerMois, pdp: l.pdp,
       atout: l.atout && M.ATOUTS.find((a) => a.id === l.atout).nom, defaut: l.defaut && M.DEFAUTS.find((x) => x.id === l.defaut).nom,
       compatible: j.secteur ? M.compatible(l, j.secteur) : true, pris: localPris(etat, l.id),
       choisiPar: ["attribution", "enchere", "repli"].includes(d.phase) ? ids(etat).filter((k) => d.choix[k] === l.id) : undefined,
-      attribueA: d.attribution[l.id] }));
+      attribueA: d.attribution[l.id], reve: etat.reve === l.id || undefined }));
     v.monChoix = d.choix[id];
     v.secteurMin = j.secteur ? D.SECTEURS[j.secteur].min : null;
     v.file = d.file; v.perdants = d.perdants; v.auto = (d.auto || []).includes(id);
@@ -386,7 +418,7 @@ function vue(etat, id, now) {
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
   if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; }
   if (d.phase === "bilan" || d.phase === "fin") v.bilan = vueBilan(etat, id);
-  if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; }
+  if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.campagneRes) v.fin.campagne = etat.campagneRes; }
   return v;
 }
 
@@ -401,7 +433,9 @@ function jaugesLieu(l) {
 function estimations(etat, j) {
   const s = D.SECTEURS[j.secteur], res = {};
   const precis = M.profilDe(j).effets.etudePrecise, connu = etat.annee >= 1;
+  const imposee = niveauDe(etat) && niveauDe(etat).gamme;
   for (const g of Object.keys(s.bandes)) {
+    if (imposee && g !== imposee) continue;
     const b = s.bandes[g], points = [];
     const pas = b[1] - b[0] > 40 ? 5 : b[1] - b[0] > 10 ? 1 : .5;
     // Étude de marché imprécise : une fourchette, décalée d'une erreur secrète (son milieu ne donne pas la vraie demande).

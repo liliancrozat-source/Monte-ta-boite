@@ -67,6 +67,29 @@ async function verrouiller(sql, code) {
 }
 const placeLibre = (parts) => { const prises = new Set(parts.map((x) => x.place)); let i = 0; while (prises.has(i)) i++; return i; };
 
+// Partie solo lancée tout de suite, sans salle d'attente (campagne) : le joueur, ses bots, et c'est parti.
+async function creerEtLancer(joueurId, reglages, nbBots) {
+  let code = null;
+  for (let essai = 0; essai < 20 && !code; essai++) {
+    const c = nouveauCode();
+    try {
+      await transaction(async (sql) => {
+        const p = (await sql("insert into parties (code, hote_id, reglages) values ($1, $2, $3) returning *", [c, joueurId, reglages])).rows[0];
+        await sql("insert into participants (partie_id, place, joueur_id) values ($1, 0, $2)", [p.id, joueurId]);
+        const noms = NOMS_BOTS.slice().sort(() => crypto.randomInt(3) - 1).slice(0, nbBots);
+        for (const [k, nom] of noms.entries()) await sql("insert into participants (partie_id, place, bot_nom) values ($1, $2, $3)", [p.id, k + 1, nom]);
+        const complets = (await sql(`select pa.place, pa.bot_nom, j.pseudo from participants pa left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
+        await direct.lancer(sql, p, complets);
+        await sql("update parties set etat = 'en_cours', lance_le = now(), maj_le = now() where id = $1", [p.id]);
+      });
+      code = c;
+    } catch (e) { if (e.code !== "23505") throw e; }
+  }
+  if (!code) throw new ErreurJeu(503, "Réessaie dans un instant.");
+  await direct.apresLancement(code);
+  return code;
+}
+
 function routes() {
   const r = express.Router();
   r.use(exigerConnexion);
@@ -230,4 +253,4 @@ function routes() {
   return r;
 }
 
-module.exports = { routes, vue, brancherPrevenir, nettoyerCode };
+module.exports = { routes, vue, brancherPrevenir, nettoyerCode, creerEtLancer, ErreurJeu, LACHEE };
