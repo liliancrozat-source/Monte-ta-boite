@@ -1016,4 +1016,3 @@ html[data-theme="sombre"] :is(.j-tags .moins, .j-risque.haut, .elo-fin.neg) { ba
 html[data-theme="sombre"] :is(.j-tags .emp, .j-auto) { background: #3A2F14; color: #FFD27A; }
 html[data-theme="sombre"] :is(.segments, .jauge-et, .saisie-code .ok:disabled) { background: #2E2A47; }
 html[data-theme="sombre"] .segments button[aria-selected="true"] { background: var(--carte); color: var(--encre); }
-html[data-theme="sombre"] .carte-campagne { filter: brightness(.72) saturate(.85); }
