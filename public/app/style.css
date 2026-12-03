@@ -735,3 +735,12 @@ html:has(.classement2), html:has(.campagne2) { --fond-haut: var(--papier); }
 .etoiles-niv .l span { color: var(--or); font-size: 20px; }
 @media (prefers-reduced-motion: reduce) { .carte-campagne .halo { animation: none; } }
 .pied .j-deux .btn { white-space: nowrap; font-size: 16px; padding: 0 8px; }
+
+.blason-btn { background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--sur-nuit-2); font-size: 11px; font-weight: 700; }
+.lien-ligues { background: none; border: 0; padding: 0; color: var(--or); font-weight: 700; text-decoration: underline; font-size: 12px; }
+.liste-ligues { display: flex; flex-direction: column; gap: 8px; }
+.ligue-l { display: flex; align-items: center; gap: 12px; background: #fff; border: 2px solid var(--trait); border-radius: 14px; padding: 10px 12px; }
+.ligue-l.ici { background: #FFF4D6; border: 3px solid var(--nuit); box-shadow: 4px 4px 0 var(--nuit); }
+.ligue-l b { display: block; font-family: var(--titre); font-weight: 800; font-size: 18px; }
+.ligue-l span { font-size: 13px; color: var(--encre-2); }
+.ligue-l .tu-es { background: var(--nuit); color: var(--or); font-weight: 800; font-size: 12px; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }

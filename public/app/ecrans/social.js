@@ -82,13 +82,28 @@ export function ChoixAmis({ choisis, setChoisis, max = 5 }) {
       <span class="coche" aria-hidden="true">${on ? "✓" : ""}</span></button>`; })}</div>`;
 }
 
+// ---------- Les ligues et leurs paliers ----------
+function FeuilleLigues({ elo, fermer }) {
+  useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  const moi = ligueDe(elo).nom;
+  return html`<div class="voile" onClick=${fermer}></div>
+    <div class="feuille" role="dialog" aria-modal="true" aria-label="Les ligues"><span class="poignee" aria-hidden="true"></span>
+      <div class="feuille-h"><h2>Les ligues</h2><button type="button" class="fermer" aria-label="Fermer" onClick=${fermer}>×</button></div>
+      <p class="feuille-sous">Tout le monde démarre à 1 000 elo. Tu gagnes ou perds des points à chaque partie classée.</p>
+      <div class="liste-ligues">${LIGUES.slice().reverse().map(([nom, min, c], i, l) => { const max = i > 0 ? l[i - 1][1] - 1 : null, ici = nom === moi;
+        return html`<div class=${"ligue-l" + (ici ? " ici" : "")}><${Blason} elo=${min} taille=${44} />
+          <div style="flex:1"><b>${nom}</b><span>${max === null ? min.toLocaleString("fr-FR") + " elo et plus" : min === 0 ? "Moins de " + (max + 1).toLocaleString("fr-FR") + " elo" : min.toLocaleString("fr-FR") + " à " + max.toLocaleString("fr-FR") + " elo"}</span></div>
+          ${ici && html`<span class="tu-es">Tu es ici · ${elo}</span>`}</div>`; })}</div>
+    </div>`;
+}
+
 // ---------- L'onglet Classement ----------
-function CarteMoi({ m }) {
+function CarteMoi({ m, voirLigues }) {
   const l = ligueDe(m.elo);
-  return html`<div class="carte-moi"><${Blason} elo=${m.elo} taille=${58} />
+  return html`<div class="carte-moi"><button type="button" class="blason-btn" onClick=${voirLigues} aria-label="Voir les ligues"><${Blason} elo=${m.elo} taille=${58} /><span>Ligues</span></button>
     <div style="flex:1;min-width:0"><small>LIGUE ${l.nom.toUpperCase()}</small><div class="elo">${m.elo} <span>elo</span></div>
       <div class="barre-ligue"><i style=${`width:${Math.round(l.part * 100)}%;background:${l.c}`}></i></div>
-      <span class="aide">${l.suivante ? `Il te manque ${l.manque} points pour passer ${l.suivante}` : "Tu es au sommet !"}</span></div>
+      <span class="aide">${l.suivante ? `Il te manque ${l.manque} points pour passer ${l.suivante}` : "Tu es au sommet !"} · <button type="button" class="lien-ligues" onClick=${voirLigues}>voir les ligues</button></span></div>
     <div class="rangs"><span>Mondial</span><b>${m.rangMondial ? "#" + m.rangMondial : "–"}</b><span>Amis</span><b>${m.rangAmis === 1 ? "1er" : m.rangAmis + "e"}</b></div></div>`;
 }
 function Ligne({ rang, j, moi, valeur, sous, delta }) {
@@ -103,6 +118,7 @@ export function Classement({ joueur }) {
   const [d, setD] = useState(null);
   const [vue, setVue] = useState("mondial");
   const [feuille, setFeuille] = useState(false);
+  const [ligues, setLigues] = useState(false);
   const [nbAmis, setNbAmis] = useState(null);
   const charger = () => { api("/classement").then(setD).catch((e) => toast(e.message)); api("/amis").then((r) => setNbAmis({ n: r.amis.length, d: r.recues.length })).catch(() => {}); };
   useEffect(charger, []);
@@ -126,10 +142,11 @@ export function Classement({ joueur }) {
     <main class="contenu" style="gap:12px">
       <div class="cl-haut"><div><small>TON NIVEAU</small><h1>Classement</h1></div>
         <button type="button" class="btn-amis" onClick=${() => setFeuille(true)}>👥 Mes amis${nbAmis ? " · " + nbAmis.n : ""}${nbAmis && nbAmis.d ? html`<span class="pastille-notif">${nbAmis.d}</span>` : ""}</button></div>
-      ${d ? html`<${CarteMoi} m=${d.moi} />` : html`<div class="carte vide">Chargement…</div>`}
+      ${d ? html`<${CarteMoi} m=${d.moi} voirLigues=${() => setLigues(true)} />` : html`<div class="carte vide">Chargement…</div>`}
       <div class="segments" role="tablist">${[["mondial", "Mondial"], ["amis", "Amis"], ["campagne", "Campagne"]].map(([k, n]) => html`<button type="button" role="tab" aria-selected=${vue === k} onClick=${() => setVue(k)}>${n}</button>`)}</div>
       <div class="liste-cl">${liste}</div>
     </main>
+    ${ligues && d && html`<${FeuilleLigues} elo=${d.moi.elo} fermer=${() => setLigues(false)} />`}
     ${feuille && html`<${FeuilleAmis} moi=${joueur} fermer=${() => { setFeuille(false); charger(); }} change=${charger} />`}
     <${Barre} actif="classement" />
   </div>`;
