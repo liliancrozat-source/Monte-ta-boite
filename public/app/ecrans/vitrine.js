@@ -218,3 +218,28 @@ export function RueEnchere({ joueurs, hauteur = 350 }) {
       </g>`; })}
   </svg>`;
 }
+
+// La petite rue de l'accueil : ta vitrine au milieu (celle de ta dernière partie), ou un local « à louer »
+export function RueAccueil({ vitrine, nuit = false, hauteur = 190 }) {
+  const ciel = nuit ? "#2B2850" : "#BFE0F0", sol = nuit ? "#3A3550" : "#D9CFC1", vit = nuit ? "#FFD27A" : "#FFE7B8", s = hauteur - 24;
+  const boutique = (x, w, hh, mur, store, nom, fs, moi) => { const y = s - hh; return html`<g>
+    <rect x=${x} y=${y} width=${w} height=${hh} fill=${mur} />
+    <g fill=${nuit ? "#4A4468" : "#7AA6BF"}><rect x=${x + w * .22 - 9} y=${y + 12} width="18" height="22" rx="2" /><rect x=${x + w * .72 - 9} y=${y + 12} width="18" height="22" rx="2" /></g>
+    ${nom === null ? html`<rect x=${x + 10} y=${s - 76} width=${w - 20} height="18" rx="3" fill="#fff" stroke=${BRIQUE} stroke-width="2" /><text x=${x + w / 2} y=${s - 63} text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="11" fill=${BRIQUE}>À LOUER</text>`
+      : html`<rect x=${x + 10} y=${s - 76} width=${w - 20} height="18" rx="3" fill=${ENCRE} /><text x=${x + w / 2} y=${s - 63.5} text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size=${fs} fill=${moi ? JAUNE : CREME}>${nom.toUpperCase().slice(0, 18)}</text>`}
+    ${nom !== null && html`<path d=${`M${x + 4} ${s - 56} h${w - 8} l-6 14 h${-(w - 20)}z`} fill=${store} />`}
+    <rect x=${x + 12} y=${s - 40} width=${w * .6} height="40" fill=${nom === null ? "#8E889A" : vit} stroke=${ENCRE} stroke-width="3" />
+    ${nom === null && html`<path d=${`M${x + 12} ${s - 40} l${w * .6} 40 M${x + 12 + w * .6} ${s - 40} l${-w * .6} 40`} stroke="#6E6880" stroke-width="2" />`}
+    ${moi && nom !== null && html`<${Glyphe} s=${vitrine.secteur} x=${x + 12 + w * .3} y=${s - 20} e=${.7} />`}
+    <rect x=${x + w * .6 + 18} y=${s - 44} width=${w - w * .6 - 30} height="44" fill=${ENCRE} /></g>`; };
+  const g = vitrine && vitrine.gamme, store = g === "entree" ? SARCELLE : g === "premium" ? ENCRE : BRIQUE;
+  return html`<svg class="rue-accueil" viewBox=${"0 0 390 " + hauteur} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <rect width="390" height=${hauteur} fill=${ciel} />
+    ${nuit ? html`<circle cx="330" cy="46" r="16" fill="#F4EBD0" /><circle cx="323" cy="41" r="15" fill=${ciel} />` : html`<circle cx="330" cy="50" r="22" fill="#FFD166" />`}
+    ${boutique(0, 110, 120, "#9EB89A", SARCELLE, "La Fourchette", 8.5)}
+    ${boutique(118, 154, 150, vitrine ? murDe(vitrine.secteur) : "#E8C9A0", store, vitrine ? (vitrine.enseigne || "Ton commerce") : null, 10, true)}
+    ${boutique(280, 110, 110, "#C9A3B4", "#E07A5F", "Fil Rouge", 8.5)}
+    <g><circle cx="110" cy=${s - 18} r="5" fill="#F4C7A1" /><rect x="104" y=${s - 12} width="12" height="18" rx="4" fill="#3D5A80" /><circle cx="268" cy=${s - 18} r="5" fill="#F4C7A1" /><rect x="262" y=${s - 12} width="12" height="18" rx="4" fill="#E07A5F" /></g>
+    <rect x="0" y=${s} width="390" height="24" fill=${sol} />
+  </svg>`;
+}

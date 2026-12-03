@@ -6,7 +6,7 @@ import { api } from "./api.js";
 import { Connexion } from "./ecrans/connexion.js";
 import { Accueil } from "./ecrans/accueil.js";
 import { Profil } from "./ecrans/profil.js";
-import { Parties, Regles } from "./ecrans/autres.js";
+import { Parties, Regles, Campagne, Classement } from "./ecrans/autres.js";
 import { Creer } from "./ecrans/creer.js";
 import { Rejoindre } from "./ecrans/rejoindre.js";
 import { Partie } from "./ecrans/partie.js";
@@ -78,6 +78,8 @@ function Appli() {
   const ecran = r === "profil" ? html`<${Profil} ...${p} />`
     : r === "parties" ? html`<${Parties} ...${p} />`
     : r === "regles" ? html`<${Regles} ...${p} />`
+    : r === "campagne" ? html`<${Campagne} ...${p} />`
+    : r === "classement" ? html`<${Classement} ...${p} />`
     : r === "creer" ? html`<${Creer} ...${p} />`
     : r === "rejoindre" ? html`<${Rejoindre} ...${p} />`
     : r === "partie" && route.arg ? html`<${Partie} ...${p} code=${route.arg.toUpperCase()} key=${route.arg} />`

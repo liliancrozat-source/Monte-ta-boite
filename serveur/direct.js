@@ -90,6 +90,16 @@ async function vueJeu(code, joueurId) {
   return place === undefined ? null : R.vue(P.etat, place, Date.now());
 }
 
+// Résumé pour l'accueil (parties en cours en mémoire, ou terminées relues en base)
+async function resumeJeu(code, joueurId) {
+  let P = parties.get(code) || await charger(code).catch(() => null);
+  if (P) { const place = P.places[String(joueurId)]; return place === undefined ? null : R.resume(P.etat, place, Date.now()); }
+  const t = (await q("select p.id, p.jeu from parties p where p.code = $1 and p.etat = 'terminee' order by id desc limit 1", [code])).rows[0];
+  if (!t || !t.jeu || !t.jeu.deroule) return null;
+  const pl = (await q("select place from participants where partie_id = $1 and joueur_id = $2", [t.id, joueurId])).rows[0];
+  return pl ? R.resume(t.jeu, String(pl.place), Date.now()) : null;
+}
+
 // Au démarrage du serveur : reprendre les parties en cours.
 async function reprendre() {
   const r = await q("select code from parties where etat = 'en_cours' and jeu ? 'deroule'");
@@ -97,4 +107,4 @@ async function reprendre() {
   if (r.rows.length) console.log(r.rows.length + " partie(s) reprise(s)");
 }
 
-module.exports = { lancer, apresLancement, agir, vueJeu, reprendre, brancherPrevenir, ErreurAction: R.ErreurAction };
+module.exports = { resumeJeu, lancer, apresLancement, agir, vueJeu, reprendre, brancherPrevenir, ErreurAction: R.ErreurAction };

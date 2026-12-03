@@ -64,9 +64,16 @@ export function EnteteSimple({ surtitre, titre, retour, droite }) {
   </header>`;
 }
 
+// La barre du bas : Jouer, Campagne, Classement, Profil
+const ONGLETS = [
+  ["accueil", "Jouer", (c) => html`<path d="M7 5 l12 7 l-12 7z" fill=${c} />`],
+  ["campagne", "Campagne", (c) => html`<path d="M4 18 q4 -8 8 -4 t8 -6" fill="none" stroke=${c} stroke-width="2.4" stroke-linecap="round" /><circle cx="4" cy="18" r="2.4" fill=${c} /><circle cx="12" cy="14" r="2.4" fill=${c} /><path d="M18 3 l1.2 2.5 l2.7 .4 l-2 1.9 l.5 2.7 l-2.4 -1.3 l-2.4 1.3 l.5 -2.7 l-2 -1.9 l2.7 -.4z" fill=${c} />`],
+  ["classement", "Classement", (c) => html`<rect x="3" y="12" width="5" height="8" rx="1" fill=${c} /><rect x="9.5" y="6" width="5" height="14" rx="1" fill=${c} /><rect x="16" y="9" width="5" height="11" rx="1" fill=${c} />`],
+  ["profil", "Profil", (c) => html`<circle cx="12" cy="8" r="4" fill="none" stroke=${c} stroke-width="2.2" /><path d="M4 21 q8 -10 16 0" fill="none" stroke=${c} stroke-width="2.2" />`],
+];
 export function Barre({ actif }) {
-  const lien = (cle, texte) => html`<a href=${"#/" + cle} aria-current=${actif === cle ? "page" : undefined}><${Icone} nom=${cle} />${texte}</a>`;
-  return html`<nav class="barre" aria-label="Navigation">${lien("accueil", "Accueil")}${lien("parties", "Parties")}${lien("profil", "Profil")}${lien("regles", "Règles")}</nav>`;
+  return html`<nav class="barre" aria-label="Navigation">${ONGLETS.map(([cle, texte, ic]) => html`<a href=${"#/" + cle} aria-current=${actif === cle ? "page" : undefined}>
+    <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${ic(actif === cle ? "#C8553D" : "#8E889A")}</svg></span>${texte}</a>`)}</nav>`;
 }
 
 // Petit message temporaire en bas de l'écran.

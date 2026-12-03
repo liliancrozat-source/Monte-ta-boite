@@ -441,4 +441,15 @@ function vueFin(etat, id) {
   };
 }
 
-module.exports = { demarrer, agir, avancer, vue, ErreurAction, DUREES };
+// Résumé d'une partie pour l'accueil : où on en est, et s'il faut que je joue
+function resume(etat, place, now) {
+  const v = vue(etat, place, now), m = v.moi || {};
+  const attendu = { secteur: !m.secteur, local: v.monChoix === undefined || v.monChoix === null, repli: (v.perdants || []).includes(place) && !m.local,
+    creation: !v.maCreation, annee: !v.mesDecisions, enchere: v.enchere && v.enchere.actifs && v.enchere.actifs.includes(place) }[v.phase] || false;
+  const h = etat.historique.at(-1);
+  return { phase: v.phase, annee: v.annee, duree: v.duree, fin: v.fin, aJouer: !!attendu,
+    rang: h ? h.classement.indexOf(place) + 1 : null, nb: Object.keys(etat.joueurs).length,
+    autres: Object.values(etat.joueurs).filter((j) => j.id !== place).map((j) => j.nom),
+    vitrine: m.secteur ? { secteur: m.secteur, enseigne: m.enseigne || null, gamme: m.gamme || "milieu" } : null };
+}
+module.exports = { resume, demarrer, agir, avancer, vue, ErreurAction, DUREES };

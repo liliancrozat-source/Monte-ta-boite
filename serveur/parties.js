@@ -68,7 +68,11 @@ function routes() {
        from parties p join participants pa on pa.partie_id = p.id and pa.joueur_id = $1
        where p.etat <> 'abandonnee'
        order by (p.etat = 'terminee'), p.maj_le desc limit 30`, [req.joueur.id])).rows;
-    res.json({ parties: rows.map((x) => ({ code: x.code, etat: x.etat, reglages: x.reglages, nb: Number(x.nb), hote: String(x.hote_id) === String(req.joueur.id), creeLe: x.cree_le })) });
+    const parties = rows.map((x) => ({ code: x.code, etat: x.etat, reglages: x.reglages, nb: Number(x.nb), hote: String(x.hote_id) === String(req.joueur.id), creeLe: x.cree_le }));
+    // résumé des parties en cours, et de la dernière terminée (pour dessiner ta vitrine à l'accueil)
+    const aResumer = parties.filter((x) => x.etat === "en_cours").concat(parties.filter((x) => x.etat === "terminee").slice(0, 1));
+    await Promise.all(aResumer.map(async (x) => { x.resume = await direct.resumeJeu(x.code, req.joueur.id).catch(() => null); }));
+    res.json({ parties });
   }));
 
   r.post("/", action(async (req, res) => {

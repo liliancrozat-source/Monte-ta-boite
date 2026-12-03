@@ -1,6 +1,7 @@
 // Profil : statistiques, succès, dernières parties, déconnexion.
 import { useState } from "preact/hooks";
 import { html, Avatar, Barre, Icone } from "../composants.js";
+import { ListeParties } from "./liste-parties.js";
 import { lireReglages, regler, jouer } from "../son.js";
 
 function ReglagesSon() {
@@ -43,8 +44,9 @@ export function Profil({ joueur, stats, deconnecter }) {
       </section>
       <section class="rubrique" aria-labelledby="t-dernieres">
         <h2 id="t-dernieres" class="surtitre" style="color:var(--encre-2);margin:0">Dernières parties</h2>
-        <div class="carte vide">Tes parties terminées apparaîtront ici.</div>
+        <${ListeParties} quoi="terminees" vide="Tes parties terminées apparaîtront ici." />
       </section>
+      <a class="btn btn-contour btn-large" href="#/regles" style="text-decoration:none">Les règles du jeu</a>
       <button class="btn btn-contour btn-large" type="button" onClick=${deconnecter} style="margin-top:4px"><${Icone} nom="sortie" taille=${20} />Se déconnecter</button>
     </main>
     <${Barre} actif="profil" />
