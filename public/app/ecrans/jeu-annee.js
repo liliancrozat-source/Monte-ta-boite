@@ -57,11 +57,12 @@ export function EcranAnnee({ code, jeu }) {
   const pctSalle = Math.round(Math.min(1, salle.remplissage) * 100);
   return html`<div class="ecran">
     <${Scene} jeu=${jeu} nuit=${jeu.nuit} pilules=${html`<span class="pil">Année ${ex.an} sur ${jeu.duree}</span><span class="pil clair">${euros(m.treso)}</span>`}
-      apres=${html`<div class="etiq-scene" style="left:14px;top:calc(60px + var(--haut))">${pctSalle >= 97 ? "Salle pleine" : "Salle remplie à " + pctSalle + " %"}<${Jauge} x=${salle.remplissage} /></div>
-        ${salle.file > 0 && html`<div class="bulle-scene" style="right:12px;top:calc(60px + var(--haut))">Ça risque de faire la queue</div>`}`}>
+>
       <${Vitrine} secteur=${m.secteur} gamme=${d.gamme} enseigne=${m.enseigne} salaries=${d.salaries} m2=${m2} nuit=${jeu.nuit} remplissage=${salle.remplissage} file=${salle.file}
         humeur=${db && db.resultat < 0 ? "mal" : "bien"} innovations=${(m.innovations || []).concat(DECOR_ACTION[d.action] || [])} renov=${(m.renov || 0) + (d.action === "renov" ? 1 : 0)} hauteur=${290} /></${Scene}>
     <main class="panneau">
+      <div class="salle-cette-annee"><span>Avec tes réglages : <b>${pctSalle >= 97 ? "salle pleine" : "salle remplie à " + pctSalle + " %"}</b></span><${Jauge} x=${salle.remplissage} />
+        ${salle.file > 0 && html`<span class="queue">Ça risque de faire la queue : des clients repartiront</span>`}</div>
     ${db && html`<div class="j-passe" style="margin:0"><div class="h"><span class="surtitre">L'an dernier</span><span>${db.clients} ${est.clients}</span><${Jauge} x=${db.remplissage} /><span>${Math.round(db.remplissage * 100)} %</span></div>
       <div class="chiffres"><span>CA <b>${euros(db.ca)}</b></span><span>Résultat <b class=${db.resultat >= 0 ? "pos" : "neg"}>${euros(db.resultat)}</b></span><span>Note <b>${String(m.note).replace(".", ",")} ★</b></span>${db.refuses > 0 && html`<span class="neg">${db.refuses} refusés/jour</span>`}</div>
       ${pourquoi(db)[0] && html`<div class="cause">${pourquoi(db)[0][2]}</div>`}</div>`}
