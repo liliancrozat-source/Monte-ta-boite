@@ -246,7 +246,7 @@ export function EcranFin({ jeu }) {
 // ---------------- Fin d'un niveau de campagne : les étoiles au-dessus de la vitrine allumée ----------------
 const Etoile = ({ on, k, taille = 54 }) => html`<svg class=${"etoile-fin" + (on ? " on" : "")} style=${"animation-delay:" + (.4 + k * .45) + "s"} width=${taille} height=${taille} viewBox="-12 -12 24 24" aria-hidden="true">
   <path d="M0 -10.5 L3.1 -3.6 L10.5 -3.2 L4.8 1.7 L6.6 9.2 L0 5.1 L-6.6 9.2 L-4.8 1.7 L-10.5 -3.2 L-3.1 -3.6 Z" fill=${on ? "#F2B134" : "#E2D8C6"} stroke="#1E1B2E" stroke-width="1.6" stroke-linejoin="round" /></svg>`;
-const enChiffre = (m, unite) => m == null ? "" : unite === "note" ? String(m.toFixed(2)).replace(".", ",") + " / 5" : euros(m);
+const enChiffre = (m, unite) => m == null ? "" : unite === "note" ? String(m.toFixed(2)).replace(".", ",") + " / 5" : unite === "€" ? euros(m) : Math.round(m).toLocaleString("fr-FR") + " " + unite;
 function FinCampagne({ jeu }) {
   const c = jeu.fin.campagne, m = jeu.moi, bi = jeu.bilan;
   const [occupe, setOccupe] = useState(false);
@@ -265,14 +265,14 @@ function FinCampagne({ jeu }) {
     <main class="panneau">
       <div class="etoiles-fin" role="img" aria-label=${nb + " étoile" + (nb > 1 ? "s" : "") + " sur 3 dans cette partie"}>${[0, 1, 2].map((k) => html`<${Etoile} on=${c.faites[k]} k=${k} taille=${k === 1 ? 74 : 58} />`)}</div>
       <div class="etiq" style=${"text-align:center;color:" + (reussi ? "var(--vert)" : "#C8553D")}>${reussi ? "NIVEAU " + c.niveau + " RÉUSSI" : "NIVEAU " + c.niveau + " RATÉ"}</div>
-      <h2 class="gros" style="margin:2px 0 4px;text-align:center">${reussi ? (nb === 3 ? "Sans faute !" : nb + " étoile" + (nb > 1 ? "s" : "") + " sur 3") : "Faillite…"}</h2>
-      <p class="sous" style="margin:0 0 12px;text-align:center">${reussi ? "Tu finis " + rang + (rang === 1 ? "er" : "e") + " sur " + bi.classement.length + "." : "Ton commerce n'a pas tenu. Le niveau suivant reste fermé : retente ta chance."}
+      <h2 class="gros" style="margin:2px 0 4px;text-align:center">${reussi ? (nb === 3 ? "Sans faute !" : nb + " étoile" + (nb > 1 ? "s" : "") + " sur 3") : (c.faillite ? "Faillite…" : "Pas encore…")}</h2>
+      <p class="sous" style="margin:0 0 12px;text-align:center">${reussi ? "Tu finis " + rang + (rang === 1 ? "er" : "e") + " sur " + bi.classement.length + "." : c.faites[0] === false && c.faillite ? "Ton commerce n'a pas tenu. Le niveau suivant reste fermé : retente ta chance." : "Mission ratée : le niveau suivant reste fermé. Retente ta chance."}
         ${c.nouvelles > 0 ? html` <b style="color:#B07A00">+${c.nouvelles} étoile${c.nouvelles > 1 ? "s" : ""} gagnée${c.nouvelles > 1 ? "s" : ""}.</b>` : ""}</p>
       <div class="conditions-fin">${c.textes.map((t, k) => { const fait = c.faites[k], avant = c.avant && c.avant[k];
         return html`<div class=${"cond" + (fait ? " ok" : avant ? " avant" : "")}><span class="coche" aria-hidden="true">${fait || avant ? "★" : "☆"}</span>
-          <span style="flex:1">${t}${k === 2 && c.mesure != null ? html`<small>Cette partie : ${enChiffre(c.mesure, c.unite)}${c.record != null && c.record !== c.mesure ? " · record : " + enChiffre(c.record, c.unite) : ""}</small>` : ""}</span>
+          <span style="flex:1">${t}</span>
           <span class="etat">${fait ? "fait" : avant ? "déjà gagnée" : "raté"}</span></div>`; })}</div>
-      <p class="aide-petite" style="margin-top:10px">Les étoiles gagnées restent acquises : pas besoin de tout réussir dans la même partie.</p>
+      ${c.unite && c.mesure != null ? html`<p class="aide-petite" style="margin-top:10px;text-align:center">Cette partie : <b>${enChiffre(c.mesure, c.unite)}</b>${c.record != null && c.record !== c.mesure ? " · ton record : " + enChiffre(c.record, c.unite) : ""}</p>` : null}
     </main>
     <div class="pied"><div class="j-deux">
       <button type="button" class="btn btn-contour" disabled=${occupe} onClick=${() => lancer(c.niveau)}>Rejouer</button>

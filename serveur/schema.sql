@@ -89,6 +89,8 @@ create table if not exists campagne (
 
 -- Campagne : le détail des étoiles (lesquelles sont faites) et le record de l'objectif chiffré
 alter table campagne add column if not exists detail jsonb;
+-- les niveaux sont passés en « une mission, 3 paliers » : les étoiles gagnées avec l'ancienne version sont remises à zéro (une seule fois)
+delete from campagne where maj_le < '2026-12-03 13:58:00+00';
 
 -- Profil : photo (petite image carrée), victoires en classé, et le résumé de chaque partie terminée
 alter table joueurs add column if not exists photo bytea;

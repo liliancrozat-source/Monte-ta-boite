@@ -96,7 +96,7 @@ function Carte({ progres, choisir, seuil }) {
 
 const DIFF = { facile: "Rivaux faciles", normal: "Rivaux normaux", difficile: "Rivaux coriaces" };
 const kE = (n) => n >= 1e6 ? String(n / 1e6).replace(".", ",") + " M€" : Math.round(n / 1000) + " k€";
-const enChiffre = (m, unite) => m == null ? "" : unite === "note" ? String(Number(m).toFixed(2)).replace(".", ",") + " / 5" : Math.round(m).toLocaleString("fr-FR") + " €";
+const enChiffre = (m, unite) => m == null ? "" : unite === "note" ? String(Number(m).toFixed(2)).replace(".", ",") + " / 5" : Math.round(m).toLocaleString("fr-FR") + (unite === "€" ? " €" : " " + unite);
 
 function FicheNiveau({ n, d, fermer }) {
   const x = d.niveaux.find((y) => y.n === n), p = d.progres[n] || null, etat = etatsDe(d.progres)[n - 1];
@@ -122,8 +122,11 @@ function FicheNiveau({ n, d, fermer }) {
         <div><small>DÉPART</small><b>${kE(x.budget)}</b><span>${x.banque === "genereuse" ? "banque généreuse" : x.banque === "frileuse" ? "banque frileuse" : "banque classique"}</span></div>
       </div>
       ${x.coups && html`<div class="alerte-niv">Coups bas autorisés dans ce niveau.</div>`}
-      <div class="etoiles-niv"><div class="etiq">TES ÉTOILES · ${faites.filter(Boolean).length} / 3</div>
-        ${x.etoiles.map((t, k) => html`<div class=${"l" + (faites[k] ? " fait" : "")}><span aria-hidden="true">${faites[k] ? "★" : "☆"}</span><span style="flex:1">${t}${k === 2 && p && p.record != null ? html`<small> · ton record : ${enChiffre(p.record, x.unite)}</small>` : null}</span>${faites[k] ? html`<em>fait</em>` : null}</div>`)}</div>
+      <div class="etoiles-niv"><div class="etiq">TA MISSION · ${faites.filter(Boolean).length} / 3 ★</div>
+        <b class="mission-niv">${x.mission}</b>
+        ${x.etoiles.map((t, k) => html`<div class=${"l" + (faites[k] ? " fait" : "")}><span aria-hidden="true">${faites[k] ? "★" : "☆"}</span><span style="flex:1">${t}</span>${faites[k] ? html`<em>fait</em>` : null}</div>`)}
+        ${p && p.record != null && x.unite ? html`<small class="record-niv">Ton record : ${enChiffre(p.record, x.unite)}</small>` : null}
+        <small class="record-niv">La 1re étoile ouvre le niveau suivant.</small></div>
       ${etat === "verrou" ? html`<button type="button" class="btn btn-plein btn-large" disabled>Finis d'abord le niveau ${n - 1}</button>`
         : enCours ? html`<button type="button" class="btn btn-plein btn-large" disabled=${occupe} onClick=${() => jouer(false)}>Reprendre ma partie</button>
           <button type="button" class="lien-mod" style="display:block;margin:10px auto 0" disabled=${occupe} onClick=${() => jouer(true)}>Abandonner et recommencer</button>`

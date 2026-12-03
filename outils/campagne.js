@@ -7,9 +7,13 @@ const M = require("../serveur/jeu/moteur");
 const D = require("../serveur/jeu/donnees");
 const CAMP = require("../serveur/jeu/campagne");
 
-const N = +process.argv[2] || 40, QUALITE = process.argv[3] === "qualite", STYLE = QUALITE ? "prudent" : process.argv[3] || "opportuniste", SEUL = +process.argv[4] || 0;
+const N = +process.argv[2] || 40, MODE = process.argv[3] || "mix", SEUL = +process.argv[4] || 0;
+// mix : chaque partie jouée par un style différent (soigneux, opportuniste, ambitieux), pour imiter des joueurs variés
+let QUALITE = MODE === "qualite", STYLE = QUALITE ? "prudent" : MODE;
+const MIX = [["qualite", "prudent"], ["opportuniste", "opportuniste"], ["ambitieux", "ambitieux"]];
 
-function jouer(niv, graine) {
+function jouer(niv, graine, i) {
+  if (MODE === "mix") { QUALITE = MIX[i % 3][0] === "qualite"; STYLE = MIX[i % 3][1]; }
   let now = 1e12;
   const parts = [{ id: "0", nom: "Moi" }].concat(niv.bots.map((_, k) => ({ id: String(k + 1), nom: "Bot" + k, bot: true })));
   const etat = R.demarrer(graine, parts, { campagne: niv.n }, now);
@@ -55,15 +59,16 @@ function jouer(niv, graine) {
 
 for (const niv of CAMP.NIVEAUX) {
   if (SEUL && niv.n !== SEUL) continue;
-  const tot = [0, 0, 0], mes = [], rangs = [];
+  const tot = [0, 0, 0], mes = [], rangs = []; let trois = 0;
   for (let i = 0; i < N; i++) {
-    const r = jouer(niv, "cal-" + niv.n + "-" + i);
-    r.faites.forEach((x, k) => (tot[k] += x));
+    const r = jouer(niv, "cal-" + niv.n + "-" + i, i);
+    r.faites.forEach((x, k) => (tot[k] += x)); if (r.faites.every(Boolean)) trois++;
     if (r.mesure != null) mes.push(r.mesure);
     rangs.push(r.rang);
   }
   mes.sort((a, b) => a - b);
   const q = (p) => mes.length ? +mes[Math.floor(p * (mes.length - 1))].toFixed(2) : "-";
-  console.log(`N${niv.n} ${niv.titre.padEnd(24)} ★1 ${pc(tot[0])} ★2 ${pc(tot[1])} ★3 ${pc(tot[2])}  | rang moy ${(rangs.reduce((a, b) => a + b, 0) / N).toFixed(1)} | mesure ★3 p25 ${q(.25)} p50 ${q(.5)} p75 ${q(.75)} p90 ${q(.9)}`);
+  if (mes.length) console.log("   mesure : p15 " + q(.15) + " p30 " + q(.3) + " p40 " + q(.4) + " p50 " + q(.5) + " p60 " + q(.6) + " p70 " + q(.7) + " p85 " + q(.85) + " p92 " + q(.92));
+  console.log(`N${niv.n} ${niv.titre.padEnd(24)} ★1 ${pc(tot[0])} ★2 ${pc(tot[1])} ★3 ${pc(tot[2])} | 3★ d'un coup ${pc(trois)} | rang moy ${(rangs.reduce((a, b) => a + b, 0) / N).toFixed(1)} | mesure ★3 p25 ${q(.25)} p50 ${q(.5)} p75 ${q(.75)} p90 ${q(.9)}`);
 }
 function pc(x) { return String(Math.round(100 * x / N)).padStart(3) + "%"; }

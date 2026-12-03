@@ -834,3 +834,5 @@ html:has(.profil2) { --fond-haut: #BFE0F0; }
 .lien-mod { background: none; border: 0; padding: 0; font-weight: 800; text-decoration: underline; color: var(--encre); }
 .champ-pseudo { width: 130px; height: 36px; border: 2px solid var(--nuit); border-radius: 10px; padding: 0 8px; font-size: 16px; }
 .feuille .deco { color: var(--rouge); margin-top: 8px; }
+.mission-niv { font-family: var(--titre); font-weight: 800; font-size: 16px; margin: -2px 0 2px; }
+.record-niv { color: var(--encre-2); font-size: 12px; }
