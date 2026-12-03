@@ -940,3 +940,13 @@ button.ligne-reglage { width: 100%; background: none; border-left: 0; border-rig
 .barre { position: fixed; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; }
 .ecran:has(> .barre) { padding-bottom: calc(76px + var(--bas)); }
 .pied-campagne { bottom: calc(75px + var(--bas)); padding-bottom: 14px; }
+
+/* Compensation du bug d'iOS (voir majHauteur) : ce qui est collé en bas descend jusqu'au vrai bas de l'écran */
+.barre { bottom: calc(-1 * var(--manque, 0px)); }
+.pied { bottom: calc(-1 * var(--manque, 0px)); }
+.pied-campagne { bottom: calc(75px + var(--bas) - var(--manque, 0px)); }
+.feuille { bottom: calc(-1 * var(--manque, 0px)); }
+.toast { bottom: calc(96px + var(--bas) - var(--manque, 0px)); }
+.bulle-install { bottom: calc(84px + var(--bas) - var(--manque, 0px)); }
+.tuto { bottom: calc(96px + var(--bas) - var(--manque, 0px)); }
+.version { text-align: center; margin: 4px 0 0; opacity: .7; }

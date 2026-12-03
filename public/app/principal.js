@@ -145,7 +145,17 @@ function BulleNotifs() {
 }
 
 // Hauteur réelle de l'écran, recalculée quand iOS se corrige (lancement de l'appli installée, rotation, retour au premier plan)
-function majHauteur() { document.documentElement.style.setProperty("--hauteur", Math.round(window.innerHeight) + "px"); }
+// Bug d'iOS (appli installée, barre d'état transparente) : au lancement, la fenêtre annoncée est plus courte que l'écran
+// de la hauteur de la barre d'état, alors que la page est dessinée sur tout l'écran. On mesure l'écart et on le compense.
+function majHauteur() {
+  const st = document.documentElement.style;
+  const installee = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  const portrait = innerHeight > innerWidth;
+  const ecart = Math.round((portrait ? screen.height : screen.width) - innerHeight);
+  const manque = installee && /iPhone|iPad|iPod/.test(navigator.userAgent) && ecart > 10 && ecart < 120 ? ecart : 0;
+  st.setProperty("--manque", manque + "px");
+  st.setProperty("--hauteur", Math.round(innerHeight + manque) + "px");
+}
 majHauteur();
 for (const ev of ["resize", "orientationchange", "pageshow", "focus"]) addEventListener(ev, majHauteur);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { majHauteur(); setTimeout(majHauteur, 300); } });
