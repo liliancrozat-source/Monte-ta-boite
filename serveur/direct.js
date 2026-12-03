@@ -21,8 +21,40 @@ async function charger(code) {
   const parts = (await q("select place, joueur_id from participants where partie_id = $1", [p.id])).rows;
   const P = { id: p.id, code, etat: p.jeu, places: Object.fromEntries(parts.filter((x) => x.joueur_id != null).map((x) => [String(x.joueur_id), String(x.place)])), minuteur: null, file: Promise.resolve() };
   parties.set(code, P);
-  planifier(P, R.avancer(P.etat, Date.now()));
+  if (!P.etat.pauseDepuis) planifier(P, R.avancer(P.etat, Date.now())); // une partie en pause attend son joueur
   return P;
+}
+
+// ---------- Pause des parties solo ----------
+// Une partie avec un seul vrai joueur (solo, campagne) se fige dès qu'il n'a plus l'écran de la partie sous les yeux
+// (retour au menu, autre appli, téléphone éteint), et repart quand il revient, avec le temps qu'il lui restait.
+const soloSeul = (P) => Object.keys(P.places).length === 1 && P.etat.deroule.phase !== "fin";
+const attentes = new Map();
+async function presence(code, joueurId, present, immediat = false) {
+  const P = parties.get(code) || await charger(code).catch(() => null);
+  if (!P || !soloSeul(P) || P.places[String(joueurId)] === undefined) return;
+  clearTimeout(attentes.get(code)); attentes.delete(code);
+  if (present && P.etat.pauseDepuis) {
+    await enchainer(P, async () => {
+      if (!P.etat.pauseDepuis) return;
+      const now = Date.now();
+      R.decaler(P.etat, now - P.etat.pauseDepuis);
+      delete P.etat.pauseDepuis;
+      planifier(P, R.avancer(P.etat, now));
+      await sauver(P); prevenir(code);
+    });
+  } else if (!present && !P.etat.pauseDepuis && immediat) {
+    // il a quitté l'écran de la partie (retour au menu) : pause tout de suite, l'accueil l'affichera déjà en pause
+    P.etat.pauseDepuis = Date.now(); clearTimeout(P.minuteur);
+    enchainer(P, () => sauver(P)).catch((e) => console.error("pause", e.message));
+  } else if (!present && !P.etat.pauseDepuis) {
+    // petit délai : un passage éclair hors de l'écran (notification, changement d'appli) ne met pas en pause
+    attentes.set(code, setTimeout(() => { attentes.delete(code); enchainer(P, async () => {
+      if (P.etat.pauseDepuis || !soloSeul(P)) return;
+      P.etat.pauseDepuis = Date.now(); clearTimeout(P.minuteur);
+      await sauver(P);
+    }).catch((e) => console.error("pause", e.message)); }, 5000));
+  }
 }
 
 // Les actions d'une même partie passent une par une, dans l'ordre d'arrivée.
@@ -138,6 +170,7 @@ async function agir(code, joueurId, type, data) {
   if (!P) throw new R.ErreurAction("Cette partie n'est pas en cours.");
   const place = P.places[String(joueurId)];
   if (place === undefined) throw new R.ErreurAction("Tu ne joues pas dans cette partie.");
+  if (P.etat.pauseDepuis) await presence(code, joueurId, true); // jouer, c'est être là
   return enchainer(P, async () => {
     const now = Date.now();
     R.agir(P.etat, place, type, data, now);
@@ -185,4 +218,4 @@ async function reprendre() {
   if (r.rows.length) console.log(r.rows.length + " partie(s) reprise(s)");
 }
 
-module.exports = { resumeJeu, lancer, apresLancement, agir, vueJeu, reprendre, brancherPrevenir, ErreurAction: R.ErreurAction };
+module.exports = { presence, resumeJeu, lancer, apresLancement, agir, vueJeu, reprendre, brancherPrevenir, ErreurAction: R.ErreurAction };

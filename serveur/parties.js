@@ -16,7 +16,8 @@ const NOMS_BOTS = ["Gérard", "Josiane", "Kevin", "Mireille", "Bernard", "Nadia"
 
 // Une partie lâchée : commencée, mais le joueur n'a pas atteint la 3e année et n'y touche plus depuis 30 min.
 // Elle continue sans lui (pilote automatique) mais disparaît de ses listes et ne compte pas.
-const LACHEE = `(p.etat in ('en_cours','terminee') and pa.dernier_an < 3 and coalesce(pa.derniere_action, p.lance_le, p.cree_le) < now() - interval '30 minutes')`;
+// (une partie solo en pause n'est pas lâchée : son joueur la reprendra plus tard)
+const LACHEE = `(p.etat in ('en_cours','terminee') and pa.dernier_an < 3 and coalesce(pa.derniere_action, p.lance_le, p.cree_le) < now() - interval '30 minutes' and not (p.etat = 'en_cours' and p.jeu ? 'pauseDepuis'))`;
 // Inviter des joueurs, à condition qu'ils soient amis avec celui qui invite
 const INVITER = `insert into invitations (partie_id, joueur_id, de_id)
   select $1, j.id, $2 from joueurs j where j.id = any($3::bigint[])

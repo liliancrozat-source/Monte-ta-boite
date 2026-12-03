@@ -36,11 +36,15 @@ function brancher(httpServer) {
     socket.on("suivre", async (m, cb) => {
       try {
         const code = parties.nettoyerCode(m && m.code);
+        const avant = socket.data.partie;
         for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle);
+        if (avant && avant !== code) { socket.data.partie = null; majPresence(socket.data.joueurId, avant, true); }
         const v = await parties.vue(code, socket.data.joueurId);
         if (!v) return typeof cb === "function" && cb({ erreur: "Aucune partie avec ce code." });
         socket.join("partie:" + code);
+        socket.data.partie = code;
         if (typeof cb === "function") cb({ partie: v });
+        majPresence(socket.data.joueurId, code);
       } catch (e) { if (typeof cb === "function") cb({ erreur: "Le serveur a eu un souci." }); }
     });
     // Une action de jeu : choisir un secteur, enchérir, valider son année…
@@ -58,10 +62,22 @@ function brancher(httpServer) {
     socket.data.visible = false;
     const temps = stats.suivreSocket(socket);
     const regler = (v) => { if (v !== socket.data.visible) { socket.data.visible = v; notifs.visible(socket.data.joueurId, v ? 1 : -1); temps(v); } };
-    socket.on("visible", (v) => regler(!!v));
-    socket.on("disconnect", () => regler(false));
-    socket.on("ne-plus-suivre", () => { for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle); });
+    socket.on("visible", (v) => { regler(!!v); if (socket.data.partie) majPresence(socket.data.joueurId, socket.data.partie); });
+    socket.on("disconnect", () => { regler(false); if (socket.data.partie) majPresence(socket.data.joueurId, socket.data.partie); });
+    socket.on("ne-plus-suivre", () => {
+      for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle);
+      const c = socket.data.partie; socket.data.partie = null; if (c) majPresence(socket.data.joueurId, c, true);
+    });
   });
+
+  // Le joueur a-t-il l'écran de cette partie ouvert et visible, sur au moins un de ses appareils ?
+  async function majPresence(joueurId, code, immediat = false) {
+    try {
+      const l = await io.in("partie:" + code).fetchSockets();
+      const la = l.some((s) => String(s.data.joueurId) === String(joueurId) && s.data.visible && s.connected !== false);
+      await direct.presence(code, joueurId, la, immediat);
+    } catch (e) { console.error("présence", e.message); }
+  }
 
   // Après un changement : chaque téléphone du salon reçoit SA vue (elle dépend de qui regarde).
   const envoyer = async (code) => {

@@ -36,7 +36,7 @@ function MenuPartie({ jeu }) {
   return html`<div class="j-menu">
     <button type="button" class="j-son" aria-label="Menu de la partie" aria-expanded=${ouvert} onClick=${() => { setOuvert(!ouvert); setConfirmer(false); }}>⋯</button>
     ${ouvert && html`<div class="j-menu-liste">
-      <a href="#/accueil" class="lien-menu">↩ Retour au menu${!fini ? html`<small>La partie continue, tu la reprends quand tu veux</small>` : ""}</a>
+      <a href="#/accueil" class="lien-menu">↩ Retour au menu${!fini ? html`<small>${jeu.seulHumain ? "La partie se met en pause : tu la reprends quand tu veux, là où tu en étais" : "La partie continue sans toi, tu la reprends quand tu veux"}</small>` : ""}</a>
       <button type="button" onClick=${() => { couperTout(!coupe); setCoupe(!coupe); }}>${coupe ? "🔊 Remettre le son" : "🔇 Couper le son"}</button>
       ${!fini && (!confirmer
         ? html`<button type="button" disabled=${!jeu.seulHumain && (!!jeu.arret || !jeu.peutProposerArret)} onClick=${() => setConfirmer(true)}>${jeu.seulHumain ? "⏹ Arrêter la partie" : "🏳️ Déclarer forfait"}</button>`

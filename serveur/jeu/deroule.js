@@ -482,9 +482,15 @@ function resume(etat, place, now) {
   const attendu = { secteur: !m.secteur, local: v.monChoix === undefined || v.monChoix === null, repli: (v.perdants || []).includes(place) && !m.local,
     creation: !v.maCreation, annee: !v.mesDecisions, enchere: v.enchere && v.enchere.actifs && v.enchere.actifs.includes(place) }[v.phase] || false;
   const h = etat.historique.at(-1);
-  return { phase: v.phase, annee: v.annee, duree: v.duree, fin: v.fin, aJouer: !!attendu,
+  return { phase: v.phase, annee: v.annee, duree: v.duree, fin: etat.pauseDepuis ? null : v.fin, aJouer: !!attendu, pause: !!etat.pauseDepuis, campagne: etat.campagne || null,
     rang: h ? h.classement.indexOf(place) + 1 : null, nb: Object.keys(etat.joueurs).length,
     autres: Object.values(etat.joueurs).filter((j) => j.id !== place).map((j) => j.nom),
     vitrine: m.secteur ? { secteur: m.secteur, enseigne: m.enseigne || null, gamme: m.gamme || "milieu" } : null };
 }
-module.exports = { resume, demarrer, agir, avancer, vue, ErreurAction, DUREES };
+// Pause d'une partie solo : quand elle reprend, toutes les échéances sont décalées du temps passé en pause.
+function decaler(etat, ms) {
+  const d = etat.deroule;
+  if (d.fin) d.fin += ms;
+  if (d.enchere) { if (d.enchere.fin) d.enchere.fin += ms; for (const k of Object.keys(d.enchere.bots || {})) d.enchere.bots[k] += ms; }
+}
+module.exports = { resume, demarrer, agir, avancer, vue, decaler, ErreurAction, DUREES };

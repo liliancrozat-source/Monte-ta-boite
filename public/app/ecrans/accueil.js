@@ -23,6 +23,9 @@ function CarteEnCours({ p }) {
   const titre = r && r.vitrine && r.vitrine.enseigne ? r.vitrine.enseigne : "Partie " + p.code;
   const ou = r ? (r.phase === "annee" || r.phase === "bilan" ? `année ${r.annee} sur ${r.duree}` : r.phase === "fin" ? "partie terminée" : "lancement") : "";
   const sous = r ? "Avec " + liste(r.autres) + (r.rang ? " · tu es " + rang(r.rang) : "") : "";
+  if (r && r.pause) return html`<a class="a-toi" href=${"#/partie/" + p.code}>
+    <div style="flex:1;min-width:0"><small>EN PAUSE${r.campagne ? " · CAMPAGNE, NIVEAU " + r.campagne : ""}</small><b>${titre} · ${ou}</b><span>Reprends là où tu en étais</span></div>
+    <span class="go">Reprendre</span></a>`;
   if (r && r.aJouer) return html`<a class="a-toi" href=${"#/partie/" + p.code}>
     <div style="flex:1;min-width:0"><small>À TOI DE JOUER${r.fin ? html` · <${Reste} fin=${r.fin} />` : ""}</small><b>${titre} · ${ou}</b><span>${sous}</span></div>
     <span class="go">Reprendre</span></a>`;
