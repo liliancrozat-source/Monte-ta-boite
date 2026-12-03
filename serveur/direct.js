@@ -8,6 +8,7 @@ const R = require("./jeu/deroule");
 const M = require("./jeu/moteur");
 const D = require("./jeu/donnees");
 const CAMP = require("./jeu/campagne");
+const SUCCES = require("./succes");
 
 const parties = new Map(); // code → { id, etat, places: { joueurId: place }, minuteur, file }
 let prevenir = () => {};
@@ -37,6 +38,15 @@ async function sauver(P) {
   if (fini && P.etat.campagne && !P.etat.campagneRes) await etoilesCampagne(P).catch((e) => console.error("campagne", e.message));
   if (fini && !P.etat.resumeFait) await resumer(P).catch((e) => console.error("résumé", e.message));
   await q(`update parties set jeu = $2, maj_le = now()${fini ? ", etat = 'terminee'" : ""} where id = $1`, [P.id, P.etat]);
+  // succès débloqués par cette partie (une fois la partie enregistrée comme terminée), montrés sur l'écran de fin
+  if (fini && !P.etat.succesNouveaux) {
+    P.etat.succesNouveaux = {};
+    for (const [joueurId, place] of Object.entries(P.places)) {
+      try { const r = await SUCCES.verifier(joueurId); if (r.nouveaux.length) P.etat.succesNouveaux[place] = r.nouveaux; }
+      catch (e) { console.error("succès", e.message); }
+    }
+    await q("update parties set jeu = $2 where id = $1", [P.id, P.etat]);
+  }
   if (fini) { clearTimeout(P.minuteur); setTimeout(() => parties.delete(P.code), 10 * 60 * 1000); }
 }
 
@@ -49,7 +59,10 @@ async function resumer(P) {
   for (const [joueurId, place] of Object.entries(P.places)) {
     const j = P.etat.joueurs[place]; if (!j) continue;
     const r = { rang: h.classement.indexOf(place) + 1, nb: h.classement.length, enseigne: j.enseigne || null, secteur: j.secteur || null, lieu,
-      duree: P.etat.duree, classe: !!P.etat.classe, tresoNette: Math.round(M.tresoNette(j)), elo: P.etat.elo && P.etat.elo[place] ? P.etat.elo[place].delta : null,
+      duree: P.etat.duree, classe: !!P.etat.classe, tresoNette: Math.round(M.tresoNette(j)),
+      // pour les succès
+      note: j.note, dette: Math.round(j.dette), faillites: j.faillites, encheres: j.encheres || 0, coups: !!P.etat.options.coups,
+      coupsReussis: j.coupsReussis || 0, coupsTentes: j.coupsTentes || 0, innovations: (j.innovations || []).filter((i) => i.reussie).length, elo: P.etat.elo && P.etat.elo[place] ? P.etat.elo[place].delta : null,
       forfait: P.etat.deroule.arretee && P.etat.deroule.arretee.par === place ? true : undefined };
     await q("update participants set resume = $3 where partie_id = $1 and joueur_id = $2", [P.id, joueurId, r]);
   }
@@ -92,7 +105,7 @@ async function calculerElo(P) {
     ordre.forEach((pl2, k) => { if (k === i) return; const lui = info[parPlace[pl2]]; somme += (i < k ? 1 : 0) - 1 / (1 + Math.pow(10, (lui.elo - moi.elo) / 400)); });
     deltas[pl] = Math.round(32 * poids * (moi.classees < 5 ? 1.5 : 1) * somme / (n - 1));
   });
-  for (const [i, pl] of ordre.entries()) await q("update joueurs set elo = greatest(0, elo + $2), classees = classees + 1, dernier_delta = $2, victoires_classees = victoires_classees + $3 where id = $1", [parPlace[pl], deltas[pl], i === 0 ? 1 : 0]);
+  for (const [i, pl] of ordre.entries()) await q("update joueurs set elo = greatest(0, elo + $2), elo_max = greatest(elo_max, elo + $2), classees = classees + 1, dernier_delta = $2, victoires_classees = victoires_classees + $3 where id = $1", [parPlace[pl], deltas[pl], i === 0 ? 1 : 0]);
   P.etat.elo = Object.fromEntries(ordre.map((pl) => { const a = info[parPlace[pl]].elo; return [pl, { delta: deltas[pl], avant: a, apres: Math.max(0, a + deltas[pl]) }]; }));
 }
 

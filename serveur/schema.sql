@@ -92,6 +92,16 @@ alter table campagne add column if not exists detail jsonb;
 -- les niveaux sont passés en « une mission, 3 paliers » : les étoiles gagnées avec l'ancienne version sont remises à zéro (une seule fois)
 delete from campagne where maj_le < '2026-12-03 13:58:00+00';
 
+-- Succès : ceux obtenus, avec leur date ; et le meilleur elo atteint (pour les succès de ligue)
+create table if not exists succes (
+  joueur_id   bigint not null references joueurs(id) on delete cascade,
+  id          text not null,
+  obtenu_le   timestamptz not null default now(),
+  primary key (joueur_id, id)
+);
+alter table joueurs add column if not exists elo_max integer not null default 1000;
+update joueurs set elo_max = elo where elo > elo_max;
+
 -- Profil : photo (petite image carrée), victoires en classé, et le résumé de chaque partie terminée
 alter table joueurs add column if not exists photo bytea;
 alter table joueurs add column if not exists photo_v integer not null default 0;

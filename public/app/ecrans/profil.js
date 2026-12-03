@@ -6,6 +6,7 @@ import { lireReglages, regler, jouer } from "../son.js";
 import { RueAccueil, Glyphe, murDe } from "./vitrine.js";
 import { Blason, ligueDe } from "./social.js";
 import { NOMS_SECTEURS } from "./jeu.js";
+import { SectionSucces } from "./succes.js";
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const montant = (n) => Math.abs(n) >= 1e6 ? (Math.round(n / 1e4) / 100).toLocaleString("fr-FR") + " M€" : Math.round(n).toLocaleString("fr-FR") + " €";
@@ -104,6 +105,7 @@ export function Profil({ joueur, deconnecter, majJoueur }) {
             <div><small>SECTEUR FÉTICHE</small><b>${d.fetiche ? (NOMS_SECTEURS[d.fetiche.secteur] || d.fetiche.secteur) + " · " + d.fetiche.n + " partie" + (d.fetiche.n > 1 ? "s" : "") : "–"}</b></div></div>
           <div><small>MEILLEURE PARTIE</small><b>${d.meilleure ? montant(d.meilleure.tresoNette) + " de trésorerie" : "–"}</b>${d.meilleure && html`<span>${[d.meilleure.enseigne, d.meilleure.lieu].filter(Boolean).join(" · ")}</span>`}</div>
         </div>
+        <${SectionSucces} />
         <div class="titre-section"><span class="etiq">DERNIÈRES PARTIES</span><a href="#/parties">Tout voir</a></div>
         ${d.dernieres.length ? d.dernieres.map((x) => html`<a class="partie-profil" href=${"#/partie/" + x.code}>
           <span class="rang" style=${"background:" + ({ 1: "#E0A526", 2: "#9AA3AE", 3: "#C98B5A" }[x.rang] || "#E8DED0")}>${x.rang}</span>

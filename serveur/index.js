@@ -40,6 +40,7 @@ app.use("/api", comptes.routes(PROD));
 app.use("/api/parties", parties.routes());
 app.use("/api", require("./amis").routes());
 app.use("/api", require("./campagne").routes());
+app.use("/api", require("./succes").routes());
 app.use("/api", require("./profil").routes());
 app.get("/api/sante", (req, res) => res.json({ ok: true }));
 app.use("/api", (req, res) => res.status(404).json({ erreur: "Introuvable." }));

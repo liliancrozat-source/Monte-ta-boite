@@ -257,6 +257,7 @@ function etape(etat, now) {
       const j = etat.joueurs[e.leader];
       M.attribuerLocal(etat, e.leader, e.local, Math.min(e.prix, j.treso + j.pretMax));
       d.attribution[e.local] = e.leader;
+      if (e.part.length > 1) j.encheres = (j.encheres || 0) + 1; // enchère disputée remportée (pour les succès)
       e.part.filter((id) => id !== e.leader).forEach((id) => d.perdants.push(id));
       e.journal.push({ id: e.leader, t: "gagne", prix: e.prix });
       d.derniereEnchere = e; d.enchere = null;
@@ -418,7 +419,7 @@ function vue(etat, id, now) {
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
   if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; }
   if (d.phase === "bilan" || d.phase === "fin") v.bilan = vueBilan(etat, id);
-  if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.campagneRes) v.fin.campagne = etat.campagneRes; }
+  if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.campagneRes) v.fin.campagne = etat.campagneRes; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
   return v;
 }
 
