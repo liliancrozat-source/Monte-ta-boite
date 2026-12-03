@@ -1,7 +1,7 @@
 // Onglet Jouer : tes parties en cours (« à toi de jouer » en premier), puis une nouvelle partie en ligne ou en solo.
 import { useState, useEffect } from "preact/hooks";
 import { html, Avatar, Barre, toast } from "../composants.js";
-import { api } from "../api.js";
+import { api, enCache, mettreEnCache } from "../api.js";
 import { RueAccueil } from "./vitrine.js";
 
 const NOM_DUREE = { rapide: "Partie rapide", normale: "Partie normale", longue: "Partie longue" };
@@ -110,12 +110,12 @@ function Invitation({ inv, retirer }) {
 }
 
 export function Accueil({ joueur }) {
-  const [parties, setParties] = useState(null);
-  const [invitations, setInvitations] = useState([]);
+  const [parties, setParties] = useState(() => enCache("parties"));
+  const [invitations, setInvitations] = useState(() => enCache("invitations") || []);
   const [feuille, setFeuille] = useState(null);
   useEffect(() => {
-    api("/parties").then((r) => setParties(r.parties)).catch(() => setParties([]));
-    api("/parties/invitations").then((r) => setInvitations(r.invitations)).catch(() => {});
+    api("/parties").then((r) => setParties(mettreEnCache("parties", r.parties))).catch(() => setParties((x) => x || []));
+    api("/parties/invitations").then((r) => setInvitations(mettreEnCache("invitations", r.invitations))).catch(() => {});
   }, []);
   const actives = (parties || []).filter((p) => p.etat !== "terminee");
   const enCours = actives.filter((p) => p.etat === "en_cours").sort((a, b) => ((b.resume && b.resume.aJouer) ? 1 : 0) - ((a.resume && a.resume.aJouer) ? 1 : 0));

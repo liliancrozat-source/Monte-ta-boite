@@ -2,7 +2,7 @@
 import { render } from "preact";
 import { useState, useEffect } from "preact/hooks";
 import { html, Toast, toast } from "./composants.js";
-import { api } from "./api.js";
+import { api, viderCache } from "./api.js";
 import { Connexion } from "./ecrans/connexion.js";
 import { Accueil } from "./ecrans/accueil.js";
 import { Profil } from "./ecrans/profil.js";
@@ -66,6 +66,7 @@ function Appli() {
   async function deconnecter() {
     try { await api("/deconnexion", {}); } catch (e) { toast(e.message); return; }
     couper();
+    viderCache();
     setSession({ etat: "deconnecte" });
     location.hash = "#/accueil";
   }
@@ -73,7 +74,7 @@ function Appli() {
   if (session.etat === "chargement") return html`<${Attente} lent=${lent} />`;
   if (session.etat === "erreur") return html`<${Attente} erreur=${session.message} reessayer=${charger} />`;
   if (session.etat === "deconnecte")
-    return html`<${Connexion} connecte=${(joueur) => { setSession({ etat: "connecte", joueur, stats: STATS_VIDES }); location.hash = /^#\/(partie|ami)\//.test(routeVoulue) ? routeVoulue : "#/accueil"; }} />`;
+    return html`<${Connexion} connecte=${(joueur) => { viderCache(); setSession({ etat: "connecte", joueur, stats: STATS_VIDES }); location.hash = /^#\/(partie|ami)\//.test(routeVoulue) ? routeVoulue : "#/accueil"; }} />`;
 
   const majJoueur = (x) => setSession((s) => ({ ...s, joueur: { ...s.joueur, ...x } }));
   const p = { joueur: session.joueur, stats: session.stats || STATS_VIDES, deconnecter, majJoueur };

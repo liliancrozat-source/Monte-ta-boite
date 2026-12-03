@@ -1,7 +1,7 @@
 // Profil : ta vitrine, ta ligue, tes statistiques, tes dernières parties, et les réglages (photo, couleur, pseudo, son).
 import { useState, useEffect, useRef } from "preact/hooks";
 import { html, Avatar, Barre, toast, COULEURS } from "../composants.js";
-import { api } from "../api.js";
+import { api, enCache, mettreEnCache } from "../api.js";
 import { lireReglages, regler, jouer } from "../son.js";
 import { RueAccueil, Glyphe, murDe } from "./vitrine.js";
 import { Blason, ligueDe } from "./social.js";
@@ -76,9 +76,9 @@ function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer }) {
 }
 
 export function Profil({ joueur, deconnecter, majJoueur }) {
-  const [d, setD] = useState(null);
+  const [d, setD] = useState(() => enCache("profil"));
   const [reglages, setReglages] = useState(false);
-  useEffect(() => { api("/moi/profil").then(setD).catch((e) => toast(e.message)); }, []);
+  useEffect(() => { api("/moi/profil").then((r) => setD(mettreEnCache("profil", r))).catch((e) => toast(e.message)); }, []);
   const cree = new Date(joueur.creeLe);
   const vitrine = d && d.dernieres[0] && d.dernieres[0].secteur ? { secteur: d.dernieres[0].secteur, enseigne: d.dernieres[0].enseigne, gamme: "milieu" } : null;
   const taux = d && d.classees ? Math.round(100 * d.victoiresClassees / d.classees) : null;

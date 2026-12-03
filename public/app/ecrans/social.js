@@ -1,7 +1,7 @@
 // Amis, ligues et classements : l'onglet Classement, la gestion des amis, et la liste d'amis à inviter.
 import { useState, useEffect } from "preact/hooks";
 import { html, Barre, toast, COULEURS } from "../composants.js";
-import { api } from "../api.js";
+import { api, enCache, mettreEnCache } from "../api.js";
 
 // ---------- Ligues ----------
 export const LIGUES = [
@@ -116,12 +116,15 @@ function Ligne({ rang, j, moi, valeur, sous, delta, sansPhoto }) {
     <div class="val"><b>${valeur !== undefined ? valeur : j.elo}</b>${delta != null && html`<span class=${delta >= 0 ? "pos" : "neg"}>${delta > 0 ? "+" : ""}${delta}</span>`}</div></div>`;
 }
 export function Classement({ joueur }) {
-  const [d, setD] = useState(null);
+  const [d, setD] = useState(() => enCache("classement"));
   const [vue, setVue] = useState("mondial");
   const [feuille, setFeuille] = useState(false);
   const [ligues, setLigues] = useState(false);
-  const [nbAmis, setNbAmis] = useState(null);
-  const charger = () => { api("/classement").then(setD).catch((e) => toast(e.message)); api("/amis").then((r) => setNbAmis({ n: r.amis.length, d: r.recues.length })).catch(() => {}); };
+  const [nbAmis, setNbAmis] = useState(() => enCache("nb-amis"));
+  const charger = () => {
+    api("/classement").then((r) => setD(mettreEnCache("classement", r))).catch((e) => toast(e.message));
+    api("/amis").then((r) => setNbAmis(mettreEnCache("nb-amis", { n: r.amis.length, d: r.recues.length }))).catch(() => {});
+  };
   useEffect(charger, []);
   const moiId = String(joueur.id);
   let liste = null;
