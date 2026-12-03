@@ -1,6 +1,6 @@
 // Liste de mes parties (accueil et onglet Parties).
 import { useState, useEffect } from "preact/hooks";
-import { html, Icone } from "../composants.js";
+import { html, Squelette, Icone } from "../composants.js";
 import { api } from "../api.js";
 
 const NOM_DUREE = { rapide: "Partie rapide", normale: "Partie normale", longue: "Partie longue" };
@@ -24,7 +24,7 @@ export function ListeParties({ quoi, vide }) {
   const [erreur, setErreur] = useState("");
   useEffect(() => { api("/parties").then((r) => setListe(r.parties)).catch((e) => setErreur(e.message)); }, []);
   if (erreur) return html`<div class="carte vide">${erreur}</div>`;
-  if (!liste) return html`<div class="carte vide">Chargement…</div>`;
+  if (!liste) return html`<${Squelette} n=${4} />`;
   const l = liste.filter((p) => quoi === "terminees" ? p.etat === "terminee" : p.etat !== "terminee");
   if (!l.length) return html`<div class="carte vide">${vide}</div>`;
   return html`${l.map((p) => html`<${Ligne} p=${p} />`)}`;

@@ -1,6 +1,6 @@
 // Amis, ligues et classements : l'onglet Classement, la gestion des amis, et la liste d'amis à inviter.
 import { useState, useEffect } from "preact/hooks";
-import { html, Barre, toast, COULEURS } from "../composants.js";
+import { html, Squelette, Barre, toast, COULEURS } from "../composants.js";
 import { api, enCache, mettreEnCache } from "../api.js";
 
 // ---------- Ligues ----------
@@ -59,7 +59,7 @@ export function FeuilleAmis({ fermer, moi, change }) {
       <form class="ajout-ami" onSubmit=${ajouter}><input type="text" placeholder="Pseudo de ton ami" value=${pseudo} onInput=${(e) => setPseudo(e.currentTarget.value)} aria-label="Pseudo de ton ami" autocomplete="off" autocapitalize="off" />
         <button type="submit" disabled=${envoi || !pseudo.trim()} aria-label="Ajouter">+</button></form>
       <div class="ligne-lien"><span>Ou envoie-lui ton lien d'invitation</span><button type="button" class="passer" onClick=${partager}><b>Partager mon lien</b></button></div>
-      ${!d ? html`<div class="carte vide">Chargement…</div>` : html`
+      ${!d ? html`<${Squelette} n=${4} haut=${56} />` : html`
         ${d.recues.length > 0 && html`<div class="etiq">DEMANDES REÇUES · ${d.recues.length}</div>
           ${d.recues.map((j) => html`<div class="demande"><${Pastille} j=${j} /><div style="flex:1;min-width:0"><b>${j.pseudo}</b><span>Ligue ${ligueDe(j.elo).nom} · ${j.elo}</span></div>
             <button type="button" class="mini" onClick=${() => repondre(j.id, "refuser")}>Refuser</button><button type="button" class="mini ok" onClick=${() => repondre(j.id, "accepter")}>Accepter</button></div>`)}`}
@@ -74,7 +74,7 @@ export function FeuilleAmis({ fermer, moi, change }) {
 export function ChoixAmis({ choisis, setChoisis, max = 5 }) {
   const [amis, setAmis] = useState(null);
   useEffect(() => { api("/amis").then((r) => setAmis(r.amis)).catch(() => setAmis([])); }, []);
-  if (!amis) return html`<div class="carte vide">Chargement de tes amis…</div>`;
+  if (!amis) return html`<${Squelette} n=${4} haut=${56} />`;
   if (!amis.length) return html`<div class="carte vide">Tu n'as pas encore d'amis dans le jeu. Ajoute-les depuis l'onglet Classement, ou partage le code de la partie.</div>`;
   const basculer = (id) => setChoisis(choisis.includes(id) ? choisis.filter((x) => x !== id) : choisis.length >= max ? choisis : choisis.concat(id));
   return html`<div class="liste-amis">${amis.map((j) => { const on = choisis.includes(j.id), v = vuIlYa(j.vuLe);
@@ -147,7 +147,7 @@ export function Classement({ joueur }) {
     <main class="contenu" style="gap:12px">
       <div class="cl-haut"><div><small>TON NIVEAU</small><h1>Classement</h1></div>
         <button type="button" class="btn-amis" onClick=${() => setFeuille(true)}>👥 Mes amis${nbAmis ? " · " + nbAmis.n : ""}${nbAmis && nbAmis.d ? html`<span class="pastille-notif">${nbAmis.d}</span>` : ""}</button></div>
-      ${d ? html`<${CarteMoi} m=${d.moi} voirLigues=${() => setLigues(true)} />` : html`<div class="carte vide">Chargement…</div>`}
+      ${d ? html`<${CarteMoi} m=${d.moi} voirLigues=${() => setLigues(true)} />` : html`<${Squelette} n=${4} haut=${56} />`}
       <div class="segments" role="tablist">${[["mondial", "Mondial"], ["amis", "Amis"], ["campagne", "Campagne"]].map(([k, n]) => html`<button type="button" role="tab" aria-selected=${vue === k} onClick=${() => setVue(k)}>${n}</button>`)}</div>
       <div class="liste-cl">${liste}</div>
     </main>

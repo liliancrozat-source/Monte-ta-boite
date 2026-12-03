@@ -881,3 +881,23 @@ html:has(.connexion) { --fond-haut: #22203A; }
 .connexion .champ input:focus { outline: none; box-shadow: 3px 3px 0 var(--or); border-color: var(--nuit); }
 .connexion .mdp button { top: 6px; }
 .connexion-scene .rue-joueurs > g[fill="#F4EBD0"] { display: none; }
+
+/* Avis (bêta) */
+.zone-avis { width: 100%; box-sizing: border-box; border: 2.5px solid var(--nuit); border-radius: 14px; box-shadow: 3px 3px 0 var(--nuit); padding: 12px 14px; font: inherit; font-size: 16px; resize: vertical; background: #fff; }
+.zone-avis:focus { outline: none; box-shadow: 3px 3px 0 var(--or); }
+.onglets-gros button[role="radio"][aria-checked="true"] { background: var(--nuit); color: var(--papier); }
+.avis-recu { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; text-align: left; }
+.avis-recu .h { display: flex; align-items: center; gap: 8px; }
+.avis-recu .h small { margin-left: auto; color: var(--encre-2); }
+.avis-recu p { margin: 0; white-space: pre-wrap; }
+.avis-recu > small { color: var(--encre-2); font-size: 12px; }
+button.ligne-reglage { width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0; font: inherit; color: inherit; cursor: pointer; }
+
+/* Chargement */
+.squelette { display: flex; flex-direction: column; gap: 10px; }
+.squelette i { display: block; border-radius: 16px; background: linear-gradient(90deg, #EFE6D6 0%, #F8F1E4 50%, #EFE6D6 100%); background-size: 200% 100%; animation: scintille 1.3s ease-in-out infinite; }
+@keyframes scintille { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+/* Arrivée douce de chaque écran */
+.ecran { animation: ecran-in .22s ease-out both; }
+@keyframes ecran-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .squelette i, .ecran { animation: none; } }

@@ -67,7 +67,10 @@ const EFFETS = {
   fanfare: (t) => { [[72, 0], [72, .12], [72, .24], [79, .4], [76, .7], [79, .85], [84, 1.05]].forEach(([m, d]) => { note(hz(m), t + d, .35, { type: "sawtooth", vol: .07 }); note(hz(m - 12), t + d, .35, { type: "triangle", vol: .12 }); }); },
   notification: (t) => { note(hz(81), t, .15, { type: "triangle", vol: .16 }); note(hz(86), t + .1, .25, { type: "triangle", vol: .14 }); },
 };
+// Vibrations sur les moments forts (Android ; l'iPhone ne les permet pas aux applis web)
+const VIBRE = { valider: [10], caisse: [18, 40, 18], adjuge: [40], succes: [15, 40, 15, 40, 30], echec: [70], fanfare: [30, 60, 30, 60, 80], notification: [20], ticUrgent: [6] };
 export function jouer(nom) {
+  if (reglages.effets && VIBRE[nom] && navigator.vibrate && document.visibilityState === "visible") try { navigator.vibrate(VIBRE[nom]); } catch (e) {}
   if (!reglages.effets || !demarrer() || !EFFETS[nom]) return;
   try { EFFETS[nom](ctx.currentTime + .01); } catch (e) {}
 }

@@ -7,6 +7,7 @@ const { Server } = require("socket.io");
 const { q } = require("./db");
 const parties = require("./parties");
 const direct = require("./direct");
+const notifs = require("./notifs");
 
 function lireCookie(entete, nom) {
   const m = String(entete || "").split(/;\s*/).find((c) => c.startsWith(nom + "="));
@@ -52,6 +53,11 @@ function brancher(httpServer) {
         console.error("Action :", e); repondre({ erreur: "Le serveur a eu un souci." });
       }
     });
+    // L'appli est-elle sous les yeux du joueur ? (pour ne pas lui envoyer de notification inutile)
+    socket.data.visible = false;
+    const regler = (v) => { if (v !== socket.data.visible) { socket.data.visible = v; notifs.visible(socket.data.joueurId, v ? 1 : -1); } };
+    socket.on("visible", (v) => regler(!!v));
+    socket.on("disconnect", () => regler(false));
     socket.on("ne-plus-suivre", () => { for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle); });
   });
 

@@ -88,3 +88,6 @@ export function Toast() {
 let minuteur = null;
 export function toast(m) { if (!afficherToast) return; afficherToast(m); clearTimeout(minuteur); minuteur = setTimeout(() => afficherToast(null), 2600); }
 
+
+// Chargement : des blocs gris qui scintillent à la place du texte « Chargement… »
+export const Squelette = ({ n = 3, haut = 64 }) => html`<div class="squelette" aria-busy="true" aria-label="Chargement">${Array.from({ length: n }, (_, i) => html`<i style=${"height:" + haut + "px;animation-delay:" + i * .12 + "s"}></i>`)}</div>`;

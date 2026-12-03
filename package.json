@@ -17,7 +17,8 @@
     "htm": "^3.1.1",
     "pg": "^8.23.1",
     "preact": "^10.29.8",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "web-push": "^3.6.7"
   },
   "private": true,
   "engines": {

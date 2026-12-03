@@ -22,7 +22,11 @@ async function ajouter(moi, pseudo) {
   if (deja && deja.statut === "ami") return { statut: "ami", pseudo: cible.pseudo };
   // il m'avait déjà demandé : on devient amis tout de suite
   if (deja && String(deja.de) === String(cible.id)) { await q("update amis set statut = 'ami' where de = $1 and a = $2", [cible.id, moi]); return { statut: "ami", pseudo: cible.pseudo }; }
-  if (!deja) await q("insert into amis (de, a) values ($1, $2) on conflict do nothing", [moi, cible.id]);
+  if (!deja) {
+    await q("insert into amis (de, a) values ($1, $2) on conflict do nothing", [moi, cible.id]);
+    const p = (await q("select pseudo from joueurs where id = $1", [moi])).rows[0].pseudo;
+    require("./notifs").envoyer(cible.id, { titre: "Nouvelle demande d'ami", texte: p + " veut t'ajouter en ami sur Monte ta boîte.", lien: "/#/classement", tag: "ami-" + moi }).catch(() => {});
+  }
   return { statut: "demande", pseudo: cible.pseudo };
 }
 

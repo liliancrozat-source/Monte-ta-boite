@@ -1,6 +1,6 @@
 // Onglet Jouer : tes parties en cours (« à toi de jouer » en premier), puis une nouvelle partie en ligne ou en solo.
 import { useState, useEffect } from "preact/hooks";
-import { html, Avatar, Barre, toast } from "../composants.js";
+import { html, Squelette, Avatar, Barre, toast } from "../composants.js";
 import { api, enCache, mettreEnCache } from "../api.js";
 import { RueAccueil } from "./vitrine.js";
 
@@ -140,7 +140,7 @@ export function Accueil({ joueur }) {
       <main class="panneau">
         ${invitations.map((inv) => html`<${Invitation} inv=${inv} retirer=${(c) => setInvitations(invitations.filter((x) => x.code !== c))} />`)}
         ${(!parties || actives.length > 0) && html`<div class="etiq">TES PARTIES</div>`}
-        ${!parties ? html`<div class="carte vide">Chargement…</div>` : html`${enCours.concat(attente).slice(0, 2).map((p) => p.etat === "en_cours" ? html`<${CarteEnCours} p=${p} />` : html`<${CarteAttente} p=${p} />`)}
+        ${!parties ? html`<${Squelette} n=${2} haut=${86} />` : html`${enCours.concat(attente).slice(0, 2).map((p) => p.etat === "en_cours" ? html`<${CarteEnCours} p=${p} />` : html`<${CarteAttente} p=${p} />`)}
           ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`}
         <div class="etiq" style="margin-top:4px">NOUVELLE PARTIE</div>
         ${cartes(false)}

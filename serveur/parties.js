@@ -247,6 +247,9 @@ function routes() {
     });
     await direct.apresLancement(code);
     prevenir(code);
+    // les autres joueurs qui n'ont pas l'appli sous les yeux reçoivent une notification
+    const autres = (await q(`select pa.joueur_id from participants pa join parties p on p.id = pa.partie_id where p.code = $1 and pa.joueur_id is not null and pa.joueur_id <> $2`, [code, req.joueur.id])).rows;
+    for (const a of autres) require("./notifs").prevenirSiAbsent(a.joueur_id, { titre: "La partie commence !", texte: req.joueur.pseudo + " a lancé la partie " + code + ". Ouvre l'appli pour choisir ton commerce.", lien: "/#/partie/" + code, tag: "partie-" + code });
     res.json({ partie: await vue(code, req.joueur.id) });
   }));
 

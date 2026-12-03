@@ -1,12 +1,28 @@
 // Profil : ta vitrine, ta ligue, tes statistiques, tes dernières parties, et les réglages (photo, couleur, pseudo, son).
 import { useState, useEffect, useRef } from "preact/hooks";
-import { html, Avatar, Barre, toast, COULEURS } from "../composants.js";
+import { html, Squelette, Avatar, Barre, toast, COULEURS } from "../composants.js";
 import { api, enCache, mettreEnCache } from "../api.js";
 import { lireReglages, regler, jouer } from "../son.js";
 import { RueAccueil, Glyphe, murDe } from "./vitrine.js";
 import { Blason, ligueDe } from "./social.js";
 import { NOMS_SECTEURS } from "./jeu.js";
 import { SectionSucces } from "./succes.js";
+import { FeuilleAvis } from "./avis.js";
+import { etatNotifs, activerNotifs, couperNotifs } from "../notifs.js";
+
+const TXT_NOTIFS = { ok: "Activées", off: "Désactivées", refusees: "Bloquées dans les réglages du téléphone", installer: "Ajoute d'abord l'appli à ton écran d'accueil", impossible: "Pas disponibles sur ce navigateur" };
+function LigneNotifs() {
+  const [e, setE] = useState(null);
+  useEffect(() => { etatNotifs().then(setE); }, []);
+  if (!e) return null;
+  const basculer = async () => {
+    try { if (e === "ok") { await couperNotifs(); toast("Notifications coupées"); } else { await activerNotifs(); toast("Notifications activées"); } }
+    catch (err) { toast(err.message); }
+    setE(await etatNotifs());
+  };
+  return html`<div class="ligne-reglage"><div style="flex:1"><b>Notifications</b><span class="aide-petite" style="display:block">Demande d'ami, partie qui commence. ${TXT_NOTIFS[e]}.</span></div>
+    ${(e === "ok" || e === "off") && html`<button type="button" class=${"mini" + (e === "ok" ? "" : " ok")} onClick=${basculer}>${e === "ok" ? "Couper" : "Activer"}</button>`}</div>`;
+}
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const montant = (n) => Math.abs(n) >= 1e6 ? (Math.round(n / 1e4) / 100).toLocaleString("fr-FR") + " M€" : Math.round(n).toLocaleString("fr-FR") + " €";
@@ -28,7 +44,9 @@ function reduirePhoto(fichier) {
   });
 }
 
-function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer }) {
+function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer, avis }) {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => { api("/avis").then((r) => setAdmin(!!r.admin)).catch(() => {}); }, []);
   const [son, setSon] = useState(lireReglages);
   const [pseudo, setPseudo] = useState(joueur.pseudo);
   const [editPseudo, setEditPseudo] = useState(false);
@@ -70,7 +88,11 @@ function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer }) {
           : html`<span><b>${joueur.pseudo}</b> <button type="button" class="lien-mod" onClick=${() => setEditPseudo(true)}>Modifier</button></span>`}</div>
       <div class="etiq" style="margin-top:6px">SON</div>
       ${[["musique", "Musique"], ["effets", "Effets sonores"]].map(([k, n]) => html`<label class="ligne-reglage"><b style="flex:1">${n}</b><input type="range" min="0" max="1" step=".05" value=${son[k]} onInput=${(e) => changerSon(k, +e.target.value)} aria-label=${n} /></label>`)}
+      <div class="etiq" style="margin-top:6px">NOTIFICATIONS</div>
+      <${LigneNotifs} />
       <div class="etiq" style="margin-top:6px">AUTRE</div>
+      <button type="button" class="ligne-reglage lien" onClick=${avis}><b style="flex:1;text-align:left">Donner mon avis ou signaler un bug</b><span aria-hidden="true">›</span></button>
+      ${admin && html`<a class="ligne-reglage lien" href="#/avis"><b style="flex:1">Avis reçus (admin)</b><span aria-hidden="true">›</span></a>`}
       <a class="ligne-reglage lien" href="#/regles"><b style="flex:1">Les règles du jeu</b><span aria-hidden="true">›</span></a>
       <button type="button" class="btn btn-contour btn-large deco" onClick=${deconnecter}>Se déconnecter</button>
     </div>`;
@@ -79,6 +101,7 @@ function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer }) {
 export function Profil({ joueur, deconnecter, majJoueur }) {
   const [d, setD] = useState(() => enCache("profil"));
   const [reglages, setReglages] = useState(false);
+  const [avis, setAvis] = useState(false);
   useEffect(() => { api("/moi/profil").then((r) => setD(mettreEnCache("profil", r))).catch((e) => toast(e.message)); }, []);
   const cree = new Date(joueur.creeLe);
   const vitrine = d && d.dernieres[0] && d.dernieres[0].secteur ? { secteur: d.dernieres[0].secteur, enseigne: d.dernieres[0].enseigne, gamme: "milieu" } : null;
@@ -112,9 +135,10 @@ export function Profil({ joueur, deconnecter, majJoueur }) {
           <div style="flex:1;min-width:0"><b>${x.enseigne || "Partie " + x.code}${x.classe ? " · classée" : ""}</b><span>${[x.lieu, x.duree + " années", ilYa(x.finiLe)].filter(Boolean).join(" · ")}</span></div>
           <b class=${x.elo > 0 ? "pos" : x.elo < 0 ? "neg" : ""}>${x.elo != null ? (x.elo > 0 ? "+" : "") + x.elo + " elo" : x.rang + (x.rang === 1 ? "er" : "e") + " sur " + x.nb}</b></a>`)
           : html`<div class="carte vide">Tes parties terminées apparaîtront ici.</div>`}`
-      : html`<div class="carte vide">Chargement…</div>`}
+      : html`<${Squelette} n=${3} haut=${74} />`}
     </main>
-    ${reglages && html`<${FeuilleReglages} joueur=${joueur} majJoueur=${majJoueur} deconnecter=${deconnecter} fermer=${() => setReglages(false)} />`}
+    ${reglages && html`<${FeuilleReglages} joueur=${joueur} majJoueur=${majJoueur} deconnecter=${deconnecter} fermer=${() => setReglages(false)} avis=${() => { setReglages(false); setAvis(true); }} />`}
+    ${avis && html`<${FeuilleAvis} fermer=${() => setAvis(false)} />`}
     <${Barre} actif="profil" />
   </div>`;
 }

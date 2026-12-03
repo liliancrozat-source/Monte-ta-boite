@@ -41,6 +41,8 @@ app.use("/api/parties", parties.routes());
 app.use("/api", require("./amis").routes());
 app.use("/api", require("./campagne").routes());
 app.use("/api", require("./succes").routes());
+app.use("/api", require("./notifs").routes());
+app.use("/api", require("./avis").routes());
 app.use("/api", require("./profil").routes());
 app.get("/api/sante", (req, res) => res.json({ ok: true }));
 app.use("/api", (req, res) => res.status(404).json({ erreur: "Introuvable." }));
@@ -58,7 +60,8 @@ app.use((err, req, res, next) => {
 });
 
 db.preparer()
-  .then(() => {
+  .then(async () => {
+    await require("./notifs").demarrer().catch((e) => console.error("Notifications :", e.message));
     const serveur = app.listen(PORT, () => console.log("Monte ta boîte en ligne sur le port " + PORT));
     tempsReel.brancher(serveur);
     require("./direct").reprendre().catch((e) => console.error("Reprise des parties :", e.message));

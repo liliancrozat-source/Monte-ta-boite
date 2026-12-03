@@ -12,7 +12,9 @@ import { Classement, AjoutParLien } from "./ecrans/social.js";
 import { Creer } from "./ecrans/creer.js";
 import { Rejoindre } from "./ecrans/rejoindre.js";
 import { Partie } from "./ecrans/partie.js";
-import { couper } from "./temps-reel.js";
+import { couper, presence } from "./temps-reel.js";
+import { etatNotifs, activerNotifs, rafraichirAbonnement } from "./notifs.js";
+import { ListeAvis } from "./ecrans/avis.js";
 import { jouer } from "./son.js";
 
 // Petit bruit à chaque toucher de bouton
@@ -63,6 +65,9 @@ function Appli() {
     return () => removeEventListener("hashchange", surHash);
   }, []);
 
+  // connecté : l'appli signale sa présence (pas de notification si tu l'as sous les yeux) et rattache ce téléphone au compte
+  useEffect(() => { if (session.etat === "connecte") { presence(); rafraichirAbonnement(); } }, [session.etat, session.joueur && session.joueur.id]);
+
   async function deconnecter() {
     try { await api("/deconnexion", {}); } catch (e) { toast(e.message); return; }
     couper();
@@ -87,9 +92,10 @@ function Appli() {
     : r === "creer" ? html`<${Creer} ...${p} arg=${route.arg} key=${route.arg} />`
     : r === "ami" ? html`<${AjoutParLien} ...${p} arg=${route.arg} />`
     : r === "rejoindre" ? html`<${Rejoindre} ...${p} />`
+    : r === "avis" ? html`<${ListeAvis} />`
     : r === "partie" && route.arg ? html`<${Partie} ...${p} code=${route.arg.toUpperCase()} key=${route.arg} />`
     : html`<${Accueil} ...${p} />`;
-  return html`${ecran}${r === "accueil" && html`<${BulleInstall} />`}<${Toast} />`;
+  return html`${ecran}${r === "accueil" && html`<${BulleInstall} /><${BulleNotifs} />`}<${Toast} />`;
 }
 
 // ---------- Installation sur l'écran d'accueil ----------
@@ -117,6 +123,21 @@ function BulleInstall() {
         : html`<div>Installe l'appli sur ton téléphone pour l'ouvrir comme une vraie appli.</div>
                <button type="button" class="btn btn-or" style="margin:10px 0 0;min-height:44px;font-size:14px" onClick=${installer}>Installer</button>`}
     </div>
+    <button type="button" aria-label="Fermer" onClick=${fermer}>×</button>
+  </div>`;
+}
+
+// ---------- Proposer les notifications (une fois, quand c'est possible) ----------
+function BulleNotifs() {
+  const vu = () => { try { return localStorage.getItem("mtb-bulle-notifs") === "1"; } catch (e) { return false; } };
+  const [ouverte, setOuverte] = useState(false);
+  useEffect(() => { if (!vu() && (installee() || !iOS)) etatNotifs().then((x) => setOuverte(x === "off")); }, []);
+  if (!ouverte) return null;
+  const fermer = () => { setOuverte(false); try { localStorage.setItem("mtb-bulle-notifs", "1"); } catch (e) {} };
+  const activer = async () => { try { await activerNotifs(); toast("Notifications activées"); } catch (e) { toast(e.message); } fermer(); };
+  return html`<div class="bulle-install" role="dialog" aria-label="Notifications">
+    <div style="flex:1">Active les notifications pour savoir quand un pote t'ajoute ou lance une partie.
+      <button type="button" class="btn btn-or" style="margin:10px 0 0;min-height:44px;font-size:14px" onClick=${activer}>Activer</button></div>
     <button type="button" aria-label="Fermer" onClick=${fermer}>×</button>
   </div>`;
 }

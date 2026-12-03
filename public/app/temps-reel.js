@@ -8,7 +8,7 @@ const ecouteurs = new Set();
 function connecter() {
   if (socket) return socket;
   socket = io({ transports: ["websocket", "polling"], withCredentials: true });
-  socket.on("connect", () => { if (suivie) reabonner(); signaler(); });
+  socket.on("connect", () => { if (suivie) reabonner(); signaler(); socket.emit("visible", document.visibilityState === "visible"); });
   socket.on("disconnect", signaler);
   socket.on("partie", (v) => { if (suivie && v && v.code === suivie.code) suivie.fn(v); });
   return socket;
@@ -41,4 +41,13 @@ export function agirJeu(code, type, data = {}) {
     const t = setTimeout(() => ko(new Error("Pas de réponse du serveur, réessaie.")), 8000);
     socket.emit("action", { code, type, data }, (r) => { clearTimeout(t); r && r.ok ? ok() : ko(new Error((r && r.erreur) || "Action refusée.")); });
   });
+}
+
+// Présence : le serveur sait si l'appli est sous tes yeux, pour ne pas t'envoyer de notification inutile.
+let presenceBranchee = false;
+export function presence() {
+  connecter();
+  if (presenceBranchee) return;
+  presenceBranchee = true;
+  document.addEventListener("visibilitychange", () => { if (socket) socket.emit("visible", document.visibilityState === "visible"); });
 }

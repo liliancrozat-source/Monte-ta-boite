@@ -1,6 +1,6 @@
 // Service worker : permet l'installation et un démarrage rapide.
 // Stratégie « réseau d'abord » : on prend toujours la dernière version, la copie locale ne sert que hors connexion.
-const CACHE = "mtb-v28";
+const CACHE = "mtb-v29";
 const COQUILLE = ["/", "/index.html", "/app/style.css", "/manifest.webmanifest", "/icones/icone-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -17,4 +17,21 @@ self.addEventListener("fetch", (e) => {
       .then((r) => { if (r.ok) { const copie = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copie)); } return r; })
       .catch(() => caches.match(e.request).then((r) => r || caches.match("/index.html")))
   );
+});
+
+// Notifications : demande d'ami, partie qui commence
+self.addEventListener("push", (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titre: "Monte ta boîte", texte: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.titre || "Monte ta boîte", {
+    body: d.texte || "", icon: "/icones/icone-192.png?v=2", badge: "/icones/icone-192.png?v=2", tag: d.tag, data: { lien: d.lien || "/" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const lien = new URL((e.notification.data && e.notification.data.lien) || "/", self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => {
+    const c = l.find((x) => x.url.startsWith(self.location.origin));
+    if (c) return c.focus().then((w) => (w || c).navigate ? (w || c).navigate(lien) : null).catch(() => self.clients.openWindow(lien));
+    return self.clients.openWindow(lien);
+  }));
 });

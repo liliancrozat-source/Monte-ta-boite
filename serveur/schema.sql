@@ -102,6 +102,25 @@ create table if not exists succes (
 alter table joueurs add column if not exists elo_max integer not null default 1000;
 update joueurs set elo_max = elo where elo > elo_max;
 
+-- Notifications (Web Push) : les abonnements de chaque téléphone, et les clés du serveur
+create table if not exists config (cle text primary key, valeur text not null);
+create table if not exists push_abos (
+  endpoint    text primary key,
+  joueur_id   bigint not null references joueurs(id) on delete cascade,
+  abo         jsonb not null,
+  cree_le     timestamptz not null default now()
+);
+-- Avis et bugs envoyés depuis l'appli
+create table if not exists avis (
+  id          bigserial primary key,
+  joueur_id   bigint not null references joueurs(id) on delete cascade,
+  type        text not null,
+  texte       text not null,
+  page        text,
+  appareil    text,
+  cree_le     timestamptz not null default now()
+);
+
 -- Profil : photo (petite image carrée), victoires en classé, et le résumé de chaque partie terminée
 alter table joueurs add column if not exists photo bytea;
 alter table joueurs add column if not exists photo_v integer not null default 0;
