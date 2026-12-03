@@ -144,6 +144,14 @@ function BulleNotifs() {
   </div>`;
 }
 
+// Hauteur réelle de l'écran, recalculée quand iOS se corrige (lancement de l'appli installée, rotation, retour au premier plan)
+function majHauteur() { document.documentElement.style.setProperty("--hauteur", Math.round(window.innerHeight) + "px"); }
+majHauteur();
+for (const ev of ["resize", "orientationchange", "pageshow", "focus"]) addEventListener(ev, majHauteur);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { majHauteur(); setTimeout(majHauteur, 300); } });
+if (window.visualViewport) visualViewport.addEventListener("resize", majHauteur);
+[100, 400, 1000, 2500].forEach((t) => setTimeout(majHauteur, t));
+
 render(html`<${Appli} />`, document.getElementById("appli"));
 
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));

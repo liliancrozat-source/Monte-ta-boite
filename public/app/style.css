@@ -933,3 +933,10 @@ button.ligne-reglage { width: 100%; background: none; border-left: 0; border-rig
 .st-avis { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
 .st-avis span:not([aria-hidden]) { flex: 1; color: var(--encre-2); font-size: 13px; }
 .st-jours > button.on i { background: #C8553D; }
+
+/* iPhone (appli installée) : au lancement, iOS annonce une hauteur d'écran trop petite puis la corrige.
+   La barre d'onglets est donc fixée au bas de l'écran, et la hauteur vient de --hauteur, recalculée en direct. */
+.ecran { box-sizing: border-box; min-height: var(--hauteur, 100dvh); }
+.barre { position: fixed; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; }
+.ecran:has(> .barre) { padding-bottom: calc(76px + var(--bas)); }
+.pied-campagne { bottom: calc(75px + var(--bas)); padding-bottom: 14px; }
