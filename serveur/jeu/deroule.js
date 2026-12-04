@@ -512,7 +512,7 @@ function jaugesLieu(l) {
 function estimations(etat, j) {
   const s = D.SECTEURS[j.secteur], res = {};
   const precis = M.profilDe(j).effets.etudePrecise, connu = etat.annee >= 1;
-  const imposee = etat.version >= 2 ? "milieu" : niveauDe(etat) && niveauDe(etat).gamme;
+  const imposee = niveauDe(etat) && niveauDe(etat).gamme;
   for (const g of Object.keys(s.bandes)) {
     if (imposee && g !== imposee) continue;
     const b = s.bandes[g], points = [];

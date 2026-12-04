@@ -10,54 +10,87 @@ const arrondi = (x, pas) => Math.round(x / pas) * pas;
 
 // ---------- Réglages de la bêta 2 ----------
 const B2 = {
-  ameliorationsParNiveau: 2,
-  bonusNiveau: { 1: 1, 2: 1.10, 3: 1.20 },     // passage
+  bonusNiveau: { 1: 1, 2: 1.06, 3: 1.12 },     // passage
   prixNiveau3: 1.05,                             // prix acceptés par les clients au niveau 3
   montee: .5,                                    // une boutique neuve tourne à 50 % la 1re année
-  structure: 14000,                              // frais de structure par boutique en plus (gérant à part)
+  structure: 20000,                              // frais de structure par boutique en plus (gérant à part)
   gerant: 1.5,                                   // salaire du gérant = 1,5 salaire du secteur
-  maxBoutiques: (duree) => duree >= 8 ? 3 : 2,   // boutique principale comprise
+  maxBoutiques: (niveau) => niveau >= 3 ? 3 : niveau >= 2 ? 2 : 1,   // boutique principale comprise
   liberation: .7,                                // chance qu'un commerce du quartier ferme, chaque année dès l'an 2
   multipleValeur: 3,
 };
 
-// ---------- Améliorations ----------
-// cout : en euros pour un commerce qui fait 500 000 € de chiffre d'affaires, ajusté à sa taille.
-const AMELIORATIONS = {
-  enseigne: { nom: "Une enseigne lumineuse", txt: "plus de passants te remarquent", cout: 8000, effet: { bonusClients: 1.05 } },
-  renovation: { nom: "Rénover la salle", txt: "plus belle, clients plus contents", cout: 16000, effet: { note: .15, renov: 1 } },
-  terrasse: { nom: "Une terrasse sur le trottoir", txt: "des places en plus aux beaux jours", cout: 12000, effet: { capaciteMult: 1.07, bonusClients: 1.02 } },
-  equipement: { nom: "Du matériel pro", txt: "ton équipe sert plus vite", cout: 20000, effet: { prodMult: 1.1 } },
-  architecte: { nom: "Un vrai décor d'architecte", txt: "une adresse dont on parle", cout: 40000, effet: { note: .2, prixMult: 1.04 } },
-  carte: { nom: "Une offre signature", txt: "le produit qu'on vient chercher chez toi", cout: 25000, effet: { bonusClients: 1.04, prixMult: 1.02 } },
-};
-const niveauDe = (j) => Math.min(3, 1 + Math.floor((j.nbAmeliorations || 0) / B2.ameliorationsParNiveau));
-const echelle = (etat, j) => { const h = etat.historique.at(-1), ca = h && h.bilans[j.id] ? h.bilans[j.id].ca : 300000; return borne(ca / 500000, .4, 3); };
-const coutAmelioration = (etat, j, id) => arrondi(AMELIORATIONS[id].cout * echelle(etat, j) * (niveauDe(j) >= 2 ? 1.6 : 1), 500);
+// ---------- Niveaux : ils se méritent par la gestion ----------
+// Bonne adresse : une année avec note ≥ 4,0, salle remplie à 80 % ou plus, et un bénéfice.
+// Institution : ces conditions deux années de suite, avec une note ≥ 4,4.
+// On redescend d'un niveau après deux années de suite sous 3,6.
+const SEUILS = { note2: 3.9, remplissage: .8, refus: .1, note3: 4.2, chute: 3.5 };
+const tauxRefus = (b) => b.refuses / Math.max(1, b.clients + b.refuses);
+const niveauDe = (j) => j.niveau || 1;
+function conditionsNiveau(j, b) {
+  if (!b) return null;
+  const n = niveauDe(j);
+  if (n >= 3) return null;
+  const l = [
+    { id: "note", txt: "note d'au moins " + (n === 1 ? "3,9" : "4,2"), ok: b.note >= (n === 1 ? SEUILS.note2 : SEUILS.note3), val: String(b.note).replace(".", ",") },
+    { id: "salle", txt: "salle remplie à 80 % ou plus", ok: b.remplissage >= SEUILS.remplissage, val: Math.round(b.remplissage * 100) + " %" },
+    { id: "refus", txt: "pas plus de 10 % de clients refusés", ok: tauxRefus(b) <= SEUILS.refus, val: Math.round(tauxRefus(b) * 100) + " %" },
+    { id: "benefice", txt: "un bénéfice", ok: b.resultat > 0, val: Math.round(b.resultat / 1000) + " k€" },
+  ];
+  if (n === 2) l.push({ id: "suite", txt: "deux années de suite", ok: (j.anneesBonnes || 0) >= 1, val: (j.anneesBonnes || 0) + " sur 2" });
+  return { vers: n + 1, conditions: l };
+}
+// Fin d'année : le niveau monte ou descend selon le bilan. Renvoie +1, -1 ou 0.
+function majNiveau(j, b) {
+  const n = niveauDe(j);
+  const bonne = b.note >= SEUILS.note2 && b.remplissage >= SEUILS.remplissage && tauxRefus(b) <= SEUILS.refus && b.resultat > 0;
+  const avant = j.anneesBonnes || 0;
+  j.anneesBonnes = bonne ? avant + 1 : 0;
+  j.notesBasses = b.note < SEUILS.chute ? (j.notesBasses || 0) + 1 : 0;
+  if (j.notesBasses >= 2 && n > 1) { j.niveau = n - 1; j.notesBasses = 0; j.anneesBonnes = 0; return -1; }
+  if (n === 1 && bonne) { j.niveau = 2; return 1; }
+  if (n === 2 && bonne && avant >= 1 && b.note >= SEUILS.note3) { j.niveau = 3; return 1; }
+  return 0;
+}
 
-// Deux améliorations proposées par an, parmi celles pas encore faites
+// ---------- Améliorations : des leviers variés, chacun avec sa contrepartie ----------
+// cout : pour un commerce qui fait 500 000 € de chiffre d'affaires, ajusté à sa taille.
+const AMELIORATIONS = {
+  salle: { nom: "Agrandir la salle", txt: "+15 % de places, mais le loyer prend +15 %", cout: 18000, effet: { capaciteMult: 1.15, loyerMult: 1.15 } },
+  materiel: { nom: "Du matériel pro", txt: "ton équipe sert 12 % plus vite, mais l'entretien coûte chaque année", cout: 20000, effet: { prodMult: 1.12, fixeMult: 1.08 } },
+  renovation: { nom: "Rénover", txt: "note +0,25 pour de bon, mais un mois fermé : −8 % de ventes cette année", cout: 16000, effet: { note: .25, renov: 1, caAnnee: .92 } },
+  formation: { nom: "Former et mieux payer l'équipe", txt: "clients prêts à payer 5 % de plus, note +0,1, mais salaires +5 %", cout: 6000, effet: { prixMult: 1.05, note: .1, salairesMult: 1.05 } },
+  communication: { nom: "Une campagne de pub", txt: "+10 % de clients cette année et l'an prochain, puis l'effet retombe", cout: 9000, effet: { comm: 2 }, repetable: true },
+  fidelite: { nom: "Une carte de fidélité", txt: "+6 % de clients fidèles, mais tes prix réels baissent de 2 %", cout: 4000, effet: { bonusClients: 1.06, prixReel: .98 } },
+  terrasse: { nom: "Une terrasse", txt: "+8 % de places, et 3 000 € d'autorisation par an", cout: 10000, effet: { capaciteMult: 1.08, fixeEnPlus: 3000 } },
+};
+const echelle = (etat, j) => { const h = etat.historique.at(-1), ca = h && h.bilans[j.id] ? h.bilans[j.id].ca : 300000; return borne(ca / 500000, .4, 3); };
+const coutAmelioration = (etat, j, id) => arrondi(AMELIORATIONS[id].cout * echelle(etat, j), 500);
+// Deux améliorations proposées par an, parmi celles pas encore faites (la pub peut revenir)
 function ameliorationsProposees(etat, j, an) {
-  if (niveauDe(j) >= 3 && (j.nbAmeliorations || 0) >= 2 * B2.ameliorationsParNiveau) return [];
   const h = flux(etat.graine, "ameliorations", an, j.id);
   const faites = j.ameliorations || [];
-  return h.melanger(Object.keys(AMELIORATIONS).filter((id) => !faites.includes(id))).slice(0, 2)
+  return h.melanger(Object.keys(AMELIORATIONS).filter((id) => AMELIORATIONS[id].repetable || !faites.includes(id))).slice(0, 2)
     .map((id) => ({ id, nom: AMELIORATIONS[id].nom, txt: AMELIORATIONS[id].txt, cout: coutAmelioration(etat, j, id) }));
 }
-function appliquerAmelioration(j, id) {
-  const e = AMELIORATIONS[id].effet;
+// Appliquée en début d'année ; renvoie les effets de l'année (mods)
+function appliquerAmelioration(j, id, an) {
+  const e = AMELIORATIONS[id].effet, mods = {};
   if (e.bonusClients) j.bonusClients = (j.bonusClients || 1) * e.bonusClients;
   if (e.capaciteMult) j.capaciteMult = (j.capaciteMult || 1) * e.capaciteMult;
   if (e.prodMult) j.prodMult = (j.prodMult || 1) * e.prodMult;
   if (e.prixMult) j.prixMult = (j.prixMult || 1) * e.prixMult;
+  if (e.loyerMult) j.loyerMult = (j.loyerMult || 1) * e.loyerMult;
+  if (e.fixeMult) j.fixeMult = (j.fixeMult || 1) * e.fixeMult;
+  if (e.salairesMult) j.salairesMult = (j.salairesMult || 1) * e.salairesMult;
+  if (e.prixReel) j.prixReel = (j.prixReel || 1) * e.prixReel;
+  if (e.fixeEnPlus) j.fixeEnPlus = (j.fixeEnPlus || 0) + e.fixeEnPlus;
   if (e.note) j.note = Math.min(5, j.note + e.note);
   if (e.renov) j.renov += e.renov;
-  monterAmelioration(j, id);
-}
-function monterAmelioration(j, id) {
-  const avant = niveauDe(j);
+  if (e.comm) j.commJusqua = an + e.comm - 1;
+  if (e.caAnnee) mods.ca = e.caAnnee;
   j.ameliorations = (j.ameliorations || []).concat(id);
-  j.nbAmeliorations = (j.nbAmeliorations || 0) + 1;
-  return niveauDe(j) > avant;
+  return mods;
 }
 
 // ---------- Locaux ----------
@@ -73,7 +106,12 @@ function ficheLocal(etat, k) {
 }
 // Début d'année : un commerce du quartier ferme parfois (et forcément en année 2 d'une partie de 3 ans).
 function libererLocaux(etat, an) {
-  const q = etat.quartier; if (!q || an < 2) return null;
+  const q = etat.quartier; if (!q) return null;
+  // les locaux restés libres sont repris par des commerces du quartier : un local ne reste à vendre qu'un an
+  const pris = new Set(); for (const j of Object.values(etat.joueurs)) for (const b of require("./quartier").boutiquesDe(j)) pris.add(b.case);
+  const hr = flux(etat.graine, "reprise", an), secteurs = D.secteursDuLieu(etat.contexte.lieu);
+  for (const k of q.cases) if (k.etat === "libre" && !pris.has(k.id)) { k.etat = "commerce"; k.secteur = hr.choisir(secteurs); }
+  if (an < 2) return null;
   const h = flux(etat.graine, "liberation", an);
   const force = etat.duree <= 3 && an === 2;
   if (!force && !h.proba(B2.liberation)) return null;
@@ -102,8 +140,9 @@ function usagesPossibles(etat, j, offre) {
   const colle = offre.voisins.some((v) => miennes.includes(v));
   const nb = 1 + (j.boutiques || []).length;
   const u = [];
+  if (niveauDe(j) < 2) return u;   // il faut être une Bonne adresse pour s'étendre
   if (colle && (j.agrandissements || []).length < 2) u.push("agrandir");
-  if (nb < B2.maxBoutiques(etat.duree) && j.secteur && offre.m2 >= D.SECTEURS[j.secteur].min) u.push("boutique");
+  if (nb < B2.maxBoutiques(niveauDe(j)) && j.secteur && offre.m2 >= D.SECTEURS[j.secteur].min) u.push("boutique");
   return u;
 }
 
@@ -143,7 +182,6 @@ function acquerir(etat, id, o, usage, prix, an) {
     j.agrandissements = (j.agrandissements || []).concat(o.case);
     j.local = { ...j.local, m2: j.local.m2 + o.m2, loyerMois: j.local.loyerMois + o.loyerMois };
     j.payeAgrandissements = (j.payeAgrandissements || 0) + prix;
-    monterAmelioration(j, "agrandissement");
   } else {
     j.boutiques = (j.boutiques || []).concat({ case: o.case, local, age: 0, depuis: an });
   }
@@ -157,7 +195,8 @@ function jouerBoutiques(etat, j, mods, an) {
   let total = { ca: 0, achats: 0, salaires: 0, loyer: 0, fixe: 0 };
   (j.boutiques || []).forEach((b, k) => {
     const pseudo = { ...j, local: { ...b.local }, boutiques: [], agrandissements: [] };
-    const m = { ...mods, clients: (mods.clients || 1) * (b.age === 0 ? B2.montee : 1) };
+    // sans toi derrière le comptoir, la boutique attire moins (−15 %), et la 1re année elle se fait connaître
+    const m = { ...mods, clients: (mods.clients || 1) * .85 * (b.age === 0 ? B2.montee : 1) };
     const max = M.maxSalaries(pseudo);
     let n = 1;
     for (; n < max; n++) { const e = M.estimer(etat, pseudo, { salaries: n }, m); if (e.capacite >= e.demande * .95) break; }
@@ -183,5 +222,5 @@ function valeurEntreprise(j) {
   return Math.round(tresoNette + B2.multipleValeur * res + murs);
 }
 
-module.exports = { B2, AMELIORATIONS, niveauDe, ameliorationsProposees, appliquerAmelioration, coutAmelioration, libererLocaux, offresLocaux,
+module.exports = { B2, SEUILS, AMELIORATIONS, niveauDe, conditionsNiveau, majNiveau, ameliorationsProposees, appliquerAmelioration, coutAmelioration, libererLocaux, offresLocaux,
   usagesPossibles, resoudreCandidatures, jouerBoutiques, valeurEntreprise, ficheLocal };

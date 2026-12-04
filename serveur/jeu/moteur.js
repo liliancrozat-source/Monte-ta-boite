@@ -149,9 +149,9 @@ function attribuerLocal(etat, joueurId, localId, prix) {
 
 // Création du commerce : enseigne, gamme, prix, salariés, emprunt en plus.
 function creerCommerce(etat, joueurId, { enseigne, gamme, prix, salaries, emprunt = 0 }) {
-  const j = etat.joueurs[joueurId], s = D.SECTEURS[j.secteur], b = s.bandes[etat.version >= 2 ? "milieu" : gamme];
+  const j = etat.joueurs[joueurId], s = D.SECTEURS[j.secteur], b = s.bandes[gamme];
   j.enseigne = enseigne || s.nom;
-  j.gamme = etat.version >= 2 ? "milieu" : gamme;
+  j.gamme = gamme;
   j.prix = borne(prix, b[0], b[1]);
   j.salaries = borne(Math.round(salaries), 0, maxSalaries(j));
   const e = Math.min(Math.max(0, emprunt), j.pretMax);
@@ -192,7 +192,7 @@ function estimer(etat, j, r = {}, mods = {}) {
     s.base, Math.pow(lieu.affluence, .7), touristes, ctx.gouts[j.secteur] || 1, etat.tendances[j.secteur] || 1,
     regle.affluence, (regle.secteurs || {})[j.secteur], climat.affluence, (climat.secteurs || {})[j.secteur],
     gammeMult, part, concurrence, l.passageMult || [.8, 1, 1.2][l.passage - 1], l.case !== undefined ? Q.voisinage(etat, l.case, j.secteur, j.id) : 1, atout && (!atout.pour || atout.pour.includes(j.secteur)) && atout.clients || 1, defaut && defaut.clients || 1,
-    Math.pow(j.note / D.REGLAGES.noteDepart, 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1, B2.B2.bonusNiveau[niv],
+    Math.pow(j.note / D.REGLAGES.noteDepart, 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1, B2.B2.bonusNiveau[niv], j.commJusqua && an <= j.commJusqua ? 1.1 : 1,
   );
   for (const i of j.innovations) if (i.reussie && i.clients) demande *= i.clients;
   if (an === 1) demande *= s.demarrage; else if (an === 2 && s.demarrage < 1) demande *= (1 + s.demarrage) / 2;
@@ -201,7 +201,7 @@ function estimer(etat, j, r = {}, mods = {}) {
   const prodMult = (j.prodMult || 1) * (prof.prod || 1) * (an <= 2 ? (prof.prodDebut || 1) : 1) * (gamme === "entree" ? 1.15 : gamme === "premium" ? .7 : 1);
   const capacite = Math.min(sal * s.prod * prodMult, l.m2 * s.dens * (atout && atout.capacite || 1) * (gamme === "entree" ? 1.3 : gamme === "premium" ? .8 : 1)) * (mods.capacite || 1) * (j.capaciteMult || 1);
   const clients = Math.max(0, Math.min(demande, capacite));
-  let ca = clients * prix * (s.mensuel ? 12 : s.jours) * (mods.ca || 1);
+  let ca = clients * prix * (j.prixReel || 1) * (s.mensuel ? 12 : s.jours) * (mods.ca || 1);
   for (const i of j.innovations) if (i.reussie && i.ca) ca *= i.ca;
   return { demande, capacite, clients, ca, ref, part, remplissage: capacite > 0 ? clients / capacite : 0 };
 }
@@ -225,7 +225,7 @@ function jouerExercice(etat, decisions = {}) {
     let cout = mods.cout || 0, extra = mods.extra || 0;
 
     // réglages de l'année
-    if (d.gamme && d.gamme !== j.gamme && etat.version < 2) { cout += D.REGLAGES.changementGamme; j.gamme = d.gamme; }
+    if (d.gamme && d.gamme !== j.gamme) { cout += D.REGLAGES.changementGamme; j.gamme = d.gamme; }
     const bande = s.bandes[j.gamme];
     if (d.prix !== undefined) j.prix = borne(d.prix, bande[0], bande[1]); else j.prix = borne(j.prix, bande[0], bande[1]);
     if (d.salaries !== undefined) {
@@ -248,10 +248,10 @@ function jouerExercice(etat, decisions = {}) {
 
     const e = estimer(etat, j, {}, mods);
     const couts = climat.couts || 1;
-    const achats = e.ca * s.achats * (prof.achats || 1) * couts * (j.gamme === "entree" ? .92 : j.gamme === "premium" ? 1.12 : 1) * (mods.achats || 1);
-    const salaires = j.salaries * s.salaire * (prof.salaires || 1) * couts + (j.surcoutSalaires || 0);
+    const achats = e.ca * s.achats * (prof.achats || 1) * couts * (j.gamme === "entree" ? .92 : j.gamme === "premium" ? 1.12 : 1) * (mods.achats || 1) * (j.achatsMult || 1);
+    const salaires = j.salaries * s.salaire * (prof.salaires || 1) * (j.salairesMult || 1) * couts + (j.surcoutSalaires || 0);
     const loyer = j.local.loyerMois * 12 * (prof.loyer || 1) * Math.pow(1 + ((defautDe(j.local) || {}).loyerParAn || 0), an - 1) * (j.loyerMult || 1);
-    const fixe = (s.fixe * (prof.fixe || 1) * couts + (regle.fixe || 0)) * (j.fixeMult || 1);
+    const fixe = (s.fixe * (prof.fixe || 1) * couts + (regle.fixe || 0)) * (j.fixeMult || 1) + (j.fixeEnPlus || 0);
     const taux = tauxDe(etat, j);
     const interets = j.dette * taux;
     const bt = B2.jouerBoutiques(etat, j, { clients: mods.clients, marketing: mods.marketing }, an);

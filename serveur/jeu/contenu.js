@@ -21,6 +21,49 @@ const TRAITS = ["efficace", "caractériel", "fidèle", "rapide", "bavard", "perf
 // risque(p, v) donne la probabilité affichée pour une valeur (le client la lit dans p.table, précalculée).
 // resoudre(h, ctx, p, v) renvoie { mods, ok, titre, texte } ; mods s'ajoute aux calculs de l'année.
 const MOMENTS = {
+  // ---------- Bêta 2 : de grosses opportunités, qui poussent souvent à emprunter ----------
+  rachat: {
+    poids: 2, si: (ctx) => ctx.etat.version >= 2 && ctx.an >= 2,
+    preparer: (h, ctx) => { const prix = arrondi(45000 * echelle(ctx), 1000); return { prix, _reussite: h.proba(.7),
+      titre: "Le commerce d'à côté ferme", texte: `Son patron part à la retraite et propose de te céder son fichier clients et sa recommandation, pour ${euros(prix)}.`,
+      controle: { type: "choix", defaut: "rien", options: [
+        { id: "tout", nom: "Racheter sa clientèle", detail: `${euros(prix)} · environ +12 % de clients pour de bon, si elle te suit (7 chances sur 10)` },
+        { id: "moitie", nom: "Négocier la moitié", detail: `${euros(prix / 2)} · +5 % de clients pour de bon` },
+        { id: "rien", nom: "Laisser filer", detail: "0 € · ses clients iront où ils veulent" }] } }; },
+    resoudre: (h, ctx, p, v) => {
+      if (v === "rien") return { mods: {}, ok: true, titre: "Tu as laissé filer", texte: "Ses clients se sont dispersés dans le quartier." };
+      if (v === "moitie") { ctx.j.bonusClients = (ctx.j.bonusClients || 1) * 1.05; return { mods: { cout: p.prix / 2 }, ok: true, titre: "Marché conclu à moitié", texte: "Une partie de ses habitués vient chez toi." }; }
+      ctx.j.bonusClients = (ctx.j.bonusClients || 1) * (p._reussite ? 1.12 : 1.04);
+      return { mods: { cout: p.prix }, ok: p._reussite, titre: p._reussite ? "Sa clientèle t'a suivi" : "La moitié de ses clients a filé", texte: p._reussite ? "+12 % de clients, pour de bon." : "Seulement +4 % : beaucoup n'ont pas suivi." };
+    },
+  },
+  murs: {
+    poids: 1.5, si: (ctx) => ctx.etat.version >= 2 && ctx.an >= 2 && !ctx.j.mursAchetes,
+    preparer: (h, ctx) => { const loyer = ctx.j.local.loyerMois * 12, prix = arrondi(loyer * 7, 1000); return { prix, loyer, _hausse: h.proba(.5),
+      titre: "Ton propriétaire vend les murs", texte: `Il te les propose en premier : ${euros(prix)}, soit environ 7 ans de loyer. Après, plus de loyer pour ta boutique principale.`,
+      controle: { type: "choix", defaut: "non", options: [
+        { id: "oui", nom: "Acheter les murs", detail: `${euros(prix)} · plus de loyer (${euros(loyer)} par an d'économie)` },
+        { id: "non", nom: "Rester locataire", detail: "0 € · mais le nouveau propriétaire pourrait augmenter le loyer (1 chance sur 2)" }] } }; },
+    resoudre: (h, ctx, p, v) => {
+      if (v === "oui") { ctx.j.mursAchetes = true; ctx.j.loyerMult = 0; ctx.j.paye = (ctx.j.paye || 0) + p.prix; return { mods: { cout: p.prix }, ok: true, titre: "Tu es chez toi", texte: `Plus de loyer : ${euros(p.loyer)} d'économie par an.` }; }
+      if (p._hausse) { ctx.j.loyerMult = (ctx.j.loyerMult || 1) * 1.15; return { mods: {}, ok: false, titre: "Loyer en hausse", texte: "Le nouveau propriétaire augmente ton loyer de 15 %." }; }
+      return { mods: {}, ok: true, titre: "Rien ne change", texte: "Le nouveau propriétaire garde le même loyer." };
+    },
+  },
+  exclusivite: {
+    poids: 1.5, si: (ctx) => ctx.etat.version >= 2,
+    preparer: (h, ctx) => { const avance = arrondi(25000 * echelle(ctx), 1000); return { avance, _faillite: h.proba(.15),
+      titre: "Un fournisseur veut l'exclusivité", texte: `Il te fait −8 % sur tes achats pour le reste de la partie, contre une avance de ${euros(avance)}. Il est nouveau sur le marché…`,
+      controle: { type: "choix", defaut: "non", options: [
+        { id: "oui", nom: "Signer", detail: `${euros(avance)} d'avance · achats −8 % pour de bon (15 % de risque qu'il fasse faillite et garde l'avance)` },
+        { id: "non", nom: "Refuser", detail: "0 € · tu gardes tes fournisseurs" }] } }; },
+    resoudre: (h, ctx, p, v) => {
+      if (v === "non") return { mods: {}, ok: true, titre: "Tu as refusé", texte: "Tes fournisseurs habituels restent." };
+      if (p._faillite) return { mods: { cout: p.avance }, ok: false, titre: "Il a fait faillite", texte: "L'avance est perdue." };
+      ctx.j.achatsMult = (ctx.j.achatsMult || 1) * .92;
+      return { mods: { cout: p.avance }, ok: true, titre: "Contrat signé", texte: "Tes achats coûtent 8 % de moins pour le reste de la partie." };
+    },
+  },
   augmentation: {
     si: (ctx) => ctx.j.equipe && ctx.j.equipe.length > 0,
     preparer: (h, ctx) => {

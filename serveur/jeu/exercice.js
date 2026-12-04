@@ -44,7 +44,7 @@ function evenementDe(etat, an) {
   const passes = etat.historique.map((x) => x.evenement || null);
   const dernier = passes.at(-1) || null;
   const finCourte = etat.duree <= 3 && an === etat.duree && !passes.some(Boolean); // au moins un en partie de 3 ans
-  if (!finCourte && !h.proba(dernier ? .4 : .6)) return null;
+  if (!finCourte && !h.proba(dernier ? .6 : .85)) return null;   // environ 2 années sur 3
   const types = ["moment", "moment", "innovation", "affaire"].filter((t) => t !== dernier && (t !== "affaire" || Object.keys(etat.joueurs).length >= 2));
   return h.choisir(types);
 }
@@ -78,7 +78,8 @@ function preparerExercice(etat) {
       moment: avecMoment ? { id: mid, p, table: table(m, p) } : null,
       defi: avecDefi ? { id: defi.id, cible: cibleDefi, nom: defi.nom ? defi.nom(ctx, cibleDefi) : undefined } : null,
       offres: etat.version >= 2 ? [] : offresLocaux(etat, j, h),
-      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)).slice(0, etat.version >= 2 ? 2 : 9),
+      // bêta 2 : on écarte les actions qui font doublon avec les améliorations
+      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)).filter((k) => etat.version < 2 || !["formation", "renov", "fidelite", "enseigne", "terrasse"].includes(k)).slice(0, etat.version >= 2 ? 2 : 9),
       ameliorations: etat.version >= 2 && an >= 2 ? B2.ameliorationsProposees(etat, j, an) : [],
       innovations: j.innovationEnCours || !avecInno ? [] : (C.INNOVATIONS[j.secteur] || []).filter((i) => !j.innovations.some((x) => x.id === i[0])).map((i) => ({ id: i[0], nom: i[1], cout: i[2], effet: i[3], risque: i[4] })),
     };
@@ -123,7 +124,8 @@ function vueJoueur(etat, id) {
     moment: pj.moment ? { id: pj.moment.id, ...public_(pj.moment.p), table: pj.moment.table } : null,
     evenement: prep.evenement === "tout" ? null : prep.evenement,
     ameliorations: pj.ameliorations || [],
-    niveau: B2.niveauDe(j), nbAmeliorations: j.nbAmeliorations || 0,
+    niveau: B2.niveauDe(j), progresNiveau: B2.conditionsNiveau(j, dernierBilan(etat, id)),
+    aVendre: etat.version >= 2 && prep.an >= 2 ? B2.offresLocaux(etat).length : 0,
     locaux: etat.version >= 2 && prep.an >= 2 ? B2.offresLocaux(etat).map((o) => ({ ...o, usages: B2.usagesPossibles(etat, j, o) })).filter((o) => o.usages.length) : [],
     boutiques: (j.boutiques || []).map((b) => ({ case: b.case, rue: b.local.rue, m2: b.local.m2, age: b.age, dernier: b.dernier || null })),
     libere: prep.libere,
@@ -193,7 +195,7 @@ function resoudreExercice(etat, decisions = {}) {
     }
     // amélioration (bêta 2) : payée et appliquée tout de suite, elle compte pour le niveau
     const am = d.amelioration && (prep.joueurs[id].ameliorations || []).find((x) => x.id === d.amelioration);
-    if (am) { ajouter(id, { cout: am.cout }); B2.appliquerAmelioration(j, am.id); rev.prive[id].push({ type: "amelioration", titre: am.nom, ok: true, niveau: B2.niveauDe(j) }); }
+    if (am) { ajouter(id, { cout: am.cout }); ajouter(id, B2.appliquerAmelioration(j, am.id, an)); rev.prive[id].push({ type: "amelioration", titre: am.nom, ok: true, texte: am.txt }); }
     if (j.achatsSuivant) { j.achatsReport = j.achatsSuivant; j.achatsSuivant = null; }
     // innovation : verdict de celle lancée l'an dernier, puis lancement éventuel
     if (j.innovationEnCours) {
@@ -313,6 +315,11 @@ function resoudreExercice(etat, decisions = {}) {
     j.pretsAccordes = etat.creances.filter((c) => c.de === id && !c.payee && !c.annulee).reduce((a, c) => a + c.montant, 0);
   }
   if (etat.version >= 2) {
+    // le niveau se mérite : il monte (ou descend) selon le bilan de l'année
+    for (const id of ids) {
+      const j = etat.joueurs[id], sens = B2.majNiveau(j, bilans[id]);
+      if (sens) rev.publiques.push({ type: "niveau", joueur: id, niveau: B2.niveauDe(j), sens });
+    }
     for (const id of ids) if (bilans[id].faillite) {
       const j = etat.joueurs[id];
       for (const b of j.boutiques || []) etat.quartier.cases[b.case].etat = "libre";

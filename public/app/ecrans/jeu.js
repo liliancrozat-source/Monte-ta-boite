@@ -219,7 +219,7 @@ function ChoixLocal({ jeu, locaux, choix, setChoix }) {
   const choisi = locaux.find((l) => l.id === choix);
   const dessin = jeu.quartier && locaux.some((l) => l.case !== undefined)
     ? html`<div class="plan-cadre"><div class="plan-legende"><span style="color:#1E7A52">┅ dans ton budget</span><span style="color:#C27C0E">┅ avec un emprunt</span><span style="color:#9C9384">┅ trop cher</span></div>
-        <${Plan} q=${jeu.quartier} hauteur=${270} joueurs=${jeu.joueurs} couleur=${couleurJoueur} libres=${libres} selection=${choisi ? choisi.case : null} bulle="TON CHOIX" onTouche=${(c) => { const l = locaux.find((x) => x.case === c); if (l) aller(l.id); }} /></div>`
+        <${Plan} q=${jeu.quartier} moi=${jeu.moi.id} joueurs=${jeu.joueurs} couleur=${couleurJoueur} libres=${libres} selection=${choisi ? choisi.case : null} bulle="TON CHOIX" onTouche=${(c) => { const l = locaux.find((x) => x.case === c); if (l) aller(l.id); }} /></div>`
     : html`<${RueLocaux} locaux=${locaux} choix=${choix} couleur=${couleur} onChoisir=${aller} />`;
   return html`${dessin}
     <div class="fiches" ref=${ref} onScroll=${surDefile}>${locaux.map((l) => { const c = couleur(l), emprunt = l.pdp > jeu.moi.treso && c === "orange";

@@ -131,7 +131,7 @@ function expansion(etat, j, v, h, p, d) {
   }
   const am = v.ameliorations.filter((a) => a.cout * 2.5 < j.treso);
   if (am.length && h.proba(p.style === "prudent" ? .35 : .6)) {
-    const utile = refus > .08 ? am.find((a) => ["terrasse", "equipement"].includes(a.id)) : am.find((a) => ["enseigne", "carte", "renovation"].includes(a.id));
+    const utile = refus > .08 ? am.find((a) => ["salle", "materiel", "terrasse"].includes(a.id)) : b.note < 4 ? am.find((a) => ["renovation", "formation"].includes(a.id)) : am.find((a) => ["communication", "fidelite"].includes(a.id));
     d.amelioration = (reflechi && utile ? utile : h.choisir(am)).id;
     n++;
   }

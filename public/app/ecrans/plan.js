@@ -57,7 +57,7 @@ function Passants({ q }) {
 
 // props : q (vue du quartier), joueurs (liste avec id, niveau, secteur), couleur(id), libres { [case]: { texte, couleur } },
 // selection (case), bulle (texte au-dessus de la sélection), puces { [case]: numéro }, onTouche(case), hauteur
-export function Plan({ q, joueurs = [], couleur, libres = {}, selection = null, bulle = null, puces = {}, onTouche, hauteur }) {
+export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, selection = null, bulle = null, puces = {}, onTouche, hauteur }) {
   if (!q) return null;
   const niv = (id) => ((joueurs.find((j) => j.id === id) || {}).niveau) || 1;
   const sel = selection !== null && q.cases.find((k) => k.id === selection);
@@ -78,6 +78,12 @@ export function Plan({ q, joueurs = [], couleur, libres = {}, selection = null, 
         <text x=${k.x + k.w / 2} y=${base - h * .31 + 4} text-anchor="middle" font-size=${l && l.texte && l.texte.length > 6 ? 8.5 : 9.5} font-weight="800" fill=${c} font-family="Inter, sans-serif">${l ? l.texte : "LIBRE"}</text></g>`;
     })}
     <${Passants} q=${q} />
+    ${q.cases.filter((k) => k.etat === "joueur" && !k.extension).map((k) => {
+      const j = joueurs.find((x) => x.id === k.joueur) || {}, nom = (k.joueur === moi ? "Toi" : (j.nom || "?")).slice(0, 9);
+      const haut = Math.round(k.h * ({ 1: .56, 2: .8, 3: 1 }[niv(k.joueur)] || .56)), w = nom.length * 5.6 + 10;
+      const x = Math.max(1, Math.min(q.largeur - w - 1, k.x + k.w / 2 - w / 2)), y = k.y - haut - (niv(k.joueur) === 3 ? 34 : 22);
+      return html`<g pointer-events="none"><rect x=${x} y=${y} width=${w} height="14" rx="7" fill=${couleur ? couleur(k.joueur) : BRIQUE} stroke=${ENCRE} stroke-width="1.2" />
+        <text x=${x + w / 2} y=${y + 10.2} text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="Inter, sans-serif">${nom}</text></g>`; })}
     ${sel && html`<rect x=${sel.x - 5} y=${sel.y - sel.h - 6} width=${sel.w + 10} height=${sel.h + 10} rx="8" fill="none" stroke=${OR} stroke-width="4" pointer-events="none" />`}
     ${sel && bulle && html`<g pointer-events="none"><rect x=${Math.max(2, Math.min(q.largeur - 82, sel.x + sel.w / 2 - 40))} y=${Math.max(-12, sel.y - sel.h - 34)} width="80" height="22" rx="6" fill=${OR} stroke=${ENCRE} stroke-width="2" />
       <text x=${Math.max(42, Math.min(q.largeur - 42, sel.x + sel.w / 2))} y=${Math.max(2, sel.y - sel.h - 19)} text-anchor="middle" font-size="9.5" font-weight="800" fill=${ENCRE} font-family="Inter, sans-serif">${bulle}</text></g>`}
@@ -86,5 +92,5 @@ export function Plan({ q, joueurs = [], couleur, libres = {}, selection = null, 
 }
 
 // La ligne des niveaux, sous la légende du plan
-export const LegendeNiveaux = () => html`<div class="plan-niveaux">${[1, 2, 3].map((n) => html`<span><svg width="18" height="22" viewBox="-6 -26 52 76" aria-hidden="true"><${Batisse} x=${0} base=${46} w=${40} h=${68} niveau=${n} mur="#C8553D" couleur="#B5AC9C" glyphe=${false} /></svg><b>${NIVEAUX[n][0]}</b>${n > 1 ? " " + NIVEAUX[n][1].replace(" de passage", "") : ""}</span>`)}
+export const LegendeNiveaux = () => html`<div class="plan-niveaux">${[1, 2, 3].map((n) => html`<span><i class="num-niveau">${n}</i><svg width="18" height="22" viewBox="-6 -26 52 76" aria-hidden="true"><${Batisse} x=${0} base=${46} w=${40} h=${68} niveau=${n} mur="#C8553D" couleur="#B5AC9C" glyphe=${false} /></svg><b>${NIVEAUX[n][0]}</b>${n > 1 ? " " + NIVEAUX[n][1].replace(" de passage", "") : ""}</span>`)}
   <small>% de passage = plus de passants qui entrent chez toi</small></div>`;
