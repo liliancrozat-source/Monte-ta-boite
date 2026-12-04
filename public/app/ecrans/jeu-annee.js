@@ -278,7 +278,7 @@ export function EcranBilan({ code, jeu }) {
   const c = cartes[etape];
   const b = bi.moi;
   const res = bi.classement.map((x) => x.resultat), ech = Math.max(1, ...res.map(Math.abs));
-  const rue = jeu.joueurs.map((j) => { const x = bi.classement.find((y) => y.id === j.id) || {}; return { nom: j.nom, secteur: j.secteur, enseigne: x.enseigne || j.nom, m2: j.local ? j.local.m2 : 60, moi: j.id === jeu.moi.id, eclat: fini ? .5 + (x.resultat || 0) / ech / 2 : .7 }; });
+  const rue = jeu.joueurs.map((j) => { const x = bi.classement.find((y) => y.id === j.id) || {}; return { nom: j.nom, secteur: j.secteur, enseigne: x.enseigne || j.nom, m2: j.local ? j.local.m2 : 60, moi: j.id === jeu.moi.id, niveau: j.niveau, terrasse: j.id === jeu.moi.id && (bi.ameliorations || []).includes("terrasse"), eclat: fini ? .5 + (x.resultat || 0) / ech / 2 : .7 }; });
   return html`<div class="ecran">
     <${Scene} jeu=${jeu} nuit=${true} pilules=${html`<span class="pil clair">Bilan de l'année ${bi.annee} sur ${jeu.duree}</span>`}>
       <${RueJoueurs} joueurs=${rue} nuit=${true} hauteur=${300} anime=${false} /></${Scene}>
@@ -301,6 +301,7 @@ export function EcranBilan({ code, jeu }) {
       <section class="j-bloc"><h2>Ton commerce</h2>
         <div class="j-tuiles"><div><small>Clients</small><b><${Defile} v=${b.clients} f=${(n) => Math.round(n)} /></b><${Jauge} x=${b.remplissage} /><span>rempli à ${Math.round(b.remplissage * 100)} %</span></div><div><small>Chiffre d'affaires</small><b><${Defile} v=${b.ca} /></b></div>
           <div><small>Résultat</small><b class=${b.resultat >= 0 ? "pos" : "neg"}><${Defile} v=${b.resultat} /></b></div><div><small>Trésorerie</small><b><${Defile} v=${b.treso} /></b></div></div>
+        ${bi.parcours && bi.parcours.length > 1 && html`<${Parcours} p=${bi.parcours} b=${b} fin=${bi.annee >= jeu.duree} />`}
         ${b.noteCauses && html`<${NoteBouge} b=${b} />`}
         <div class="j-pourquoi">${pourquoi(b).map(([cl, ic, t]) => html`<div class=${cl}><span>${ic}</span><span>${t}</span></div>`)}</div>
       </section>`}
@@ -308,6 +309,24 @@ export function EcranBilan({ code, jeu }) {
     <div class="pied"><div class="j-pret"><button class="btn btn-plein" style="flex:1" type="button" disabled=${moiPret || occupe} onClick=${() => agir("pret")}>${moiPret ? "En attente des autres" : jeu.annee >= jeu.duree ? "Voir la fin" : "Prêt pour l'année " + (jeu.annee + 1)}</button>
       <span class="qui">${jeu.joueurs.map((j) => html`<${Pastille} j=${j} petit eteint=${!j.pret} />`)}</span></div></div>
   </div>`;
+}
+
+// Ta boîte grandit : les clients servis depuis l'ouverture, les caps franchis cette année, et le bouche-à-oreille
+const CAPS = [["clients", [50, 100, 150, 200, 300], (v) => v + " clients par jour !"], ["ca", [250000, 500000, 1000000, 2000000], (v) => (v >= 1e6 ? (v / 1e6) + " million" + (v >= 2e6 ? "s" : "") : (v / 1000) + " 000 €") + " de chiffre d'affaires !"], ["salaries", [5, 10], (v) => v + " salariés dans ton équipe !"]];
+function Parcours({ p, b, fin }) {
+  const a = p[0], z = p.at(-1), y = p.at(-2), evol = Math.round((z.clients / Math.max(1, a.clients) - 1) * 100);
+  const max = Math.max(...p.map((x) => x.clients), 1), W = 260, H = 56;
+  const pts = p.map((x, i) => [8 + i * (W - 16) / Math.max(1, p.length - 1), H - 8 - (x.clients / max) * (H - 30)]);
+  const caps = CAPS.flatMap(([k, seuils, txt]) => seuils.filter((v) => (y[k] || 0) < v && (z[k] || 0) >= v).slice(-1).map(txt));
+  return html`<div class="j-parcours">
+    ${caps.map((t) => html`<div class="cap">🎉 ${t}</div>`)}
+    <div class="h"><span>Depuis ton ouverture</span><b class=${evol >= 0 ? "pos" : "neg"}>${evol >= 0 ? "+" : "−"}${Math.abs(evol)} % de clients</b></div>
+    <svg viewBox=${"0 0 " + W + " " + H} role="img" aria-label="Clients par jour, année après année">
+      <path d=${"M" + pts.map((q) => q.join(" ")).join(" L") + ` L${pts.at(-1)[0]} ${H - 4} L${pts[0][0]} ${H - 4} Z`} fill="color-mix(in srgb, var(--vert) 18%, transparent)" />
+      <path d=${"M" + pts.map((q) => q.join(" ")).join(" L")} fill="none" stroke="var(--vert)" stroke-width="2.5" stroke-linejoin="round" />
+      ${pts.map((q, i) => html`<g><circle cx=${q[0]} cy=${q[1]} r="3.5" fill="var(--vert)" /><text x=${q[0]} y=${q[1] - 7} text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">${p[i].clients}</text></g>`)}
+    </svg>
+    ${!fin && b.clientele !== undefined && b.clientele !== 0 && html`<small class=${b.clientele > 0 ? "pos" : "neg"}>${b.clientele > 0 ? `Bouche-à-oreille : +${b.clientele} % de clientèle fidèle pour l'an prochain` : `Des clients déçus ne reviendront pas : ${b.clientele} % de clientèle`}</small>`}</div>`;
 }
 
 // Pourquoi la note a bougé : les 2 ou 3 causes qui ont le plus pesé

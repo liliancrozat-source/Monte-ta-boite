@@ -1109,3 +1109,10 @@ html[data-theme="sombre"] .j-opt.coup-opt { background: #3A1E1A; border-color: #
 .j-auto.marche.baisse { border-left: 4px solid var(--rouge); }
 .j-opt .prix small { display: block; font-size: 10px; font-weight: 600; opacity: .7; }
 .res-estime.perte small { flex-basis: auto; }
+/* v51 : ta boîte grandit */
+.j-parcours { background: var(--carte); border: 1px solid var(--trait); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
+.j-parcours .h { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.j-parcours svg { width: 100%; height: auto; display: block; margin-top: 10px; overflow: visible; }
+.j-parcours small { display: block; margin-top: 4px; font-size: 13px; }
+.j-parcours .pos { color: var(--vert); } .j-parcours .neg { color: var(--rouge); }
+.j-parcours .cap { background: #FFD166; color: #1E1B2E; border-radius: 10px; padding: 6px 10px; font-weight: 800; margin-bottom: 8px; }

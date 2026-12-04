@@ -202,7 +202,7 @@ function estimer(etat, j, r = {}, mods = {}) {
     s.base, Math.pow(lieu.affluence, .7), touristes, ctx.gouts[j.secteur] || 1, etat.tendances[j.secteur] || 1,
     regle.affluence, (regle.secteurs || {})[j.secteur], climat.affluence, (climat.secteurs || {})[j.secteur],
     gammeMult, part, concurrence, l.passageMult || [.8, 1, 1.2][l.passage - 1], l.case !== undefined ? Q.voisinage(etat, l.case, j.secteur, j.id) : 1, atout && (!atout.pour || atout.pour.includes(j.secteur)) && atout.clients || 1, defaut && defaut.clients || 1,
-    Math.pow(j.note / noteRef(etat), 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1, B2.B2.bonusNiveau[niv], j.commJusqua && an <= j.commJusqua ? 1.1 : 1,
+    Math.pow(j.note / noteRef(etat), 1.5), j.clientele || 1, Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1, B2.B2.bonusNiveau[niv], j.commJusqua && an <= j.commJusqua ? 1.1 : 1,
   );
   for (const i of j.innovations) if (i.reussie && i.clients) demande *= i.clients;
   if (an === 1) demande *= s.demarrage; else if (an === 2 && s.demarrage < 1) demande *= (1 + s.demarrage) / 2;
@@ -328,6 +328,14 @@ function jouerExercice(etat, decisions = {}) {
     if (an === 1 && atoutDe(j.local) && atoutDe(j.local).note) dn += cause("l'atout de ton local", atoutDe(j.local).note);
     const noteAvant = j.note;
     j.note = borne(j.note + dn + hj.normal(0, .05), 1, 5);
+    // bêta 2 : la clientèle se construit. Une année bien tenue (bonne note, clients bien servis) fidélise et le
+    // bouche-à-oreille amène du monde pour de bon ; une mauvaise année en fait perdre. C'est ce qui fait grandir une boîte.
+    const clienteleAvant = j.clientele || 1;
+    if (etat.version >= 2) {
+      let g = j.note >= 4 ? 1.1 : j.note >= 3.5 ? 1.07 : j.note >= 3.2 ? 1.03 : .95;
+      if (tauxRefus > .45) g = .95; else if (tauxRefus > .3) g = Math.min(g, 1);   // trop de monde refusé : on ne fidélise pas
+      j.clientele = borne(clienteleAvant * g, .7, 1.8);
+    }
     // les améliorations de note (rénovation, formation…) sont appliquées avant l'année : on les rappelle aussi
     const bonusAm = j.noteAmeliorations || 0;
     if (bonusAm) { causes.push({ txt: "tes améliorations", v: bonusAm }); j.noteAmeliorations = 0; }
@@ -354,7 +362,7 @@ function jouerExercice(etat, decisions = {}) {
     bilans[id] = {
       clients: Math.round(e.clients), refuses: Math.round(refuses), remplissage: e.remplissage,
       ca: Math.round(caTotal + extra), achats: Math.round(achats + bt.total.achats), salaires: Math.round(salaires + bt.total.salaires), loyer: Math.round(loyer + bt.total.loyer),
-      fixe: Math.round(fixe + bt.total.fixe), boutiques: bt.detail, amort: Math.round(amort), noteAvant: Math.round((noteAvant - bonusAm) * 10) / 10, noteCauses: causes.slice(0, 3).map((c) => ({ txt: c.txt, v: Math.round(c.v * 100) / 100 })), niveau: B2.niveauDe(j), caPrincipale: Math.round(e.ca), autres: Math.round(cout), interets: Math.round(interets), impot: Math.round(impot), agios: Math.round(agios),
+      fixe: Math.round(fixe + bt.total.fixe), boutiques: bt.detail, amort: Math.round(amort), noteAvant: Math.round((noteAvant - bonusAm) * 10) / 10, clientele: etat.version >= 2 ? Math.round(((j.clientele || 1) / clienteleAvant - 1) * 100) : undefined, noteCauses: causes.slice(0, 3).map((c) => ({ txt: c.txt, v: Math.round(c.v * 100) / 100 })), niveau: B2.niveauDe(j), caPrincipale: Math.round(e.ca), autres: Math.round(cout), interets: Math.round(interets), impot: Math.round(impot), agios: Math.round(agios),
       resultat: Math.round(resultat), treso: Math.round(j.treso), dette: Math.round(j.dette), note: Math.round(j.note * 10) / 10, faillite, emprunt,
     };
   }

@@ -150,6 +150,8 @@ export function RueJoueurs({ joueurs, nuit = false, hauteur = 300, anime = true 
         ${nuit && eclat > .5 && html`<path d=${`M${x + 6} ${sol} h${w - 12} l10 30 h${-(w + 8)} z`} fill="#FFD27A" opacity=${.15 + eclat * .2} />`}
         <${Glyphe} s=${j.secteur} x=${x + w / 2} y=${sol - 44} e=${Math.min(1, w / 70)} />
         ${j.moi && html`<path d=${`M${x + w / 2} ${sol + 8} l-7 10 h14 z`} fill=${nuit ? JAUNE : ENCRE} />`}
+        ${(j.niveau || 1) > 1 && html`<g aria-label=${j.niveau >= 3 ? "Institution" : "Bonne adresse"}>${Array.from({ length: j.niveau - 1 }, (_, k) => html`<path transform=${`translate(${x + w / 2 + (k - (j.niveau - 2) / 2) * 16} ${sol - 116})`} d="M0 -7 l2 4.6 5 .5 -3.8 3.3 1.1 4.9 -4.3 -2.5 -4.3 2.5 1.1 -4.9 -3.8 -3.3 5 -.5z" fill=${JAUNE} stroke=${ENCRE} stroke-width="1" />`)}</g>`}
+        ${j.terrasse && html`<g><path d=${`M${x + w - 4} ${sol - 22} q12 -12 24 0z`} fill="#C8553D" stroke=${ENCRE} stroke-width="1.2" /><rect x=${x + w + 7} y=${sol - 22} width="2" height="22" fill=${ENCRE} /></g>`}
       </g>`;
     })}
     <rect x="0" y=${sol} width="390" height="30" fill=${nuit ? "#3A3550" : "#D9CFC1"} opacity=".9" />

@@ -573,6 +573,9 @@ function vueBilan(etat, id) {
       id: k, nom: o.nom, enseigne: o.enseigne, secteur: o.secteur, score: h.scores ? h.scores[k] : null,
       mouvement: rangPrec ? rangPrec.indexOf(k) - i : 0, faillites: o.faillites, forfait: !!o.forfait, ca: b.ca, resultat: b.resultat, treso: b.treso, dette: b.dette, clients: b.clients, note: b.note, faillite: b.faillite, niveau: b.niveau, boutiques: (b.boutiques || []).length }; }),
     moi: h.bilans[id],
+    // ton parcours depuis l'ouverture (clients servis, chiffre d'affaires), pour voir ta boîte grandir
+    parcours: etat.historique.map((x) => x.bilans[id] && { an: x.annee, clients: x.bilans[id].clients, ca: x.bilans[id].ca, salaries: x.bilans[id].salaries }).filter(Boolean),
+    ameliorations: (etat.joueurs[id] || {}).ameliorations || [],
     revelations: { publiques: (h.revelations || {}).publiques || [], miennes: ((h.revelations || {}).prive || {})[id] || [] },
   };
 }
