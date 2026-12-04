@@ -164,6 +164,9 @@ function creerCommerce(etat, joueurId, { enseigne, gamme, prix, salaries, emprun
 const maxSalaries = (j) => Math.max(1, Math.min(50, Math.ceil(j.local.m2 * D.SECTEURS[j.secteur].dens / D.SECTEURS[j.secteur].prod * 1.3) + 1));
 
 // ================= Calcul d'une année =================
+// Bêta 2 : salle « serrée » au-delà de 85 %, et écart entre haute et basse saison selon le tourisme du quartier
+const SERRE = .85;
+const saisonDe = (lieu) => borne(.12 + (lieu.touristes - 1) * .4, .08, .3);
 
 // Demande, capacité et ventes d'un joueur pour des réglages donnés (sans hasard : sert aussi aux estimations affichées).
 function estimer(etat, j, r = {}, mods = {}) {
@@ -202,6 +205,22 @@ function estimer(etat, j, r = {}, mods = {}) {
 
   // le premium demande plus de temps par client, l'entrée de gamme va plus vite
   const prodMult = (j.prodMult || 1) * (prof.prod || 1) * (an <= 2 ? (prof.prodDebut || 1) : 1) * (gamme === "entree" ? 1.15 : gamme === "premium" ? .7 : 1);
+  if (etat.version >= 2) {
+    // Bêta 2 : une salle bondée se paie (au-delà de 85 % de la salle, chaque salarié en plus sert moitié moins),
+    // et la demande n'est pas la même en haute et en basse saison.
+    const mult = (mods.capacite || 1) * (j.capaciteMult || 1);
+    const capLocal = l.m2 * s.dens * (atout && atout.capacite || 1) * (gamme === "entree" ? 1.3 : gamme === "premium" ? .8 : 1) * mult;
+    let capEquipe = sal * s.prod * prodMult * mult;
+    const serre = SERRE * capLocal;
+    if (capEquipe > serre) capEquipe = serre + (capEquipe - serre) * .5;
+    const capacite = Math.min(capEquipe, capLocal), a = saisonDe(lieu);
+    const haute = demande * (1 + a), basse = demande * (1 - a);
+    const clients = Math.max(0, .5 * Math.min(haute, capacite) + .5 * Math.min(basse, capacite));
+    const refuses = .5 * Math.max(0, haute - capacite) + .5 * Math.max(0, basse - capacite);
+    let ca = clients * prix * (j.prixReel || 1) * (s.mensuel ? 12 : s.jours) * (mods.ca || 1);
+    for (const i of j.innovations) if (i.reussie && i.ca) ca *= i.ca;
+    return { demande, capacite, clients, ca, ref, part, refuses, haute, basse, capLocal, occPic: capLocal > 0 ? Math.min(haute, capacite) / capLocal : 0, remplissage: capacite > 0 ? clients / capacite : 0 };
+  }
   const capacite = Math.min(sal * s.prod * prodMult, l.m2 * s.dens * (atout && atout.capacite || 1) * (gamme === "entree" ? 1.3 : gamme === "premium" ? .8 : 1)) * (mods.capacite || 1) * (j.capaciteMult || 1);
   const clients = Math.max(0, Math.min(demande, capacite));
   let ca = clients * prix * (j.prixReel || 1) * (s.mensuel ? 12 : s.jours) * (mods.ca || 1);
@@ -285,11 +304,12 @@ function jouerExercice(etat, decisions = {}) {
     if (j.treso < 0) { agios = -j.treso * D.REGLAGES.agios; j.treso -= agios; }
 
     // note des clients
-    const refuses = Math.max(0, e.demande - e.capacite), tauxRefus = e.demande > 0 ? refuses / e.demande : 0;
+    const refuses = e.refuses !== undefined ? e.refuses : Math.max(0, e.demande - e.capacite), tauxRefus = e.demande > 0 ? refuses / e.demande : 0;
     let dn = (action.note || 0) + (mods.note || 0) + (prof.qualite || 0) + (j.gamme === "premium" ? .05 : 0) + (regle.qualite ? (j.gamme === "premium" ? .05 : -.03) : 0);
     if (tauxRefus > .1) dn -= .15 * Math.min(1, tauxRefus * 2);
     if (j.prix > e.ref * 1.15) dn -= .08;
     if (e.remplissage < .5) dn += .03; // service aux petits soins quand c'est calme
+    if (e.occPic !== undefined) dn -= Math.max(0, e.occPic - SERRE) * .8; // salle bondée en haute saison : attente, clients moins contents
     if (an === 1 && atoutDe(j.local) && atoutDe(j.local).note) dn += atoutDe(j.local).note;
     j.note = borne(j.note + dn + hj.normal(0, .05), 1, 5);
 
@@ -354,6 +374,6 @@ const RUES = {
 };
 
 module.exports = {
-  RUES, creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
+  RUES, SERRE, saisonDe, creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
   classer, score, tresoNette, compatible, maxSalaries, profilDe, tauxDe, tauxBanque, chanceEmprunt, ATOUTS, DEFAUTS,
 };

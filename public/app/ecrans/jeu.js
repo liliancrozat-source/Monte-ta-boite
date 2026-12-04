@@ -355,8 +355,12 @@ export function estimer(est, gamme, prix, salaries) {
   const g = est.gammes[gamme];
   let p = g.points[0];
   for (const x of g.points) if (x.prix <= prix + 1e-9) p = x;
-  const cap = Math.min(salaries * g.parSalarie, g.capaciteLocal);
-  return { min: p.min, max: p.max, capacite: Math.round(cap) };
+  let equipe = salaries * g.parSalarie;
+  // bêta 2 : au-delà de 85 % de la salle, chaque salarié en plus sert moitié moins
+  if (est.serre && equipe > est.serre * g.capaciteLocal) equipe = est.serre * g.capaciteLocal + (equipe - est.serre * g.capaciteLocal) * .5;
+  const cap = Math.min(equipe, g.capaciteLocal), a = est.saison || 0;
+  return { min: p.min, max: p.max, capacite: Math.round(cap), saison: a,
+    haute: [Math.round(p.min * (1 + a)), Math.round(p.max * (1 + a))], basse: [Math.round(p.min * (1 - a)), Math.round(p.max * (1 - a))], serre: est.serre ? Math.round(est.serre * g.capaciteLocal) : null };
 }
 // Jauge de remplissage : verte quand c'est bien rempli sans refuser de monde
 export const Jauge = ({ x }) => html`<span class=${"j-jauge" + (x >= .97 ? " plein" : x < .6 ? " vide" : "")} role="img" aria-label=${"Rempli à " + Math.round(x * 100) + " %"}><i style=${"width:" + Math.round(Math.min(1, x) * 100) + "%"}></i></span>`;
@@ -395,10 +399,10 @@ function Creation({ code, jeu }) {
         <div class="reglette"><span class="etiq">PRIX · ${est.unite.toUpperCase()}</span>
           <span class="ligne"><button type="button" aria-label="Moins cher" disabled=${f.prix <= g.bande[0]} onClick=${() => pas(-1)}>−</button><b>${prixTxt(f.prix)}</b><button type="button" class="plus" aria-label="Plus cher" disabled=${f.prix >= g.bande[1]} onClick=${() => pas(1)}>+</button></span>
           <input type="range" min=${g.bande[0]} max=${g.bande[1]} step=${g.pas} value=${f.prix} onInput=${(ev) => maj("prix", +ev.target.value)} aria-label="Prix" />
-          <span>entre ${e.min} et ${e.max} ${est.clients} intéressés · étude ${est.precision}</span></div>
+          <span>${e.saison ? html`haute saison ${e.haute[0]} à ${e.haute[1]}, basse saison ${e.basse[0]} à ${e.basse[1]} ${est.clients} intéressés` : html`entre ${e.min} et ${e.max} ${est.clients} intéressés`} · étude ${est.precision}</span></div>
         <div class="reglette"><span class="etiq">TON ÉQUIPE</span>
           <span class="ligne"><button type="button" aria-label="Un salarié de moins" disabled=${f.salaries <= 1} onClick=${() => maj("salaries", f.salaries - 1)}>−</button><b>${f.salaries}</b><button type="button" class="plus" aria-label="Un salarié de plus" disabled=${f.salaries >= est.maxSalaries} onClick=${() => maj("salaries", f.salaries + 1)}>+</button></span>
-          <span>servent environ ${e.capacite} ${est.clients} (ton local : ${g.capaciteLocal})<br />${euros(f.salaries * est.salaire)} de salaires par an</span></div>
+          <span>servent environ ${e.capacite} ${est.clients} (ton local : ${g.capaciteLocal}${e.serre ? ", serré au-delà de " + e.serre : ""})<br />${euros(f.salaries * est.salaire)} de salaires par an</span></div>
       </div>
       <div style="font-size:13px;color:var(--encre-2);text-align:center">Trésorerie : <b style="color:var(--encre)">${euros(jeu.moi.treso)}</b>${jeu.moi.dette ? " · dette " + euros(jeu.moi.dette) : ""} · emprunt en plus : <button type="button" class="passer" style="min-height:0;padding:0" onClick=${() => voirEmprunt(!emprunt)}>${f.emprunt ? euros(f.emprunt) : "aucun"}</button></div>
       ${emprunt && html`<div class="reglette"><span class="etiq">EMPRUNT EN PLUS · ${euros(f.emprunt)} sur ${euros(jeu.moi.pretMax)}</span>

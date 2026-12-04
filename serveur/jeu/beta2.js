@@ -24,7 +24,7 @@ const B2 = {
 // Bonne adresse : une année avec note ≥ 4,0, salle remplie à 80 % ou plus, et un bénéfice.
 // Institution : ces conditions deux années de suite, avec une note ≥ 4,4.
 // On redescend d'un niveau après deux années de suite sous 3,6.
-const SEUILS = { note2: 3.9, remplissage: .8, refus: .1, note3: 4.2, chute: 3.5 };
+const SEUILS = { note2: 3.8, remplissage: .8, refus: .15, note3: 4.2, chute: 3.4 };
 const tauxRefus = (b) => b.refuses / Math.max(1, b.clients + b.refuses);
 const niveauDe = (j) => j.niveau || 1;
 function conditionsNiveau(j, b) {
@@ -32,9 +32,9 @@ function conditionsNiveau(j, b) {
   const n = niveauDe(j);
   if (n >= 3) return null;
   const l = [
-    { id: "note", txt: "note d'au moins " + (n === 1 ? "3,9" : "4,2"), ok: b.note >= (n === 1 ? SEUILS.note2 : SEUILS.note3), val: String(b.note).replace(".", ",") },
+    { id: "note", txt: "note d'au moins " + (n === 1 ? "3,8" : "4,2"), ok: b.note >= (n === 1 ? SEUILS.note2 : SEUILS.note3), val: String(b.note).replace(".", ",") },
     { id: "salle", txt: "salle remplie à 80 % ou plus", ok: b.remplissage >= SEUILS.remplissage, val: Math.round(b.remplissage * 100) + " %" },
-    { id: "refus", txt: "pas plus de 10 % de clients refusés", ok: tauxRefus(b) <= SEUILS.refus, val: Math.round(tauxRefus(b) * 100) + " %" },
+    { id: "refus", txt: "pas plus de 15 % de clients refusés", ok: tauxRefus(b) <= SEUILS.refus, val: Math.round(tauxRefus(b) * 100) + " %" },
     { id: "benefice", txt: "un bénéfice", ok: b.resultat > 0, val: Math.round(b.resultat / 1000) + " k€" },
   ];
   if (n === 2) l.push({ id: "suite", txt: "deux années de suite", ok: (j.anneesBonnes || 0) >= 1, val: (j.anneesBonnes || 0) + " sur 2" });

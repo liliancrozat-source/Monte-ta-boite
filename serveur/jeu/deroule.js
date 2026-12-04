@@ -529,7 +529,7 @@ function estimations(etat, j) {
     const local = M.estimer(etat, j, { gamme: g, salaries: 999 }).capacite;
     res[g] = { bande: b, pas, points, parSalarie: Math.round(parSalarie * 10) / 10, capaciteLocal: Math.round(local) };
   }
-  return { gammes: res, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite, clients: s.mensuel ? "abonnés" : "clients/jour", precision: precis ? "précise" : connu ? "affinée" : "approximative" };
+  return { gammes: res, saison: etat.version >= 2 ? M.saisonDe(D.LIEUX[etat.contexte.lieu]) : 0, serre: etat.version >= 2 ? M.SERRE : 0, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite, clients: s.mensuel ? "abonnés" : "clients/jour", precision: precis ? "précise" : connu ? "affinée" : "approximative" };
 }
 
 function vueBilan(etat, id) {

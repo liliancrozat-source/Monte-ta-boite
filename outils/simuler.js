@@ -65,14 +65,14 @@ function partie(g) {
     const prep = X.preparerExercice(etat);
     const dec = {};
     J.forEach((j) => {
-      const r = regler(etat, j, h, j.bruit), v = X.vueJoueur(etat, j.id), c = v.moment.controle;
+      const r = regler(etat, j, h, j.bruit), v = X.vueJoueur(etat, j.id), c = v.moment ? v.moment.controle : null;
       const auHasard = (ct) => ct.type === "choix" ? h.choisir(ct.options).id : ct.min + Math.round(h.nombre() * (ct.max - ct.min) / ct.pas) * ct.pas;
       let action = h.choisir(v.actions).id;
       if (FORCE && j.id === "j0") action = an === FORCE.an ? FORCE.action(v) : "rien";
       // un joueur qui fait venir du monde renforce son équipe en conséquence
       const ef = (v.actions.find((a) => a.id === action) || {}).effet;
       if (ef && ef.clients > 1) r.salaries = Math.min(M.maxSalaries(j), Math.ceil(r.salaries * ef.clients));
-      dec[j.id] = { ...r, action, moment: auHasard(c),
+      dec[j.id] = { ...r, action, moment: c ? auHasard(c) : undefined,
         affaire: v.affaire ? auHasard(v.affaire.controle) : undefined,
         innovation: v.innovations.length && h.proba(.3) ? h.choisir(v.innovations).id : null,
         coup: etat.options.coups && h.proba(.25) ? { type: h.choisir(Object.keys(C.COUPS)), cible: h.choisir(J.filter((x) => x !== j)).id } : null,
