@@ -26,6 +26,17 @@ const q = (texte, valeurs) => pool.query(texte, valeurs);
 async function preparer() {
   const sql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
   await pool.query(sql);
+  await migrations();
+}
+// Migrations ponctuelles, faites une seule fois (repérées dans la table meta)
+async function migrations() {
+  await pool.query("create table if not exists meta (cle text primary key, valeur text)");
+  // Décembre 2026 : la campagne passe aux règles de la bêta 2 (missions et seuils changés) : les étoiles repartent de zéro
+  const fait = (await pool.query("select 1 from meta where cle = 'campagne-beta2'")).rows.length;
+  if (!fait) await transaction(async (t) => {
+    await t("delete from campagne");
+    await t("insert into meta (cle, valeur) values ('campagne-beta2', now()::text)");
+  });
 }
 
 // Plusieurs requêtes en une seule transaction : tout passe, ou rien ne change.
