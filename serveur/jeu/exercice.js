@@ -6,6 +6,7 @@ const D = require("./donnees");
 const M = require("./moteur");
 const C = require("./contenu");
 const A = require("./actions");
+const B2 = require("./beta2");
 
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 const arrondi = (x, pas) => Math.round(x / pas) * pas;
@@ -34,9 +35,24 @@ function table(m, p) {
 
 // ======================= Préparation =======================
 
+// Bêta 2 : un événement environ une année sur deux, jamais deux fois le même type d'affilée.
+// moment = imprévu ou pari (curseur), innovation = un projet à lancer, affaire = tout le quartier joue.
+function evenementDe(etat, an) {
+  if (etat.version < 2) return "tout";
+  if (an < 2) return null;
+  const h = flux(etat.graine, "evenement", an);
+  const passes = etat.historique.map((x) => x.evenement || null);
+  const dernier = passes.at(-1) || null;
+  const finCourte = etat.duree <= 3 && an === etat.duree && !passes.some(Boolean); // au moins un en partie de 3 ans
+  if (!finCourte && !h.proba(dernier ? .4 : .6)) return null;
+  const types = ["moment", "moment", "innovation", "affaire"].filter((t) => t !== dernier && (t !== "affaire" || Object.keys(etat.joueurs).length >= 2));
+  return h.choisir(types);
+}
+
 function preparerExercice(etat) {
   const an = etat.annee + 1;
-  const prep = { an, joueurs: {}, affaire: null, deals: [] };
+  const evenement = evenementDe(etat, an);
+  const prep = { an, joueurs: {}, affaire: null, deals: [], evenement, libere: B2.libererLocaux(etat, an) };
   for (const j of Object.values(etat.joueurs)) {
     const h = flux(etat.graine, "prep", an, j.id);
     const ctx = contexteJoueur(etat, j, an);
@@ -54,12 +70,15 @@ function preparerExercice(etat) {
     const defi = hd.choisir(C.DEFIS.filter((x) => (!x.si || x.si(ctx)) && x.id !== j.dernierDefi));
     j.dernierDefi = defi.id;
     const cibleDefi = defi.cible(ctx, hd);
+    const avecMoment = evenement === "tout" || evenement === "moment";
+    const avecInno = evenement === "tout" || evenement === "innovation";
     prep.joueurs[j.id] = {
-      moment: { id: mid, p, table: table(m, p) },
+      moment: avecMoment ? { id: mid, p, table: table(m, p) } : null,
       defi: { id: defi.id, cible: cibleDefi, nom: defi.nom ? defi.nom(ctx, cibleDefi) : undefined },
-      offres: offresLocaux(etat, j, h),
-      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)),
-      innovations: j.innovationEnCours ? [] : (C.INNOVATIONS[j.secteur] || []).filter((i) => !j.innovations.some((x) => x.id === i[0])).map((i) => ({ id: i[0], nom: i[1], cout: i[2], effet: i[3], risque: i[4] })),
+      offres: etat.version >= 2 ? [] : offresLocaux(etat, j, h),
+      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)).slice(0, etat.version >= 2 ? 2 : 9),
+      ameliorations: etat.version >= 2 && an >= 2 ? B2.ameliorationsProposees(etat, j, an) : [],
+      innovations: j.innovationEnCours || !avecInno ? [] : (C.INNOVATIONS[j.secteur] || []).filter((i) => !j.innovations.some((x) => x.id === i[0])).map((i) => ({ id: i[0], nom: i[1], cout: i[2], effet: i[3], risque: i[4] })),
     };
     j.actionsVues = { ...(j.actionsVues || {}), [an]: prep.joueurs[j.id].actions }; // pour les stats : actions proposées, prises ou non
   }
@@ -68,7 +87,8 @@ function preparerExercice(etat) {
   const derniere = etat.historique.at(-1);
   const deja = etat.historique.map((x) => x.affaire && x.affaire.id).filter(Boolean);
   const possibles = Object.keys(C.AFFAIRES).filter((id) => !deja.includes(id));
-  if (an >= 2 && possibles.length && !(derniere && derniere.affaire) && ha.proba(.7)) {
+  const affaireOk = evenement === "tout" ? an >= 2 && !(derniere && derniere.affaire) && ha.proba(.7) : evenement === "affaire";
+  if (possibles.length && affaireOk) {
     const id = ha.choisir(possibles), ordre = Object.keys(etat.joueurs);
     const ctxs = ordre.map((k) => contexteJoueur(etat, etat.joueurs[k], an));
     prep.affaire = { id, ordre, p: C.AFFAIRES[id].preparer(ha, ctxs) };
@@ -98,7 +118,13 @@ function vueJoueur(etat, id) {
   }
   return {
     an: prep.an,
-    moment: { id: pj.moment.id, ...public_(pj.moment.p), table: pj.moment.table },
+    moment: pj.moment ? { id: pj.moment.id, ...public_(pj.moment.p), table: pj.moment.table } : null,
+    evenement: prep.evenement === "tout" ? null : prep.evenement,
+    ameliorations: pj.ameliorations || [],
+    niveau: B2.niveauDe(j), nbAmeliorations: j.nbAmeliorations || 0,
+    locaux: etat.version >= 2 && prep.an >= 2 ? B2.offresLocaux(etat).map((o) => ({ ...o, usages: B2.usagesPossibles(etat, j, o) })).filter((o) => o.usages.length) : [],
+    boutiques: (j.boutiques || []).map((b) => ({ case: b.case, rue: b.local.rue, m2: b.local.m2, age: b.age, dernier: b.dernier || null })),
+    libere: prep.libere,
     defi: { texte: D.SECTEURS[j.secteur].mensuel ? defi.texte(pj.defi).replace("clients par jour", "abonnés") : defi.texte(pj.defi), bonus: C.BONUS_DEFI },
     actions: [{ id: "rien", ...A.RIEN }].concat(pj.actions.map((k) => A.vue(k, A.contexte(etat, j, prep.an, dernierBilan(etat, id))))),
     offres: pj.offres, innovations: pj.innovations, innovationEnCours: j.innovationEnCours ? j.innovationEnCours.nom : null,
@@ -155,12 +181,17 @@ function resoudreExercice(etat, decisions = {}) {
     // retour de bâton du contrat fournisseur de l'an dernier
     if (j.achatsReport) { ajouter(id, { achats: j.achatsReport }); j.achatsReport = null; }
     // moment fort
-    const pm = prep.joueurs[id].moment, m = C.MOMENTS[pm.id];
-    const v = valider(pm.p.controle, d.moment);
-    const r = m.resoudre(flux(etat.graine, "moment", an, id), contexteJoueur(etat, j, an), pm.p, v);
-    ajouter(id, r.mods);
-    if (pm.id !== "clim" || !pm.p.retour) j.momentsVus.push(pm.id);
-    rev.prive[id].push({ type: "moment", titre: pm.p.titre, choix: v, verdict: r.titre, ok: r.ok, texte: r.texte });
+    const pm = prep.joueurs[id].moment;
+    if (pm) {
+      const m = C.MOMENTS[pm.id], v = valider(pm.p.controle, d.moment);
+      const r = m.resoudre(flux(etat.graine, "moment", an, id), contexteJoueur(etat, j, an), pm.p, v);
+      ajouter(id, r.mods);
+      if (pm.id !== "clim" || !pm.p.retour) j.momentsVus.push(pm.id);
+      rev.prive[id].push({ type: "moment", titre: pm.p.titre, choix: v, verdict: r.titre, ok: r.ok, texte: r.texte });
+    }
+    // amélioration (bêta 2) : payée et appliquée tout de suite, elle compte pour le niveau
+    const am = d.amelioration && (prep.joueurs[id].ameliorations || []).find((x) => x.id === d.amelioration);
+    if (am) { ajouter(id, { cout: am.cout }); B2.appliquerAmelioration(j, am.id); rev.prive[id].push({ type: "amelioration", titre: am.nom, ok: true, niveau: B2.niveauDe(j) }); }
     if (j.achatsSuivant) { j.achatsReport = j.achatsSuivant; j.achatsSuivant = null; }
     // innovation : verdict de celle lancée l'an dernier, puis lancement éventuel
     if (j.innovationEnCours) {
@@ -277,7 +308,18 @@ function resoudreExercice(etat, decisions = {}) {
     C.ajusterEquipe(flux(etat.graine, "equipe", an, id), j);
     j.pretsAccordes = etat.creances.filter((c) => c.de === id && !c.payee && !c.annulee).reduce((a, c) => a + c.montant, 0);
   }
+  if (etat.version >= 2) {
+    for (const id of ids) if (bilans[id].faillite) {
+      const j = etat.joueurs[id];
+      for (const b of j.boutiques || []) etat.quartier.cases[b.case].etat = "libre";
+      for (const c of j.agrandissements || []) etat.quartier.cases[c].etat = "libre";
+      j.boutiques = []; j.agrandissements = []; j.payeAgrandissements = 0;
+    }
+    const locaux = B2.resoudreCandidatures(etat, decisions, an);
+    for (const r of locaux) rev.publiques.push(r);
+  }
   entree.classement = M.classer(etat);
+  entree.evenement = prep.evenement === "tout" ? undefined : prep.evenement;
   entree.affaire = affaire;
   entree.revelations = rev;
   etat.preparation = null;

@@ -142,6 +142,13 @@ function nettoyerDecisions(etat, id, x) {
   if (D.SECTEURS[j.secteur].bandes[x.gamme] && !(niveauDe(etat) && niveauDe(etat).gamme)) r.gamme = x.gamme;
   if (+x.emprunt > 0) r.emprunt = Math.min(+x.emprunt, j.pretMax);
   if (Number.isInteger(x.demenage) && prep.offres[x.demenage]) r.demenage = x.demenage;
+  // bêta 2 : jusqu'à 2 décisions parmi action, amélioration et local
+  if (x.amelioration && (prep.ameliorations || []).some((a) => a.id === x.amelioration)) r.amelioration = x.amelioration;
+  if (x.local && Number.isInteger(x.local.local) && ["agrandir", "boutique"].includes(x.local.usage)) r.local = { local: x.local.local, usage: x.local.usage, max: Math.max(0, +x.local.max || 0) };
+  if (etat.version >= 2) {
+    const n = (r.action && r.action !== "rien" ? 1 : 0) + (r.amelioration ? 1 : 0) + (r.local ? 1 : 0);
+    if (n > 2) { r.action = "rien"; }
+  }
   if (x.innovation && prep.innovations.some((i) => i.id === x.innovation)) r.innovation = x.innovation;
   if (etat.options.coups && x.coup && C.COUPS[x.coup.type] && etat.joueurs[x.coup.cible] && x.coup.cible !== id) r.coup = { type: x.coup.type, cible: x.coup.cible };
   if (etat.options.coups && x.avocat) r.avocat = true;

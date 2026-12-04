@@ -95,6 +95,7 @@ const PROFILS = [
 // ---------- Conditions de victoire ----------
 const VICTOIRES = {
   riche: { nom: "Le plus riche", desc: "Le plus de trésorerie nette à la fin", classe: true },
+  valeur: { nom: "La plus forte valeur d'entreprise", desc: "Trésorerie nette, plus 3 fois le résultat de la dernière année, plus ce que valent tes boutiques", classe: true, beta2: true },
   revente: { nom: "La plus forte valeur de revente", desc: "Trésorerie nette plus 3 fois le résultat moyen des 2 dernières années", classe: true },
   grosse: { nom: "La plus grosse entreprise", desc: "Le plus gros chiffre d'affaires cumulé", classe: false },
   reputation: { nom: "La meilleure réputation", desc: "La meilleure note des clients à la fin", classe: false },

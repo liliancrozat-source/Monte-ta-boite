@@ -5,6 +5,7 @@
 const { flux } = require("./hasard");
 const D = require("./donnees");
 const Q = require("./quartier");
+const B2 = require("./beta2");
 
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 const arrondi = (x, pas) => Math.round(x / pas) * pas;
@@ -21,6 +22,7 @@ function creerPartie(graine, joueurs, options = {}) {
   const lieuTire = h.choisir(region === "paris" ? D.LIEUX_PARIS : Object.keys(D.LIEUX));
   const lieu = force.lieu || lieuTire;
   const victoiresPossibles = Object.keys(D.VICTOIRES).filter((v) => !options.classe || D.VICTOIRES[v].classe);
+  const victoireTiree = h.choisir(victoiresPossibles); // tirée quand même : l'ordre des tirages ne change pas
   const budgetTire = h.choisir(D.BUDGETS);
   const budget = force.budget ? D.BUDGETS.find((b) => b.montant === force.budget) : budgetTire;
   const regle = h.choisir(D.REGLES).id, climat = h.choisir(D.CLIMATS).id, banque = h.choisir(D.BANQUES).id;
@@ -30,7 +32,7 @@ function creerPartie(graine, joueurs, options = {}) {
     climat: force.climat || climat,
     banque: force.banque || banque,
     budget: budget.montant,
-    victoire: force.victoire || options.victoire || h.choisir(victoiresPossibles),
+    victoire: force.victoire || options.victoire || "valeur",
     gouts: {},
   };
   // la demande par secteur garde le caractère du quartier, mais varie à chaque partie
@@ -177,7 +179,8 @@ function estimer(etat, j, r = {}, mods = {}) {
     : gamme === "premium" ? Math.pow(milieu / moy(s.bandes.premium), 1.2) * Math.pow(pouvoir, 1.2) * (climat.premium || 1) * (s.premiumDur ? .45 : 1) : 1;
 
   // part de clientèle selon le prix comparé à ce que la clientèle accepte
-  const b = s.bandes[gamme], ref = (b[0] + b[1]) / 2 * Math.pow(pouvoir, .3) * (climat.prixAccepte || 1) * (prof.prixAccepte || 1);
+  const niv = B2.niveauDe(j);
+  const b = s.bandes[gamme], ref = (b[0] + b[1]) / 2 * Math.pow(pouvoir, .3) * (climat.prixAccepte || 1) * (prof.prixAccepte || 1) * (j.prixMult || 1) * (niv >= 3 ? B2.B2.prixNiveau3 : 1);
   const part = borne(1 - D.REGLAGES.elasticite * (regle.sensPrix || 1) * (prix - ref) / ref, .15, 1.5);
 
   // concurrence directe entre joueurs du même secteur : un petit effet seulement
@@ -189,13 +192,13 @@ function estimer(etat, j, r = {}, mods = {}) {
     s.base, Math.pow(lieu.affluence, .7), touristes, ctx.gouts[j.secteur] || 1, etat.tendances[j.secteur] || 1,
     regle.affluence, (regle.secteurs || {})[j.secteur], climat.affluence, (climat.secteurs || {})[j.secteur],
     gammeMult, part, concurrence, l.passageMult || [.8, 1, 1.2][l.passage - 1], l.case !== undefined ? Q.voisinage(etat, l.case, j.secteur, j.id) : 1, atout && (!atout.pour || atout.pour.includes(j.secteur)) && atout.clients || 1, defaut && defaut.clients || 1,
-    Math.pow(j.note / D.REGLAGES.noteDepart, 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1,
+    Math.pow(j.note / D.REGLAGES.noteDepart, 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1, B2.B2.bonusNiveau[niv],
   );
   for (const i of j.innovations) if (i.reussie && i.clients) demande *= i.clients;
   if (an === 1) demande *= s.demarrage; else if (an === 2 && s.demarrage < 1) demande *= (1 + s.demarrage) / 2;
 
   // le premium demande plus de temps par client, l'entrée de gamme va plus vite
-  const prodMult = (prof.prod || 1) * (an <= 2 ? (prof.prodDebut || 1) : 1) * (gamme === "entree" ? 1.15 : gamme === "premium" ? .7 : 1);
+  const prodMult = (j.prodMult || 1) * (prof.prod || 1) * (an <= 2 ? (prof.prodDebut || 1) : 1) * (gamme === "entree" ? 1.15 : gamme === "premium" ? .7 : 1);
   const capacite = Math.min(sal * s.prod * prodMult, l.m2 * s.dens * (atout && atout.capacite || 1) * (gamme === "entree" ? 1.3 : gamme === "premium" ? .8 : 1)) * (mods.capacite || 1) * (j.capaciteMult || 1);
   const clients = Math.max(0, Math.min(demande, capacite));
   let ca = clients * prix * (s.mensuel ? 12 : s.jours) * (mods.ca || 1);
@@ -251,7 +254,9 @@ function jouerExercice(etat, decisions = {}) {
     const fixe = (s.fixe * (prof.fixe || 1) * couts + (regle.fixe || 0)) * (j.fixeMult || 1);
     const taux = tauxDe(etat, j);
     const interets = j.dette * taux;
-    const ebe = e.ca + extra - achats - salaires - loyer - fixe - cout;
+    const bt = B2.jouerBoutiques(etat, j, { clients: mods.clients, marketing: mods.marketing }, an);
+    const caTotal = e.ca + bt.total.ca;
+    const ebe = caTotal + extra - achats - bt.total.achats - salaires - bt.total.salaires - loyer - bt.total.loyer - fixe - bt.total.fixe - cout;
     const avantImpot = ebe - interets;
     const sansImpot = regle.sansImpot && an <= regle.sansImpot;
     const impot = avantImpot > 0 && !sansImpot ? avantImpot * D.REGLAGES.impot * (prof.impot || 1) : 0;
@@ -284,12 +289,12 @@ function jouerExercice(etat, decisions = {}) {
       j.local = { ...j.local, m2: Math.max(s.min, 35), loyerMois: arrondi(j.local.loyerMois * Math.max(s.min, 35) / j.local.m2 * .8, 50) };
     }
 
-    j.caCumule += e.ca + extra;
+    j.caCumule += caTotal + extra;
     j.resultats.push(resultat);
     bilans[id] = {
       clients: Math.round(e.clients), refuses: Math.round(refuses), remplissage: e.remplissage,
-      ca: Math.round(e.ca + extra), achats: Math.round(achats), salaires: Math.round(salaires), loyer: Math.round(loyer),
-      fixe: Math.round(fixe), autres: Math.round(cout), interets: Math.round(interets), impot: Math.round(impot), agios: Math.round(agios),
+      ca: Math.round(caTotal + extra), achats: Math.round(achats + bt.total.achats), salaires: Math.round(salaires + bt.total.salaires), loyer: Math.round(loyer + bt.total.loyer),
+      fixe: Math.round(fixe + bt.total.fixe), boutiques: bt.detail, niveau: B2.niveauDe(j), caPrincipale: Math.round(e.ca), autres: Math.round(cout), interets: Math.round(interets), impot: Math.round(impot), agios: Math.round(agios),
       resultat: Math.round(resultat), treso: Math.round(j.treso), dette: Math.round(j.dette), note: Math.round(j.note * 10) / 10, faillite,
     };
   }
@@ -304,6 +309,7 @@ function jouerExercice(etat, decisions = {}) {
 const tresoNette = (j) => j.treso - j.dette + j.pretsAccordes;
 function score(etat, j) {
   switch (etat.contexte.victoire) {
+    case "valeur": return B2.valeurEntreprise(j);
     case "riche": return tresoNette(j);
     case "revente": { const r = j.resultats.slice(-2); return tresoNette(j) + 3 * (r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0); }
     case "grosse": return j.caCumule;

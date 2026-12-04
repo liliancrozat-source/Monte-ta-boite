@@ -84,9 +84,14 @@ function decisionsAnnee(etat, j) {
   // action : une des proposées qu'il peut se payer ; le prudent passe plus souvent son tour
   const abordables = v.actions.filter((a) => a.id !== "rien" && a.cout <= Math.max(0, j.treso - 10000));
   const d = { prix: r.prix, salaries: r.salaries, action: abordables.length && !h.proba(p.style === "prudent" ? .45 : .15) ? h.choisir(abordables).id : "rien" };
+  // bêta 2 : s'étendre (local), s'améliorer, puis l'action ; 2 décisions au plus
+  if (etat.version >= 2) {
+    const n = expansion(etat, j, v, h, p, d);
+    if (n >= 2) d.action = "rien";
+  }
   // moment fort : le prudent prend la valeur par défaut, les autres tentent leur chance
-  const c = v.moment.controle;
-  if (c.type === "choix") d.moment = p.style === "prudent" ? c.defaut : h.choisir(c.options).id;
+  const c = v.moment && v.moment.controle;
+  if (!c) {} else if (c.type === "choix") d.moment = p.style === "prudent" ? c.defaut : h.choisir(c.options).id;
   else d.moment = p.style === "prudent" ? c.defaut : borne(Math.round((c.defaut + (c.max - c.defaut) * h.entre(0, goutPerso(p, "ambitieux") + .3)) / c.pas) * c.pas, c.min, c.max);
   // affaire : meilleure réponse en supposant que les autres jouent la valeur par défaut, avec erreur
   if (v.affaire) d.affaire = meilleureReponse(etat, j, h);
@@ -104,6 +109,33 @@ function decisionsAnnee(etat, j) {
   }
   if (v.coups && p.style === "prudent" && h.proba(.15)) d.avocat = true;
   return d;
+}
+// Expansion et améliorations des bots : un bot facile s'étend au hasard, un difficile seulement quand sa recette marche.
+const ENVIE = { facile: .3, normal: .5, difficile: .75 };
+function expansion(etat, j, v, h, p, d) {
+  const niveau = etat.difficulte || "normal", der = etat.historique.at(-1), b = der && der.bilans[j.id];
+  if (!b) return 0;
+  let n = 0;
+  const refus = b.refuses / Math.max(1, b.clients + b.refuses), marche = b.resultat > 0 && b.remplissage > .85;
+  const budget = j.treso + j.pretMax * (p.style === "prudent" ? .3 : p.style === "ambitieux" ? .8 : .55);
+  const ag = v.locaux.filter((o) => o.usages.includes("agrandir") && o.pdp * 1.1 <= budget);
+  const bo = v.locaux.filter((o) => o.usages.includes("boutique") && o.pdp * 1.2 <= budget).sort((a, c) => c.passageMult / c.pdp - a.passageMult / a.pdp);
+  const reflechi = niveau !== "facile";
+  let choix = null;
+  if (ag.length && (refus > .08 || !reflechi) && h.proba(ENVIE[niveau] + .2)) choix = { o: ag[0], usage: "agrandir" };
+  else if (bo.length && (marche || !reflechi) && h.proba(ENVIE[niveau] * (.6 + goutPerso(p, "ambitieux")))) choix = { o: niveau === "facile" ? h.choisir(bo) : bo[0], usage: "boutique" };
+  if (choix) {
+    const envie = 1.05 + goutPerso(p, "ambitieux") * .35 + goutPerso(p, "opportuniste") * .15 + h.normal(0, bruit(etat));
+    d.local = { local: choix.o.id, usage: choix.usage, max: Math.round(Math.min(budget, choix.o.pdp * Math.max(1, envie)) / 1000) * 1000 };
+    n++;
+  }
+  const am = v.ameliorations.filter((a) => a.cout * 2.5 < j.treso);
+  if (am.length && h.proba(p.style === "prudent" ? .35 : .6)) {
+    const utile = refus > .08 ? am.find((a) => ["terrasse", "equipement"].includes(a.id)) : am.find((a) => ["enseigne", "carte", "renovation"].includes(a.id));
+    d.amelioration = (reflechi && utile ? utile : h.choisir(am)).id;
+    n++;
+  }
+  return n;
 }
 function meilleureReponse(etat, j, h) {
   const a = etat.preparation.affaire, A = C.AFFAIRES[a.id], i = a.ordre.indexOf(j.id);
