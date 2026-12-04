@@ -27,10 +27,10 @@ const B2 = {
 
 // ---------- Niveaux : ils se méritent par la gestion ----------
 // Bonne adresse : une année avec note ≥ 3,8, salle remplie à 80 % ou plus, et un bénéfice.
-// Institution : ces conditions deux années de suite, avec une note ≥ 4,2.
+// Institution : ces conditions deux années de suite, avec une note ≥ 4,0.
 // On redescend d'un niveau après deux années de suite sous 3,4.
 // Les clients refusés ne bloquent plus le niveau : ils pèsent sur la note (file d'attente), qu'on corrige en montant ses prix.
-const SEUILS = { note2: 3.7, remplissage: .8, note3: 4.2, chute: 3.4 };
+const SEUILS = { note2: 3.7, remplissage: .8, note3: 4.0, chute: 3.4 };
 const tauxRefus = (b) => b.refuses / Math.max(1, b.clients + b.refuses);
 const niveauDe = (j) => j.niveau || 1;
 function conditionsNiveau(j, b) {

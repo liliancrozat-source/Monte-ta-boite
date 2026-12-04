@@ -58,9 +58,10 @@ function preparerExercice(etat) {
   const avecDefi = etat.version < 2 || flux(etat.graine, "defi-annee", an).proba(.5);
   // bêta 2 : le marché bouge chaque année, et on l'annonce avant les décisions : celui qui s'adapte gagne
   const marche = {};
-  if (etat.version >= 2 && an >= 2) {
+  // en partie de 3 ans, dès l'année 1 (sinon il ne bouge que deux fois) ; jamais plus de ±25 % d'une année sur l'autre
+  if (etat.version >= 2 && (an >= 2 || etat.duree <= 3)) {
     const hm = flux(etat.graine, "marche", an);
-    for (const s of Object.keys(etat.tendances)) { const avant = etat.tendances[s]; etat.tendances[s] = borne(avant * (1 + hm.normal(0, .16)), .6, 1.6); marche[s] = etat.tendances[s] / avant; }
+    for (const s of Object.keys(etat.tendances)) { const avant = etat.tendances[s]; etat.tendances[s] = borne(avant * (1 + borne(hm.normal(0, .16), -.25, .25)), .6, 1.6); marche[s] = etat.tendances[s] / avant; }
   }
   const prep = { an, joueurs: {}, affaire: null, deals: [], evenement, avecDefi, marche, libere: B2.libererLocaux(etat, an) };
   for (const j of Object.values(etat.joueurs)) {
