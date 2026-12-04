@@ -133,7 +133,8 @@ function locauxLibres(etat, h) {
 }
 
 // Les commerces à côté changent ta clientèle : un concurrent du même secteur en prend, un voisin complémentaire en amène.
-const COMPLEMENTS = { restaurant: ["bar", "boulangerie"], bar: ["restaurant", "boite"], boulangerie: ["restaurant", "sport"], sport: ["boulangerie", "coiffeur"], coiffeur: ["vetements", "sport"], vetements: ["coiffeur"], boite: ["bar"], tacos: ["bar"], brasserie: ["restaurant"] };
+const COMPLEMENTS = {};
+for (const [a, b] of require("./contenu").PARTENARIATS) { (COMPLEMENTS[a] = COMPLEMENTS[a] || []).push(b); (COMPLEMENTS[b] = COMPLEMENTS[b] || []).push(a); }
 const RAYON = 80;
 function voisinage(etat, caseId, secteur, proprio) {
   const q = etat.quartier; if (!q) return 1;

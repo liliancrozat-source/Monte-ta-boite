@@ -134,6 +134,8 @@ function vueJoueur(etat, id) {
     offres: pj.offres, innovations: pj.innovations, innovationEnCours: j.innovationEnCours ? j.innovationEnCours.nom : null,
     affaire,
     deals: prep.deals.filter((d) => d.de === id || d.a === id),
+    partenaires: Object.keys(etat.joueurs).filter((k) => k !== id && C.partenariat(j.secteur, etat.joueurs[k].secteur)),
+    tauxBanque: M.tauxBanque(etat, j),
     coups: etat.options.coups ? Object.entries(C.COUPS).map(([k, c]) => ({ id: k, nom: c.nom, prix: c.prix, risque: Math.min(.95, c.risque + C.RECIDIVE * j.coupsTentes), effet: c.effet })) : null,
   };
 }
@@ -221,7 +223,7 @@ function resoudreExercice(etat, decisions = {}) {
     // avocat contre les coups en douce
     if (d.avocat && etat.options.coups) { ajouter(id, { cout: C.AVOCAT.prix }); j.avocat = true; } else j.avocat = false;
     const off = Number.isInteger(d.demenage) ? prep.joueurs[id].offres[d.demenage] : null;
-    coreDec[id] = { prix: d.prix, salaries: d.salaries, gamme: d.gamme, action: "rien", emprunt: d.emprunt,
+    coreDec[id] = { prix: d.prix, salaries: d.salaries, gamme: d.gamme, action: "rien", emprunt: d.emprunt, tauxDemande: d.tauxDemande,
       demenagement: off ? { frais: off.frais, local: { ...j.local, m2: off.m2, passage: off.passage, loyerMois: off.loyerMois, atout: null, defaut: null } } : null };
   }
 
@@ -304,6 +306,8 @@ function resoudreExercice(etat, decisions = {}) {
   // après l'année : faillites (créances perdues), défis, équipes, argent prêté encore dû
   for (const id of ids) {
     const j = etat.joueurs[id], b = bilans[id];
+    if (b.emprunt && b.emprunt.negocie) rev.prive[id].push({ type: "emprunt", titre: `Ton emprunt de ${euros(b.emprunt.montant)} à ${String(Math.round(b.emprunt.taux * 1000) / 10).replace(".", ",")} %`, ok: b.emprunt.accepte,
+      verdict: b.emprunt.accepte ? "La banque accepte" : "La banque refuse", texte: b.emprunt.accepte ? "Tu as obtenu un meilleur taux." : `Il y avait ${Math.round(b.emprunt.chance * 100)} % de chances. Pas d'emprunt cette année.` });
     if (b.faillite) etat.creances.filter((c) => c.a === id && !c.payee).forEach((c) => (c.annulee = true));
     const pd = prep.joueurs[id].defi, defi = pd && C.DEFIS.find((x) => x.id === pd.id);
     if (defi) {

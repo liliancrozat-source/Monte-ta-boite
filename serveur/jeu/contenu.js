@@ -576,11 +576,16 @@ const INNOVATIONS = {
 
 // ======================= Partenariats =======================
 // Paires de secteurs complémentaires : les deux gagnent des clients pendant 3 ans.
+// Chaque secteur commun a exactement 2 partenaires possibles (un cycle) : personne n'est avantagé.
+// Les secteurs propres à une ville en ont 2 aussi.
 const PARTENARIATS = [
-  ["restaurant", "bar", "Dîner + dernier verre"], ["restaurant", "boite", "Dîner + soirée"], ["bar", "boite", "Before + soirée"],
-  ["sport", "boulangerie", "Le petit-déj d'après séance"], ["coiffeur", "vetements", "Nouvelle coupe, nouveau look"],
-  ["tacos", "bar", "La faim de fin de soirée"], ["brasserie", "restaurant", "La bière maison au menu"], ["bateaux", "restaurant", "Sortie en mer + dîner"],
-  ["casino", "restaurant", "Dîner + soirée au casino"], ["boulangerie", "restaurant", "Le pain du chef"], ["sport", "coiffeur", "Prendre soin de soi"],
+  ["restaurant", "bar", "Dîner + dernier verre"], ["bar", "boite", "Before + soirée"], ["boite", "vetements", "La tenue de soirée"],
+  ["vetements", "coiffeur", "Nouvelle coupe, nouveau look"], ["coiffeur", "sport", "Prendre soin de soi"], ["sport", "boulangerie", "Le petit-déj d'après séance"],
+  ["boulangerie", "restaurant", "Le pain du chef"],
+  ["tacos", "bar", "La faim de fin de soirée"], ["tacos", "boite", "Le tacos de 4 h du matin"],
+  ["brasserie", "restaurant", "La bière maison au menu"], ["brasserie", "bar", "La pression du voisin"],
+  ["bateaux", "restaurant", "Sortie en mer + dîner"], ["bateaux", "sport", "Le paddle du dimanche"],
+  ["casino", "restaurant", "Dîner + soirée au casino"], ["casino", "boite", "Après le casino, la piste"],
 ];
 const partenariat = (a, b) => PARTENARIATS.find((p) => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
 

@@ -107,13 +107,14 @@ export function EcranAnnee({ code, jeu }) {
           ${ex.innovationEnCours ? html`<p class="aide-petite">${ex.innovationEnCours} est en cours : verdict à la fin de l'année.</p>` : html`<div class="j-options">${ex.innovations.map((i) => html`<button type="button" class=${"j-opt" + (d.innovation === i.id ? " sel" : "")} onClick=${() => maj("innovation", d.innovation === i.id ? null : i.id)}><span><b>${i.nom}</b><small>${i.effet.clients ? "+" + Math.round((i.effet.clients - 1) * 100) + " % de clients" : "+" + Math.round((i.effet.ca - 1) * 100) + " % de chiffre d'affaires"} dès l'an prochain · ${Math.round(i.risque * 100)} % de risque d'échec</small></span><span class="prix">${euros(i.cout)}</span></button>`)}${!ex.innovations.length && html`<p class="aide-petite">Tu as déjà tout lancé.</p>`}</div>`}</${Reglage}>
         <${Reglage} id="banque" titre="Emprunt" resume=${d.emprunt ? "+" + euros(d.emprunt) : "rien de plus"} modif=${!!d.emprunt} ouvert=${ouvert} ouvrir=${ouvrir}>
           <div class="j-curseur"><div class="val"><b>${euros(d.emprunt)}</b><small>sur ${euros(m.pretMax)} possibles</small></div>
-            <input type="range" min="0" max=${Math.floor(m.pretMax / 5000) * 5000} step="5000" value=${d.emprunt} onInput=${(ev) => maj("emprunt", +ev.target.value)} /></div></${Reglage}>
+            <input type="range" min="0" max=${Math.floor(m.pretMax / 5000) * 5000} step="5000" value=${d.emprunt} onInput=${(ev) => maj("emprunt", +ev.target.value)} /></div>
+          ${jeu.beta2 && d.emprunt > 0 && ex.tauxBanque && html`<${NegoTaux} base=${ex.tauxBanque} valeur=${d.tauxDemande ?? ex.tauxBanque} changer=${(v) => maj("tauxDemande", v)} />`}</${Reglage}>
       </section>
       <section class="j-bloc"><h2><i>3</i>Les autres joueurs</h2>
         ${autres.map((j) => html`<div class="carte j-autre"><${Pastille} j=${j} /><div style="flex:1;min-width:0"><b>${j.nom}</b><small>${NOMS_SECTEURS[j.secteur] || ""} · ${j.enseigne || ""}</small></div>
           <button type="button" class=${"j-petit" + (deal && deal.a === j.id ? " on" : "")} onClick=${() => setDeal(deal && deal.a === j.id ? null : { a: j.id, type: "avance", montant: 10000, taux: .05 })}>Deal</button>
-          ${ex.coups && html`<button type="button" class=${"j-petit" + (d.coup && d.coup.cible === j.id ? " on" : "")} onClick=${() => maj("coup", d.coup && d.coup.cible === j.id ? null : { type: "avis", cible: j.id })}>Coup</button>`}</div>
-          ${d.coup && d.coup.cible === j.id && html`<div class="j-options">${ex.coups.map((c) => html`<button type="button" class=${"j-opt" + (d.coup.type === c.id ? " sel" : "")} onClick=${() => maj("coup", { type: c.id, cible: j.id })}><span><b>${c.nom}</b><small>${c.effet} Risque d'être démasqué : ${Math.round(c.risque * 100)} %. Si tu l'es : ${euros(c.prix)} d'amende en plus du prix, et ta réputation en prend un coup.</small></span><span class="prix">${euros(c.prix)}</span></button>`)}</div>`}`)}
+          ${ex.coups && html`<button type="button" class=${"j-petit coup" + (d.coup && d.coup.cible === j.id ? " on" : "")} onClick=${() => maj("coup", d.coup && d.coup.cible === j.id ? null : { type: "avis", cible: j.id })}>🕶 Coup en douce</button>`}</div>
+          ${d.coup && d.coup.cible === j.id && html`<div class="j-options coups">${ex.coups.map((c) => html`<button type="button" class=${"j-opt coup-opt" + (d.coup.type === c.id ? " sel" : "")} onClick=${() => maj("coup", { type: c.id, cible: j.id })}><span><b>${c.nom}</b><small>${c.effet} Risque d'être démasqué : ${Math.round(c.risque * 100)} %. Si tu l'es : ${euros(c.prix)} d'amende en plus du prix, et ta réputation en prend un coup.</small></span><span class="prix">${euros(c.prix)}</span></button>`)}</div>`}`)}
         ${ex.coups && html`<label class="j-case"><input type="checkbox" checked=${d.avocat} onChange=${(ev) => maj("avocat", ev.target.checked)} /> Payer un avocat cette année (4 000 €) : tout coup tenté contre toi a beaucoup plus de chances d'être démasqué.</label>`}
         ${envoyes.map((x) => html`<div class="aide-petite">Proposition à ${nomDe(jeu, x.a)} : ${x.statut === "propose" ? "en attente" : x.statut === "accepte" ? "acceptée ✅" : "refusée"}</div>`)}
         ${deal && html`<${FormDeal} jeu=${jeu} deal=${deal} setDeal=${setDeal} envoyer=${async () => { await agir("deal", deal); setDeal(null); }} occupe=${occupe} />`}
@@ -183,6 +184,15 @@ function QuartierBouge({ jeu, suite }) {
     <div class="pied"><button class="btn btn-plein btn-large" type="button" onClick=${suite}>Mes décisions</button></div></div>`;
 }
 
+// Négocier le taux : plus tu demandes bas, moins la banque a de chances d'accepter (tirage à la fin de l'année)
+const pourcent = (x) => String(Math.round(x * 1000) / 10).replace(".", ",") + " %";
+function NegoTaux({ base, valeur, changer }) {
+  const chance = Math.max(.1, 1 - 40 * Math.max(0, base - valeur));
+  return html`<div class="j-curseur nego"><div class="val"><b>${pourcent(valeur)}</b><small>taux demandé · la banque propose ${pourcent(base)}</small></div>
+    <input type="range" min=${Math.round((base - .02) * 1000) / 1000} max=${base} step="0.0025" value=${valeur} onInput=${(ev) => changer(+ev.target.value)} aria-label="Taux demandé" />
+    <div class=${"j-risque" + (chance < .6 ? " fort" : "")}>${chance >= 1 ? "Au taux de la banque, c'est accepté à coup sûr." : `${Math.round(chance * 100)} % de chances que la banque accepte. Si elle refuse : pas d'emprunt cette année.`}</div></div>`;
+}
+
 function texteDeal(jeu, x, moi) {
   if (x.type === "partenariat") return html`un partenariat de 3 ans : « ${x.nom} », +6 % de clients pour vous deux.`;
   const total = Math.round(x.montant * Math.pow(1 + x.taux, x.annees));
@@ -193,7 +203,8 @@ function FormDeal({ jeu, deal, setDeal, envoyer, occupe }) {
   const maj = (k, v) => setDeal({ ...deal, [k]: v });
   const total = Math.round(deal.montant * Math.pow(1 + deal.taux, deal.type === "pret" ? 3 : 1));
   return html`<div class="carte j-formdeal"><b>Deal avec ${nomDe(jeu, deal.a)}</b>
-    <div class="choix-3">${[["avance", "Avance", "1 an"], ["pret", "Prêt", "3 ans"], ["partenariat", "Partenariat", "3 ans"]].map(([t, n, s]) => html`<button type="button" class="choix" aria-pressed=${deal.type === t} onClick=${() => maj("type", t)}>${n}<span>${s}</span></button>`)}</div>
+    <div class="choix-3">${[["avance", "Avance", "1 an"], ["pret", "Prêt", "3 ans"], ["partenariat", "Partenariat", "3 ans"]].map(([t, n, s]) => { const non = t === "partenariat" && jeu.exercice.partenaires && !jeu.exercice.partenaires.includes(deal.a);
+      return html`<button type="button" class="choix" disabled=${non} aria-pressed=${deal.type === t} onClick=${() => maj("type", t)}>${n}<span>${non ? "pas compatible" : s}</span></button>`; })}</div>
     ${deal.type !== "partenariat" ? html`
       <div class="choix-3" style="grid-template-columns:1fr 1fr">${[["preter", "Je lui prête"], ["emprunter", "Je lui emprunte"]].map(([t, n]) => html`<button type="button" class="choix" style="min-height:48px" aria-pressed=${(deal.sens || "preter") === t} onClick=${() => maj("sens", t)}>${n}</button>`)}</div>
       <div class="j-curseur"><div class="val"><b>${euros(deal.montant)}</b><small>à ${Math.round(deal.taux * 100)} %</small></div>

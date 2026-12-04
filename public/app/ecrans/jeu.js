@@ -166,7 +166,7 @@ function Contexte({ code, jeu, suite }) {
       apres=${html`<div class=${"objectif " + cl(0)}><small>POUR GAGNER</small><b>${titre}</b><span>${detail}</span></div>`}>
       <${Quartier} ville=${c.lieu.ville} nuit=${jeu.nuit} hauteur=${250} /></${Scene}>
     <main class="panneau">
-      <div class=${cl(1)}><h2 class="gros">${nomLieu(c.lieu).split(" · ")[0]} <span style="font-weight:600;font-size:16px;color:var(--encre-2)">· ${nomLieu(c.lieu).split(" · ")[1]}</span></h2>
+      <div class=${cl(1)}><${PlaqueLieu} lieu=${c.lieu} />
         <div class="sous" style="margin:2px 0 8px">${c.lieu.desc}</div>
         <div class="jauges4">${c.lieu.jauges.slice(0, 4).map(([n, v]) => html`<div>${n}<${Points} n=${v} /></div>`)}</div></div>
       <div class=${"deux-cartes " + cl(2)}>
@@ -180,6 +180,17 @@ function Contexte({ code, jeu, suite }) {
     </main>
     <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${vu < 6} onClick=${suite}>Choisir mon commerce</button></div>
   </div>`;
+}
+// Le quartier tiré, comme une plaque de rue émaillée (bleue à Paris, chaque ville a sa couleur)
+const ARRONDISSEMENTS = { "Le Marais": "4e ARRt", "Champs-Élysées": "8e ARRt", "Montmartre": "18e ARRt", "Châtelet-Les Halles": "1er ARRt", "Canal Saint-Martin": "10e ARRt", "Barbès": "18e ARRt" };
+const PLAQUES = { paris: ["#1D3E7A", "#2E6B4F"], marseille: ["#0E6E8C", "#C8A24A"], nice: ["#1F6FB2", "#E3B04B"], lyon: ["#8C1D2C", "#3E3A36"], lille: ["#7A1F1F", "#C9A227"] };
+function PlaqueLieu({ lieu }) {
+  const [quartier, ville] = nomLieu(lieu).split(" · ");
+  const [fond, cadre] = PLAQUES[lieu.ville] || PLAQUES.paris;
+  const haut = ARRONDISSEMENTS[quartier] || (VILLES[lieu.ville] || "").toUpperCase();
+  return html`<div class="plaque-lieu" style=${"--fond:" + fond + ";--cadre:" + cadre}>
+    <div class="plaque"><small>${haut}</small><b>${quartier.toUpperCase()}</b></div>
+    <span class="plaque-ville">${ville}</span></div>`;
 }
 const Portrait = () => html`<svg width="56" height="56" viewBox="0 0 58 58" aria-hidden="true" style="flex-shrink:0"><rect width="58" height="58" rx="12" fill="#F2B134" /><circle cx="29" cy="24" r="10" fill="#FFCDB2" /><path d="M12 54 q17 -20 34 0" fill="#FFF8EE" /><path d="M17 16 h24 v-6 h-24z" fill="#1E1B2E" /><rect x="13" y="16" width="32" height="3" fill="#1E1B2E" /></svg>`;
 const Coffre = () => html`<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style="flex-shrink:0"><rect x="3" y="12" width="28" height="18" rx="4" fill="#2A9D8F" stroke="#1E1B2E" stroke-width="2.5" /><rect x="9" y="5" width="16" height="8" rx="2" fill="#FFF8EE" stroke="#1E1B2E" stroke-width="2.5" /><circle cx="17" cy="21" r="3" fill="#FFF8EE" /></svg>`;

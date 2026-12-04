@@ -70,7 +70,10 @@ const profilDe = (j) => D.PROFILS.find((p) => p.id === j.profil);
 const regleDe = (etat) => D.REGLES.find((r) => r.id === etat.contexte.regle);
 const climatDe = (etat) => D.CLIMATS.find((c) => c.id === etat.contexte.climat);
 const banqueDe = (etat) => D.BANQUES.find((b) => b.id === etat.contexte.banque);
-const tauxDe = (etat, j) => Math.max(.01, banqueDe(etat).taux + (profilDe(j).effets.taux || 0) - (j.remiseTaux || 0));
+const tauxBanque = (etat, j) => Math.max(.01, banqueDe(etat).taux + (profilDe(j).effets.taux || 0) - (j.remiseTaux || 0));
+const tauxDe = (etat, j) => j.tauxPerso !== undefined && j.dette > 0 ? j.tauxPerso : tauxBanque(etat, j);
+// Chance que la banque accepte un taux demandé : 100 % au taux affiché, −40 points par point de taux en moins (au moins 10 %)
+const chanceEmprunt = (etat, j, demande) => { const r = Math.max(0, tauxBanque(etat, j) - demande); return Math.max(.1, 1 - 40 * r); };
 
 // ---------- Locaux ----------
 const ATOUTS = [
@@ -233,7 +236,18 @@ function jouerExercice(etat, decisions = {}) {
       if (n < j.salaries) cout += (j.salaries - n) * D.REGLAGES.indemnite;
       j.salaries = n;
     }
-    if (d.emprunt > 0) { const e = Math.min(d.emprunt, j.pretMax); j.dette += e; j.treso += e; j.pretMax -= e; }
+    let emprunt = null;
+    if (d.emprunt > 0) {
+      const e = Math.min(d.emprunt, j.pretMax), base = tauxBanque(etat, j);
+      const demande = d.tauxDemande !== undefined ? borne(d.tauxDemande, base - .02, base) : base;
+      const chance = chanceEmprunt(etat, j, demande), accepte = demande >= base - 1e-9 || flux(etat.graine, "emprunt", an, id).proba(chance);
+      if (accepte) {
+        const ancien = tauxDe(etat, j);
+        j.tauxPerso = (j.dette * ancien + e * demande) / Math.max(1, j.dette + e);
+        j.dette += e; j.treso += e; j.pretMax -= e;
+      }
+      emprunt = { montant: Math.round(e), taux: demande, accepte, chance, negocie: demande < base - 1e-9 };
+    }
 
     if (d.demenagement) { j.local = { ...d.demenagement.local }; cout += d.demenagement.frais; mods.ca = (mods.ca || 1) * .96; }
 
@@ -295,7 +309,7 @@ function jouerExercice(etat, decisions = {}) {
       clients: Math.round(e.clients), refuses: Math.round(refuses), remplissage: e.remplissage,
       ca: Math.round(caTotal + extra), achats: Math.round(achats + bt.total.achats), salaires: Math.round(salaires + bt.total.salaires), loyer: Math.round(loyer + bt.total.loyer),
       fixe: Math.round(fixe + bt.total.fixe), boutiques: bt.detail, niveau: B2.niveauDe(j), caPrincipale: Math.round(e.ca), autres: Math.round(cout), interets: Math.round(interets), impot: Math.round(impot), agios: Math.round(agios),
-      resultat: Math.round(resultat), treso: Math.round(j.treso), dette: Math.round(j.dette), note: Math.round(j.note * 10) / 10, faillite,
+      resultat: Math.round(resultat), treso: Math.round(j.treso), dette: Math.round(j.dette), note: Math.round(j.note * 10) / 10, faillite, emprunt,
     };
   }
   const classement = classer(etat);
@@ -341,5 +355,5 @@ const RUES = {
 
 module.exports = {
   RUES, creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
-  classer, score, tresoNette, compatible, maxSalaries, profilDe, tauxDe, ATOUTS, DEFAUTS,
+  classer, score, tresoNette, compatible, maxSalaries, profilDe, tauxDe, tauxBanque, chanceEmprunt, ATOUTS, DEFAUTS,
 };

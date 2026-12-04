@@ -143,6 +143,7 @@ function nettoyerDecisions(etat, id, x) {
   if (!isFinite(r.salaries)) delete r.salaries;
   if (D.SECTEURS[j.secteur].bandes[x.gamme] && !(niveauDe(etat) && niveauDe(etat).gamme)) r.gamme = x.gamme;
   if (+x.emprunt > 0) r.emprunt = Math.min(+x.emprunt, j.pretMax);
+  if (isFinite(+x.tauxDemande) && x.tauxDemande !== null && x.tauxDemande !== undefined) r.tauxDemande = +x.tauxDemande;
   if (Number.isInteger(x.demenage) && prep.offres[x.demenage]) r.demenage = x.demenage;
   // bêta 2 : jusqu'à 2 décisions parmi action, amélioration et local
   if (x.amelioration && (prep.ameliorations || []).some((a) => a.id === x.amelioration)) r.amelioration = x.amelioration;

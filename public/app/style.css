@@ -1060,3 +1060,18 @@ html[data-theme="sombre"] .j-opt .prog { color: #B79BEA !important; }
 .niveau-progres .cond.ok span:first-child { color: #1E7A52; }
 .niveau-progres .cond span:nth-child(2) { flex: 1; }
 .niveau-progres small { color: var(--encre-2); font-size: 11.5px; }
+/* Le quartier tiré : une plaque de rue émaillée */
+.plaque-lieu { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.plaque { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; background: var(--fond); color: #fff; border: 3px solid var(--cadre); outline: 2px solid #fff; outline-offset: -7px; border-radius: 9px; padding: 9px 20px 10px; box-shadow: 3px 3px 0 var(--nuit); }
+.plaque small { font-size: 10px; font-weight: 700; letter-spacing: .12em; opacity: .9; }
+.plaque b { font-family: "Bricolage Grotesque", Georgia, serif; font-size: 20px; letter-spacing: .04em; line-height: 1.1; text-align: center; }
+.plaque-ville { font-weight: 700; color: var(--encre-2); font-size: 15px; }
+/* Coups en douce : en rouge */
+.j-petit.coup { border-color: #C8553D; color: #C8553D; }
+.j-petit.coup.on { background: #C8553D; color: #fff; }
+.choix:disabled { opacity: .45; }
+.nego .j-risque.fort { color: #C8553D; font-weight: 600; }
+.j-options.coups { border-left: 4px solid #C8553D; padding-left: 8px; }
+.j-opt.coup-opt { border-color: #E8B4A8; background: #FFF3F0; }
+.j-opt.coup-opt.sel { border-color: #C8553D; box-shadow: 3px 3px 0 #C8553D; background: #FDE3DD; }
+html[data-theme="sombre"] .j-opt.coup-opt { background: #3A1E1A; border-color: #7A3A2E; }
