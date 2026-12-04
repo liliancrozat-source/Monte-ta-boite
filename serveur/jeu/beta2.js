@@ -89,7 +89,9 @@ function offresLocaux(etat) {
   const pris = new Set(); for (const j of Object.values(etat.joueurs)) for (const b of require("./quartier").boutiquesDe(j)) pris.add(b.case);
   return q.cases.filter((k) => k.etat === "libre" && !pris.has(k.id)).map((k) => {
     const depart = (etat.locaux || []).find((l) => l.case === k.id);
-    const f = depart ? { ...depart, pdp: arrondi(depart.pdp * (1 + .06 * etat.annee), 1000) } : ficheLocal(etat, k);
+    // en cours de partie, le prix suit le marché (environ un an de loyer, +6 % par an), jamais moins que le prix de départ
+    const marche = depart ? arrondi(depart.loyerMois * 12 * (1 + .06 * etat.annee), 1000) : 0;
+    const f = depart ? { ...depart, pdp: Math.max(depart.pdp, marche) } : ficheLocal(etat, k);
     return { ...f, id: k.id, case: k.id, voisins: k.voisins, nouveau: k.libereEn === etat.annee + 1 };
   });
 }
@@ -116,7 +118,8 @@ function resoudreCandidatures(etat, decisions, an) {
     const o = offres.find((x) => x.id === c.local); if (!o) continue;
     const j = etat.joueurs[id];
     if (!usagesPossibles(etat, j, o).includes(c.usage)) continue;
-    const max = Math.min(Math.max(o.pdp, Math.round(+c.max || o.pdp)), j.treso + j.pretMax);
+    // prix déjà fixé par une enchère en direct : ce candidat est seul et paie ce prix
+    const max = c.prix ? Math.min(c.prix, j.treso + j.pretMax) : Math.min(Math.max(o.pdp, Math.round(+c.max || o.pdp)), j.treso + j.pretMax);
     if (max < o.pdp) continue;
     (parLocal[o.id] = parLocal[o.id] || { o, offres: [] }).offres.push({ joueur: id, max, usage: c.usage });
   }
@@ -124,7 +127,7 @@ function resoudreCandidatures(etat, decisions, an) {
     const pas = Math.max(1000, arrondi(o.pdp * .08, 1000));
     liste.sort((a, b) => b.max - a.max || classement.indexOf(b.joueur) - classement.indexOf(a.joueur));
     const g = liste[0];
-    const prix = liste.length > 1 ? Math.min(g.max, Math.max(o.pdp, liste[1].max + (liste[1].max === g.max ? 0 : pas))) : o.pdp;
+    const prix = liste.length === 1 && decisions[g.joueur].local.prix ? g.max : liste.length > 1 ? Math.min(g.max, Math.max(o.pdp, liste[1].max + (liste[1].max === g.max ? 0 : pas))) : o.pdp;
     acquerir(etat, g.joueur, o, g.usage, prix, an);
     rev.push({ type: "local", local: o.id, rue: o.rue, gagnant: g.joueur, prix, usage: g.usage, candidats: liste.map((x) => x.joueur), dispute: liste.length > 1 });
   }

@@ -6,6 +6,7 @@ const { flux } = require("./hasard");
 const D = require("./donnees");
 const M = require("./moteur");
 const X = require("./exercice");
+const B2 = require("./beta2");
 const C = require("./contenu");
 const B = require("./bots");
 const CAMP = require("./campagne");
@@ -72,7 +73,7 @@ function agir(etat, id, type, data = {}, now) {
     }
     case "monter": case "lacher": {
       const e = d.enchere;
-      if (d.phase !== "enchere" || !e || !e.actifs.includes(id)) refuser("Tu ne participes pas à cette enchère.");
+      if (!["enchere", "enchereLocal"].includes(d.phase) || !e || !e.actifs.includes(id)) refuser("Tu ne participes pas à cette enchère.");
       if (type === "lacher") return lacher(etat, id);
       if (e.leader === id) refuser("Tu mènes déjà.");
       if ((e.leader === null ? e.prix : e.prix + e.pas) > j.treso + j.pretMax) refuser("Tu as atteint ton plafond (trésorerie et prêt de la banque).");
@@ -300,6 +301,13 @@ function etape(etat, now) {
     }
     case "annee": {
       if (!(hum.every((id) => d.decisions[id] && d.decisions[id].valide) || expire)) return d.fin;
+      // bêta 2 : un local voulu par plusieurs joueurs, dont au moins un humain, se joue en enchère en direct
+      if (etat.version >= 2 && !d.encheresFaites) {
+        d.encheresFaites = true;
+        d.fileLocaux = encheresDisputees(etat, d.decisions);
+        if (d.fileLocaux.length) { d.phase = "enchereLocal"; ouvrirEnchereLocal(etat, d.fileLocaux.shift(), now); return "encore"; }
+      }
+      d.encheresFaites = false;
       const res = X.resoudreExercice(etat, d.decisions);
       const entree = etat.historique.at(-1);
       entree.scores = Object.fromEntries(tous.map((id) => [id, M.score(etat, etat.joueurs[id])]));
@@ -311,9 +319,53 @@ function etape(etat, now) {
       if (etat.annee >= etat.duree) { d.phase = "fin"; d.fin = null; d.titres = titres(etat); return null; }
       return debuterAnnee(etat, now);
     }
+    case "enchereLocal": {
+      const e = d.enchere;
+      const dus = Object.entries(e.bots).filter(([, t]) => t <= now).sort((a, b) => a[1] - b[1]);
+      if (dus.length) {
+        const [id] = dus[0]; delete e.bots[id];
+        const j = etat.joueurs[id];
+        if (e.leader !== id && e.actifs.includes(id)) {
+          const prochain = e.leader === null ? e.prix : e.prix + e.pas;
+          if (prochain <= (e.limites[id] || 0) && prochain <= j.treso + j.pretMax) monter(etat, id, now); else lacher(etat, id);
+        }
+        return "encore";
+      }
+      const fini = e.actifs.length === 0 || (e.actifs.length === 1 && e.leader !== null) || now >= e.fin;
+      if (!fini) return Math.min(e.fin, ...Object.values(e.bots));
+      if (e.leader === null) e.leader = e.actifs[0] || e.part[0];
+      // le gagnant paie le prix atteint ; les autres retirent leur candidature
+      for (const id of e.part) {
+        const dec = d.decisions[id]; if (!dec || !dec.local) continue;
+        if (id === e.leader) dec.local.prix = e.prix; else delete dec.local;
+      }
+      e.journal.push({ id: e.leader, t: "gagne", prix: e.prix });
+      d.derniereEnchere = e; d.enchere = null;
+      if (d.fileLocaux.length) { ouvrirEnchereLocal(etat, d.fileLocaux.shift(), now); return "encore"; }
+      d.phase = "annee"; d.fin = now; return "encore";
+    }
     case "fin": return null;
   }
   return null;
+}
+// Les locaux voulus par au moins deux joueurs, dont un humain (entre bots, on tranche avec les mises maximales).
+function encheresDisputees(etat, decisions) {
+  const offres = B2.offresLocaux(etat), par = {};
+  for (const [id, dec] of Object.entries(decisions)) {
+    const c = dec && dec.local; if (!c) continue;
+    const o = offres.find((x) => x.id === c.local), j = etat.joueurs[id];
+    if (!o || !B2.usagesPossibles(etat, j, o).includes(c.usage) || j.treso + j.pretMax < o.pdp) continue;
+    (par[o.id] = par[o.id] || []).push(id);
+  }
+  return Object.entries(par).filter(([, l]) => l.length > 1 && l.some((id) => !etat.joueurs[id].bot)).map(([k]) => +k);
+}
+function ouvrirEnchereLocal(etat, caseId, now) {
+  const d = etat.deroule, o = B2.offresLocaux(etat).find((x) => x.id === caseId);
+  const part = ids(etat).filter((id) => d.decisions[id] && d.decisions[id].local && d.decisions[id].local.local === caseId);
+  const pas = Math.max(1000, Math.round(o.pdp * .08 / 1000) * 1000);
+  const limites = Object.fromEntries(part.map((id) => [id, Math.max(o.pdp, d.decisions[id].local.max || o.pdp)]));
+  d.enchere = { annee: true, local: caseId, fiche: { rue: o.rue, m2: o.m2, passage: o.passage, loyerMois: o.loyerMois, pdp: o.pdp }, part, actifs: part.slice(), prix: o.pdp, pas, leader: null, journal: [], fin: 0, bots: {}, coups: 0, limites };
+  relancerEnchere(etat, now);
 }
 // Niveau « local de rêve » : le meilleur local devient un 140 m² d'angle, sans défaut, le plus cher de la liste.
 function localDeReve(etat) {
@@ -421,7 +473,7 @@ function vue(etat, id, now) {
     v.secteurMin = j.secteur ? D.SECTEURS[j.secteur].min : null;
     v.file = d.file; v.perdants = d.perdants; v.auto = (d.auto || []).includes(id);
   }
-  if (d.enchere || d.derniereEnchere) { const e = d.enchere || d.derniereEnchere; v.enchere = { local: e.local, part: e.part, actifs: e.actifs, prix: e.prix, pas: e.pas, leader: e.leader, fin: e.fin, journal: e.journal.slice(-6), finie: !d.enchere, plafond: Math.round(j.treso + j.pretMax), treso: Math.round(j.treso) }; }
+  if (d.enchere || d.derniereEnchere) { const e = d.enchere || d.derniereEnchere; v.enchere = { annee: !!e.annee, fiche: e.fiche || null, local: e.local, part: e.part, actifs: e.actifs, prix: e.prix, pas: e.pas, leader: e.leader, fin: e.fin, journal: e.journal.slice(-6), finie: !d.enchere, plafond: Math.round(j.treso + j.pretMax), treso: Math.round(j.treso) }; }
   if (d.phase === "creation" || d.phase === "annee") v.estimations = estimations(etat, j);
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
   if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; }
