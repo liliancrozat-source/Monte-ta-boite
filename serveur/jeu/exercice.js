@@ -39,6 +39,7 @@ function table(m, p) {
 // moment = imprévu ou pari (curseur), innovation = un projet à lancer, affaire = tout le quartier joue.
 function evenementDe(etat, an) {
   if (etat.version < 2) return "tout";
+  if (an === etat.duree && an >= 3) return "moment";   // dernière année : le repreneur
   if (an < 2) return null;
   const h = flux(etat.graine, "evenement", an);
   const passes = etat.historique.map((x) => x.evenement || null);
@@ -62,6 +63,7 @@ function preparerExercice(etat) {
     let pool = Object.entries(C.MOMENTS).filter(([id, m]) =>
       !j.momentsVus.includes(id) && (!m.secteurs || m.secteurs.includes(j.secteur)) && (!m.si || m.si(ctx)));
     if (j.climFragile) { if (h.proba(.4)) pool = [["clim", C.MOMENTS.clim]]; else j.climFragile = false; }
+    if (etat.version >= 2 && an === etat.duree && an >= 3) pool = [["repreneur", C.MOMENTS.repreneur]];
     if (!pool.length) pool = [["tournage", C.MOMENTS.tournage], ["commande", C.MOMENTS.commande]];
     const total = pool.reduce((a, [, m]) => a + (m.poids || 1), 0);
     let x = h.nombre() * total, choisi = pool[0];
@@ -79,7 +81,7 @@ function preparerExercice(etat) {
       defi: avecDefi ? { id: defi.id, cible: cibleDefi, nom: defi.nom ? defi.nom(ctx, cibleDefi) : undefined } : null,
       offres: etat.version >= 2 ? [] : offresLocaux(etat, j, h),
       // bêta 2 : on écarte les actions qui font doublon avec les améliorations
-      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)).filter((k) => etat.version < 2 || !["formation", "renov", "fidelite", "enseigne", "terrasse"].includes(k)).slice(0, etat.version >= 2 ? 2 : 9),
+      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)).filter((k) => etat.version < 2 || !["formation", "renov", "fidelite", "enseigne", "terrasse"].includes(k)).slice(0, etat.version >= 2 ? 1 : 9),
       ameliorations: etat.version >= 2 && an >= 2 ? B2.ameliorationsProposees(etat, j, an) : [],
       innovations: j.innovationEnCours || !avecInno ? [] : (C.INNOVATIONS[j.secteur] || []).filter((i) => !j.innovations.some((x) => x.id === i[0])).map((i) => ({ id: i[0], nom: i[1], cout: i[2], effet: i[3], risque: i[4] })),
     };
@@ -129,6 +131,7 @@ function vueJoueur(etat, id) {
     locaux: etat.version >= 2 && prep.an >= 2 ? B2.offresLocaux(etat).map((o) => ({ ...o, usages: B2.usagesPossibles(etat, j, o) })).filter((o) => o.usages.length) : [],
     boutiques: (j.boutiques || []).map((b) => ({ case: b.case, rue: b.local.rue, m2: b.local.m2, age: b.age, dernier: b.dernier || null })),
     libere: prep.libere,
+    annonce: etat.annonce ? { case: etat.annonce.case, rue: etat.annonce.rue } : null,
     defi: defi ? { texte: D.SECTEURS[j.secteur].mensuel ? defi.texte(pj.defi).replace("clients par jour", "abonnés") : defi.texte(pj.defi), bonus: C.BONUS_DEFI } : null,
     actions: [{ id: "rien", ...A.RIEN }].concat(pj.actions.map((k) => A.vue(k, A.contexte(etat, j, prep.an, dernierBilan(etat, id))))),
     offres: pj.offres, innovations: pj.innovations, innovationEnCours: j.innovationEnCours ? j.innovationEnCours.nom : null,

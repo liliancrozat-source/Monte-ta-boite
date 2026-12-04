@@ -60,7 +60,14 @@ function regler(etat, j, h) {
     const prix = b[0] + (b[1] - b[0]) * k / 8;
     for (let n = 1; n <= max; n++) {
       const e = M.estimer(etat, j, { prix, salaries: n });
-      const marge = e.ca * (1 - s.achats) - n * s.salaire;
+      let marge = e.ca * (1 - s.achats) - n * s.salaire;
+      // bêta 2 : un bot normal ou difficile évite la salle bondée (la note baisse) et vise le niveau suivant
+      if (etat.version >= 2 && etat.difficulte !== "facile" && e.occPic !== undefined) {
+        const poids = etat.difficulte === "difficile" ? 1 : .6;
+        marge -= poids * Math.max(0, e.occPic - M.SERRE) * .8 * e.ca * .5;
+        const refus = e.refuses / Math.max(1, e.clients + e.refuses);
+        if ((j.niveau || 1) < 3 && e.remplissage >= .8 && refus <= .15) marge += poids * .04 * e.ca;
+      }
       if (!mieux || marge > mieux.marge) mieux = { prix, salaries: n, marge };
     }
   }
@@ -91,7 +98,8 @@ function decisionsAnnee(etat, j) {
   }
   // moment fort : le prudent prend la valeur par défaut, les autres tentent leur chance
   const c = v.moment && v.moment.controle;
-  if (!c) {} else if (c.type === "choix") d.moment = p.style === "prudent" ? c.defaut : h.choisir(c.options).id;
+  if (v.moment && v.moment.id === "repreneur") d.moment = p.style === "prudent" ? "vendre" : p.style === "ambitieux" ? "negocier" : h.choisir(["vendre", "negocier", "garder"]);
+  else if (!c) {} else if (c.type === "choix") d.moment = p.style === "prudent" ? c.defaut : h.choisir(c.options).id;
   else d.moment = p.style === "prudent" ? c.defaut : borne(Math.round((c.defaut + (c.max - c.defaut) * h.entre(0, goutPerso(p, "ambitieux") + .3)) / c.pas) * c.pas, c.min, c.max);
   // affaire : meilleure réponse en supposant que les autres jouent la valeur par défaut, avec erreur
   if (v.affaire) d.affaire = meilleureReponse(etat, j, h);

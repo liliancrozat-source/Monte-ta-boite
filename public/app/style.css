@@ -1075,3 +1075,12 @@ html[data-theme="sombre"] .j-opt .prog { color: #B79BEA !important; }
 .j-opt.coup-opt { border-color: #E8B4A8; background: #FFF3F0; }
 .j-opt.coup-opt.sel { border-color: #C8553D; box-shadow: 3px 3px 0 #C8553D; background: #FDE3DD; }
 html[data-theme="sombre"] .j-opt.coup-opt { background: #3A1E1A; border-color: #7A3A2E; }
+.niveau-ligne { display: flex; align-items: center; gap: 10px; padding: 10px 13px; width: 100%; text-align: left; font-size: 13px; color: inherit; }
+.niveau-ligne .etiq { font-size: 11px; font-weight: 800; letter-spacing: .05em; color: #6B4FA8; flex: 1; }
+.points-niv { display: inline-flex; gap: 4px; }
+.points-niv i { width: 10px; height: 10px; border-radius: 50%; background: #E8DED0; border: 1.5px solid #C8553D; }
+.points-niv i.ok { background: #1E7A52; border-color: #1E7A52; }
+.j-replie { width: 100%; text-align: left; background: var(--carte); border: 1.5px dashed var(--trait); border-radius: 12px; padding: 12px 14px; font-weight: 600; font-size: 14px; color: inherit; }
+.j-replie .badge { background: #C8553D; color: #fff; border-radius: 9px; padding: 1px 7px; font-size: 12px; }
+.j-autres { display: flex; flex-direction: column; gap: 8px; }
+.j-auto.annonce { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

@@ -498,7 +498,8 @@ function changementsQuartier(etat, id) {
     if (n && n0 && n > n0 && c !== undefined) l.push({ case: c, titre: `${nom(k)} ${k === id ? "deviens" : "devient"} ${NOMS_NIVEAUX[n]}`, detail: n === 3 ? "+20 % de passage" : "+10 % de passage" });
   }
   const prep = etat.preparation;
-  if (prep && prep.libere !== null && prep.libere !== undefined) { const k = etat.quartier.cases[prep.libere]; l.push({ case: k.id, titre: "Un local se libère", detail: `${k.rue} · ouvert à tous` }); }
+  if (prep && prep.libere !== null && prep.libere !== undefined) { const k = etat.quartier.cases[prep.libere]; l.push({ case: k.id, titre: "Un local est à vendre", detail: `${k.rue} · ouvert à tous, cette année seulement` }); }
+  if (etat.annonce) l.push({ case: etat.annonce.case, titre: "L'an prochain, ce local sera à vendre", detail: `${etat.annonce.rue} · prépare-toi` });
   return l;
 }
 

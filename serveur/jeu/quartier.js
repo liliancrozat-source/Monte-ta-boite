@@ -172,7 +172,8 @@ function vueQuartier(etat) {
   return {
     modele: q.modele, rx: q.rx, ry: q.ry, largeur: q.largeur, hauteur: q.hauteur, rue: q.rue, rues: q.rues, square: q.square, metro: q.metro,
     cases: q.cases.map((k) => ({ id: k.id, x: k.x, y: k.y, w: k.w, h: k.h, ilot: k.ilot, r: k.r, c: k.c, passage: k.passage, pres: k.pres,
-      etat: proprio[k.id] ? "joueur" : k.etat, secteur: proprio[k.id] ? proprio[k.id].secteur : k.secteur, ...(proprio[k.id] || {}) })),
+      etat: proprio[k.id] ? "joueur" : k.etat, secteur: proprio[k.id] ? proprio[k.id].secteur : k.secteur, ...(proprio[k.id] || {}),
+      bientot: etat.annonce && etat.annonce.case === k.id || undefined })),
   };
 }
 

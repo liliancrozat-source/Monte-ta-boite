@@ -21,6 +21,30 @@ const TRAITS = ["efficace", "caractériel", "fidèle", "rapide", "bavard", "perf
 // risque(p, v) donne la probabilité affichée pour une valeur (le client la lit dans p.table, précalculée).
 // resoudre(h, ctx, p, v) renvoie { mods, ok, titre, texte } ; mods s'ajoute aux calculs de l'année.
 const MOMENTS = {
+  // Bêta 2 : la dernière année, un repreneur fait une offre pour ta boîte
+  repreneur: {
+    poids: 0, si: () => false,   // jamais tiré au hasard : imposé la dernière année
+    preparer: (h, ctx) => {
+      const B2 = require("./beta2"), j = ctx.j;
+      const base = Math.max(30000, B2.valeurHorsTreso(j));
+      const m = .95 + .06 * (B2.niveauDe(j) - 1) + Math.max(0, j.note - 3.8) * .25;
+      const offre = arrondi(base * m, 1000);
+      return { offre, _monte: h.proba(.55), titre: "Dernière année : un repreneur s'intéresse à ta boîte",
+        texte: `Il te propose ${euros(offre)} pour ton fonds de commerce, sur la base de tes résultats, de ton niveau et de ta note. Ta trésorerie reste à toi.`,
+        controle: { type: "choix", defaut: "garder", options: [
+          { id: "vendre", nom: "Signer maintenant", detail: `${euros(offre)} assurés, quoi qu'il arrive cette année` },
+          { id: "negocier", nom: "Faire monter le prix", detail: `55 % de chances qu'il monte à ${euros(offre * 1.15)}, sinon il part et tu gardes ta boîte` },
+          { id: "garder", nom: "Garder ta boîte", detail: "Ta valeur se calcule normalement, sur ton résultat de cette année" }] } };
+    },
+    resoudre: (h, ctx, p, v) => {
+      if (v === "vendre") { ctx.j.vente = p.offre; return { mods: {}, ok: true, titre: "Vendu", texte: `Ta boîte est vendue ${euros(p.offre)}.` }; }
+      if (v === "negocier") {
+        if (p._monte) { ctx.j.vente = arrondi(p.offre * 1.15, 1000); return { mods: {}, ok: true, titre: "Il a cédé !", texte: `Vendu ${euros(ctx.j.vente)}.` }; }
+        return { mods: {}, ok: false, titre: "Il est parti", texte: "Pas de vente : ta valeur se calcule normalement." };
+      }
+      return { mods: {}, ok: true, titre: "Tu gardes ta boîte", texte: "Ta valeur se calcule sur ton année." };
+    },
+  },
   // ---------- Bêta 2 : de grosses opportunités, qui poussent souvent à emprunter ----------
   rachat: {
     poids: 2, si: (ctx) => ctx.etat.version >= 2 && ctx.an >= 2,

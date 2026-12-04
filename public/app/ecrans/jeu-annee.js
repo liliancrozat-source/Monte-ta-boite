@@ -34,7 +34,8 @@ export function EcranAnnee({ code, jeu }) {
   const [d, setD] = useState(() => ({ prix: m.prix, salaries: m.salaries, gamme: m.gamme, action: "rien", amelioration: null, local: null, moment: ex.moment ? ex.moment.controle.defaut : undefined, affaire: ex.affaire ? ex.affaire.controle.defaut : undefined, demenage: null, innovation: null, emprunt: 0, coup: null, avocat: false }));
   const [ouvert, ouvrir] = useState(null);
   const [deal, setDeal] = useState(null);
-  const [plan, voirPlan] = useState(null);       // null, ou { selection } : le plan par-dessus l'écran
+  const [plan, voirPlan] = useState(null);
+  const [autres_, voirAutres] = useState(false);       // null, ou { selection } : le plan par-dessus l'écran
   const [bouge, setBouge] = useState(() => !!(jeu.beta2 && jeu.changements && jeu.changements.length && !planVu.has(code + ":" + ex.an)));
   const nbDecisions = (d.action && d.action !== "rien" ? 1 : 0) + (d.amelioration ? 1 : 0) + (d.local ? 1 : 0);
   const plein = jeu.beta2 && nbDecisions >= 2;
@@ -77,7 +78,7 @@ export function EcranAnnee({ code, jeu }) {
       ${pourquoi(db)[0] && html`<div class="cause">${pourquoi(db)[0][2]}</div>`}</div>`}
       ${ex.defi && html`<div class="j-defi"><span>🎯</span><span>Ton défi de l'année : ${ex.defi.texte}. Bonus : <b>${euros(ex.defi.bonus)}</b></span></div>`}
       ${blocDeals}
-      ${ex.moment && html`<div class="carte-moment entre"><div><div class="bandeau-carte"><span>${jeu.beta2 ? "⚡ IMPRÉVU" : "MOMENT FORT"}</span><span>${jeu.beta2 ? "À RÉGLER CETTE ANNÉE" : "ANNÉE " + ex.an}</span></div>
+      ${ex.moment && html`<div class="carte-moment entre"><div><div class="bandeau-carte"><span>${!jeu.beta2 ? "MOMENT FORT" : ex.moment.id === "repreneur" ? "🤝 DERNIÈRE ANNÉE" : "⚡ ÉVÉNEMENT"}</span><span>${jeu.beta2 ? (ex.moment.id === "repreneur" ? "TA BOÎTE A UN PRIX" : "À RÉGLER CETTE ANNÉE") : "ANNÉE " + ex.an}</span></div>
         <div class="corps"><h3>${ex.moment.titre}</h3><p>${ex.moment.texte}</p>
           <${Controle} c=${ex.moment.controle} valeur=${d.moment} changer=${(v) => maj("moment", v)} table=${ex.moment.table} /></div></div></div>`}
       ${ex.affaire && html`<div class="carte-moment affaire entre"><div><div class="bandeau-carte"><span>AFFAIRE DU QUARTIER</span><span>TOUT LE MONDE JOUE</span></div>
@@ -103,14 +104,16 @@ export function EcranAnnee({ code, jeu }) {
           <p class="aide-petite">Actuel : ${m.local.m2} m², loyer ${euros(m.local.loyerMois)}/mois. Offres du moment :</p>
           <div class="j-options">${ex.offres.map((o, i) => html`<button type="button" class=${"j-opt" + (d.demenage === i ? " sel" : "")} onClick=${() => maj("demenage", i)}><span><b>${o.m2} m² · ${euros(o.loyerMois)}/mois</b><small>${o.desc}, 2 semaines fermé</small></span><span class="prix">${euros(o.frais)}</span></button>`)}
             <button type="button" class=${"j-opt" + (d.demenage === null ? " sel" : "")} onClick=${() => maj("demenage", null)}><span><b>Rester ici</b></span></button></div></${Reglage}>`}
-        <${Reglage} id="innov" titre="Innovation" resume=${ex.innovationEnCours ? "en cours" : d.innovation ? "lancée" : "aucune"} modif=${!!d.innovation} ouvert=${ouvert} ouvrir=${ouvrir}>
-          ${ex.innovationEnCours ? html`<p class="aide-petite">${ex.innovationEnCours} est en cours : verdict à la fin de l'année.</p>` : html`<div class="j-options">${ex.innovations.map((i) => html`<button type="button" class=${"j-opt" + (d.innovation === i.id ? " sel" : "")} onClick=${() => maj("innovation", d.innovation === i.id ? null : i.id)}><span><b>${i.nom}</b><small>${i.effet.clients ? "+" + Math.round((i.effet.clients - 1) * 100) + " % de clients" : "+" + Math.round((i.effet.ca - 1) * 100) + " % de chiffre d'affaires"} dès l'an prochain · ${Math.round(i.risque * 100)} % de risque d'échec</small></span><span class="prix">${euros(i.cout)}</span></button>`)}${!ex.innovations.length && html`<p class="aide-petite">Tu as déjà tout lancé.</p>`}</div>`}</${Reglage}>
+        ${(!jeu.beta2 || ex.innovations.length > 0 || ex.innovationEnCours) && html`<${Reglage} id="innov" titre="Innovation" resume=${ex.innovationEnCours ? "en cours" : d.innovation ? "lancée" : "aucune"} modif=${!!d.innovation} ouvert=${ouvert} ouvrir=${ouvrir}>
+          ${ex.innovationEnCours ? html`<p class="aide-petite">${ex.innovationEnCours} est en cours : verdict à la fin de l'année.</p>` : html`<div class="j-options">${ex.innovations.map((i) => html`<button type="button" class=${"j-opt" + (d.innovation === i.id ? " sel" : "")} onClick=${() => maj("innovation", d.innovation === i.id ? null : i.id)}><span><b>${i.nom}</b><small>${i.effet.clients ? "+" + Math.round((i.effet.clients - 1) * 100) + " % de clients" : "+" + Math.round((i.effet.ca - 1) * 100) + " % de chiffre d'affaires"} dès l'an prochain · ${Math.round(i.risque * 100)} % de risque d'échec</small></span><span class="prix">${euros(i.cout)}</span></button>`)}${!ex.innovations.length && html`<p class="aide-petite">Tu as déjà tout lancé.</p>`}</div>`}</${Reglage}>`}
         <${Reglage} id="banque" titre="Emprunt" resume=${d.emprunt ? "+" + euros(d.emprunt) : "rien de plus"} modif=${!!d.emprunt} ouvert=${ouvert} ouvrir=${ouvrir}>
           <div class="j-curseur"><div class="val"><b>${euros(d.emprunt)}</b><small>sur ${euros(m.pretMax)} possibles</small></div>
             <input type="range" min="0" max=${Math.floor(m.pretMax / 5000) * 5000} step="5000" value=${d.emprunt} onInput=${(ev) => maj("emprunt", +ev.target.value)} /></div>
           ${jeu.beta2 && d.emprunt > 0 && ex.tauxBanque && html`<${NegoTaux} base=${ex.tauxBanque} valeur=${d.tauxDemande ?? ex.tauxBanque} changer=${(v) => maj("tauxDemande", v)} />`}</${Reglage}>
       </section>
       <section class="j-bloc"><h2><i>3</i>Les autres joueurs</h2>
+        ${jeu.beta2 && !autres_ && html`<button type="button" class="j-replie" onClick=${() => voirAutres(true)}>Deals${ex.coups ? ", coups en douce" : ""}, partenariats ▾${recus.length ? html` <b class="badge">${recus.length}</b>` : ""}</button>`}
+        ${(!jeu.beta2 || autres_) && html`<div class="j-autres">
         ${autres.map((j) => html`<div class="carte j-autre"><${Pastille} j=${j} /><div style="flex:1;min-width:0"><b>${j.nom}</b><small>${NOMS_SECTEURS[j.secteur] || ""} · ${j.enseigne || ""}</small></div>
           <button type="button" class=${"j-petit" + (deal && deal.a === j.id ? " on" : "")} onClick=${() => setDeal(deal && deal.a === j.id ? null : { a: j.id, type: "avance", montant: 10000, taux: .05 })}>Deal</button>
           ${ex.coups && html`<button type="button" class=${"j-petit coup" + (d.coup && d.coup.cible === j.id ? " on" : "")} onClick=${() => maj("coup", d.coup && d.coup.cible === j.id ? null : { type: "avis", cible: j.id })}>🕶 Coup en douce</button>`}</div>
@@ -118,6 +121,7 @@ export function EcranAnnee({ code, jeu }) {
         ${ex.coups && html`<label class="j-case"><input type="checkbox" checked=${d.avocat} onChange=${(ev) => maj("avocat", ev.target.checked)} /> Payer un avocat cette année (4 000 €) : tout coup tenté contre toi a beaucoup plus de chances d'être démasqué.</label>`}
         ${envoyes.map((x) => html`<div class="aide-petite">Proposition à ${nomDe(jeu, x.a)} : ${x.statut === "propose" ? "en attente" : x.statut === "accepte" ? "acceptée ✅" : "refusée"}</div>`)}
         ${deal && html`<${FormDeal} jeu=${jeu} deal=${deal} setDeal=${setDeal} envoyer=${async () => { await agir("deal", deal); setDeal(null); }} occupe=${occupe} />`}
+        </div>`}
       </section>
     </main>
     <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${occupe} onClick=${() => agir("decisions", { ...d, prix })}>Valider mon année</button></div>
@@ -130,14 +134,18 @@ const planVu = new Set();
 function Decisions({ jeu, d, maj, plein, voirPlan }) {
   const ex = jeu.exercice, m = jeu.moi;
   const pn = ex.progresNiveau;
+  const [voirNiv, setVoirNiv] = useState(false);
+  const faits = pn ? pn.conditions.filter((c) => c.ok).length : 0;
   const bloque = (actif) => plein && !actif;
   const localChoisi = d.local;
   const [tous, voirTous] = useState(false);
   const rang = (o) => (localChoisi && localChoisi.local === o.id ? -100 : 0) + (o.usages.includes("agrandir") ? -50 : 0) + (o.nouveau ? -20 : 0) - o.passage * 3 + o.pdp / 1e6;
   const tries = ex.locaux.slice().sort((a, b) => rang(a) - rang(b)), montres = tous ? tries : tries.slice(0, 2);
-  return html`${pn && html`<div class="carte niveau-progres"><div class="etiq">POUR DEVENIR ${NIVEAUX[pn.vers][0] === "Institution" ? "UNE INSTITUTION" : "UNE BONNE ADRESSE"} · <span>${pn.vers === 2 ? "débloque l'agrandissement et une 2e boutique" : "débloque une 3e boutique, prix mieux acceptés"}</span></div>
+  return html`${pn && !voirNiv && html`<button type="button" class="carte niveau-ligne" onClick=${() => setVoirNiv(true)}><span class="etiq">VERS ${pn.vers === 3 ? "INSTITUTION" : "BONNE ADRESSE"}</span><span class="points-niv">${pn.conditions.map((c) => html`<i class=${c.ok ? "ok" : ""}></i>`)}</span><b>${faits} sur ${pn.conditions.length}</b><span>▾</span></button>`}
+    ${pn && voirNiv && html`<div class="carte niveau-progres" onClick=${() => setVoirNiv(false)}><div class="etiq">POUR DEVENIR ${NIVEAUX[pn.vers][0] === "Institution" ? "UNE INSTITUTION" : "UNE BONNE ADRESSE"} · <span>${pn.vers === 2 ? "débloque l'agrandissement et une 2e boutique" : "débloque une 3e boutique, prix mieux acceptés"}</span></div>
       ${pn.conditions.map((c) => html`<div class=${"cond" + (c.ok ? " ok" : "")}><span>${c.ok ? "✓" : "✗"}</span><span>${c.txt}</span><b>${c.val}</b></div>`)}
       <small>D'après ton bilan de l'an dernier. On vérifie à la fin de chaque année.</small></div>`}
+    ${ex.annonce && html`<div class="j-auto annonce">📣 L'an prochain, un beau local sera à vendre : <b>${ex.annonce.rue}</b>. <button type="button" class="j-petit" onClick=${() => voirPlan({ selection: ex.annonce.case })}>🗺 voir</button></div>`}
     ${m.niveau < 2 && ex.aVendre > 0 && html`<div class="j-auto">🔒 ${ex.aVendre > 1 ? ex.aVendre + " locaux sont" : "Un local est"} à vendre dans le quartier : deviens une Bonne adresse pour t'étendre.</div>`}
     <section class="j-bloc"><h2><i>1</i>Tes décisions <small class="j-max">jusqu'à 2</small></h2>
     <div class="j-options">
@@ -177,7 +185,7 @@ function QuartierBouge({ jeu, suite }) {
   const ch = jeu.changements || [], puces = {};
   ch.forEach((c, i) => { puces[c.case] = i + 1; });
   const libres = {}; for (const x of (jeu.exercice || {}).locaux || []) libres[x.case] = { texte: "À VENDRE", couleur: "#1E7A52" };
-  return html`<div class="ecran plan-ecran"><header class="j-entete"><div class="surtitre">Début de l'année ${jeu.exercice.an} sur ${jeu.duree}</div><h1>Le quartier a bougé</h1></header>
+  return html`<div class="ecran plan-ecran"><header class="j-entete"><div class="surtitre">Début de l'année ${jeu.exercice.an} sur ${jeu.duree}</div><h1>${ch.every((c) => c.titre.startsWith("L'an prochain")) ? "Ce qui se prépare" : "Le quartier a bougé"}</h1></header>
     <main class="contenu j-contenu"><div class="plan-cadre"><${LegendeNiveaux} />
       <${Plan} q=${jeu.quartier} moi=${jeu.moi.id} joueurs=${jeu.joueurs} couleur=${couleurJoueur} libres=${libres} puces=${puces} /></div>
       <div class="plan-changements">${ch.map((c, i) => html`<div><span class="puce">${i + 1}</span><span><b>${c.titre}</b><small>${c.detail}</small></span></div>`)}</div></main>

@@ -111,15 +111,18 @@ function libererLocaux(etat, an) {
   const pris = new Set(); for (const j of Object.values(etat.joueurs)) for (const b of require("./quartier").boutiquesDe(j)) pris.add(b.case);
   const hr = flux(etat.graine, "reprise", an), secteurs = D.secteursDuLieu(etat.contexte.lieu);
   for (const k of q.cases) if (k.etat === "libre" && !pris.has(k.id)) { k.etat = "commerce"; k.secteur = hr.choisir(secteurs); }
-  if (an < 2) return null;
-  const h = flux(etat.graine, "liberation", an);
-  const force = etat.duree <= 3 && an === 2;
-  if (!force && !h.proba(B2.liberation)) return null;
-  const commerces = q.cases.filter((k) => k.etat === "commerce");
-  if (!commerces.length) return null;
-  const k = h.choisir(commerces);
-  k.etat = "libre"; k.secteur = null; k.libereEn = an;
-  return k.id;
+  // le local annoncé l'an dernier est à vendre cette année
+  let libere = null;
+  const a = etat.annonce;
+  if (a && a.an === an) { const k = q.cases[a.case]; if (k.etat === "commerce") { k.etat = "libre"; k.secteur = null; k.libereEn = an; libere = k.id; } etat.annonce = null; }
+  // et on annonce celui de l'an prochain : un bel emplacement (parmi les plus passants), pas toujours
+  const suivant = an + 1, h = flux(etat.graine, "liberation", suivant);
+  if (suivant >= 2 && suivant <= etat.duree && (etat.duree <= 3 && suivant === 2 || h.proba(B2.liberation))) {
+    const commerces = q.cases.filter((k) => k.etat === "commerce").sort((x, y) => y.passageMult - x.passageMult);
+    const beaux = commerces.slice(0, Math.max(1, Math.ceil(commerces.length * .4)));
+    if (beaux.length) { const k = h.choisir(beaux); etat.annonce = { case: k.id, an: suivant, rue: k.rue }; }
+  }
+  return libere;
 }
 // Tous les locaux à vendre cette année (libres, pas encore à un joueur)
 function offresLocaux(etat) {
@@ -214,8 +217,16 @@ function jouerBoutiques(etat, j, mods, an) {
 // ---------- Valeur de l'entreprise ----------
 // Trésorerie nette + 3 × le résultat de la dernière année + ce que valent les boutiques
 // (au prix payé, à moitié si elles perdent de l'argent).
+// Ce que vaut l'entreprise hors trésorerie (sert aussi à l'offre du repreneur)
+function valeurHorsTreso(j) {
+  const res = j.resultats.length ? j.resultats.at(-1) : 0;
+  let murs = (j.paye || 0) + (j.payeAgrandissements || 0);
+  for (const b of j.boutiques || []) murs += (b.local.paye || 0) * (b.dernier && b.dernier.resultat < 0 ? .5 : 1);
+  return Math.round(B2.multipleValeur * res + murs);
+}
 function valeurEntreprise(j) {
   const tresoNette = j.treso - j.dette + (j.pretsAccordes || 0);
+  if (j.vente) return Math.round(tresoNette + j.vente);   // vendu au repreneur la dernière année
   const res = j.resultats.length ? j.resultats.at(-1) : 0;
   let murs = (j.paye || 0) + (j.payeAgrandissements || 0);
   for (const b of j.boutiques || []) murs += (b.local.paye || 0) * (b.dernier && b.dernier.resultat < 0 ? .5 : 1);
@@ -223,4 +234,4 @@ function valeurEntreprise(j) {
 }
 
 module.exports = { B2, SEUILS, AMELIORATIONS, niveauDe, conditionsNiveau, majNiveau, ameliorationsProposees, appliquerAmelioration, coutAmelioration, libererLocaux, offresLocaux,
-  usagesPossibles, resoudreCandidatures, jouerBoutiques, valeurEntreprise, ficheLocal };
+  usagesPossibles, resoudreCandidatures, jouerBoutiques, valeurEntreprise, valeurHorsTreso, ficheLocal };
