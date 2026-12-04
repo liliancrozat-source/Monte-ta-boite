@@ -4,6 +4,7 @@
 
 const { flux } = require("./hasard");
 const D = require("./donnees");
+const Q = require("./quartier");
 
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 const arrondi = (x, pas) => Math.round(x / pas) * pas;
@@ -36,7 +37,7 @@ function creerPartie(graine, joueurs, options = {}) {
   for (const s of D.secteursDuLieu(lieu)) contexte.gouts[s] = (D.LIEUX[lieu].gouts[s] || 1) * h.entre(.75, 1.25);
   const profils = h.melanger(D.PROFILS);
   const etat = {
-    version: 1, graine: String(graine), duree: options.duree || 5, classe: !!options.classe,
+    version: 2, graine: String(graine), duree: options.duree || 5, classe: !!options.classe,
     annee: 0, phase: "secteur", contexte, tendances: {}, locaux: [], joueurs: {}, historique: [],
     options: { coups: !!options.coups },
     // le grand événement de la ville tombe une fois, la même année pour tous
@@ -88,6 +89,14 @@ const DEFAUTS = [
 
 function genererLocaux(etat) {
   const h = flux(etat.graine, "locaux", etat.annee);
+  // bêta 2 : les locaux sont les cases libres du plan du quartier
+  if (etat.version >= 2) {
+    if (!etat.quartier) Q.genererQuartier(etat);
+    const L = Q.locauxLibres(etat, h);
+    L.forEach((l, i) => { l.id = i; });
+    etat.locaux = L;
+    return L;
+  }
   const lieu = D.LIEUX[etat.contexte.lieu], regle = regleDe(etat);
   const n = Object.keys(etat.joueurs).length + 2;
   let surfaces = h.melanger([35, 45, 60, 70, 80, 100, 120, 140, 180]).slice(0, n);
@@ -138,9 +147,9 @@ function attribuerLocal(etat, joueurId, localId, prix) {
 
 // Création du commerce : enseigne, gamme, prix, salariés, emprunt en plus.
 function creerCommerce(etat, joueurId, { enseigne, gamme, prix, salaries, emprunt = 0 }) {
-  const j = etat.joueurs[joueurId], s = D.SECTEURS[j.secteur], b = s.bandes[gamme];
+  const j = etat.joueurs[joueurId], s = D.SECTEURS[j.secteur], b = s.bandes[etat.version >= 2 ? "milieu" : gamme];
   j.enseigne = enseigne || s.nom;
-  j.gamme = gamme;
+  j.gamme = etat.version >= 2 ? "milieu" : gamme;
   j.prix = borne(prix, b[0], b[1]);
   j.salaries = borne(Math.round(salaries), 0, maxSalaries(j));
   const e = Math.min(Math.max(0, emprunt), j.pretMax);
@@ -179,7 +188,7 @@ function estimer(etat, j, r = {}, mods = {}) {
   let demande = mult(
     s.base, Math.pow(lieu.affluence, .7), touristes, ctx.gouts[j.secteur] || 1, etat.tendances[j.secteur] || 1,
     regle.affluence, (regle.secteurs || {})[j.secteur], climat.affluence, (climat.secteurs || {})[j.secteur],
-    gammeMult, part, concurrence, [.8, 1, 1.2][l.passage - 1], atout && (!atout.pour || atout.pour.includes(j.secteur)) && atout.clients || 1, defaut && defaut.clients || 1,
+    gammeMult, part, concurrence, l.passageMult || [.8, 1, 1.2][l.passage - 1], l.case !== undefined ? Q.voisinage(etat, l.case, j.secteur, j.id) : 1, atout && (!atout.pour || atout.pour.includes(j.secteur)) && atout.clients || 1, defaut && defaut.clients || 1,
     Math.pow(j.note / D.REGLAGES.noteDepart, 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1,
   );
   for (const i of j.innovations) if (i.reussie && i.clients) demande *= i.clients;
@@ -213,7 +222,7 @@ function jouerExercice(etat, decisions = {}) {
     let cout = mods.cout || 0, extra = mods.extra || 0;
 
     // réglages de l'année
-    if (d.gamme && d.gamme !== j.gamme) { cout += D.REGLAGES.changementGamme; j.gamme = d.gamme; }
+    if (d.gamme && d.gamme !== j.gamme && etat.version < 2) { cout += D.REGLAGES.changementGamme; j.gamme = d.gamme; }
     const bande = s.bandes[j.gamme];
     if (d.prix !== undefined) j.prix = borne(d.prix, bande[0], bande[1]); else j.prix = borne(j.prix, bande[0], bande[1]);
     if (d.salaries !== undefined) {
@@ -325,6 +334,6 @@ const RUES = {
 };
 
 module.exports = {
-  creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
+  RUES, creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
   classer, score, tresoNette, compatible, maxSalaries, profilDe, tauxDe, ATOUTS, DEFAUTS,
 };
