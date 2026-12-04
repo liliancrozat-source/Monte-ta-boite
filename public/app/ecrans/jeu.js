@@ -110,13 +110,13 @@ export function Jeu({ code, partie, joueur }) {
 
 // ---------------- Tutoriel du niveau 1 de campagne : une bulle par étape, une seule fois ----------------
 const TUTO = {
-  secteur: ["Bienvenue dans le Marais", "Voici les cartes de ta partie : le quartier, sa règle, le climat, ton profil et ton budget. Ici ton commerce est imposé : un bar. Le but : finir avec le plus d'argent (trésorerie moins dettes)."],
-  local: ["Choisis ton local", "Fais glisser les fiches. Le pas-de-porte se paie une fois, le loyer chaque mois. Plus il y a de passage, plus il y a de clients. Prix en vert : tu peux payer cash ; en orange : il faudra emprunter."],
+  secteur: ["Bienvenue dans le Marais", "Voici les cartes de ta partie : le quartier, sa règle, le climat, ton profil et ton budget. Ici ton commerce est imposé : un bar. Le but : que ta boîte vaille le plus cher à la fin (ta trésorerie, plus 3 fois ton dernier résultat, plus tes locaux)."],
+  local: ["Choisis ton local", "Touche les locaux sur le plan. Plus tu es près du métro et du square, plus il passe de monde. Le pas-de-porte se paie une fois, le loyer chaque mois. En vert : tu peux payer cash ; en orange : il faudra emprunter."],
   enchere: ["Une enchère", "Quelqu'un veut le même local. Monte tant que le prix te paraît raisonnable : celui qui mène quand le temps est écoulé l'emporte. Le perdant se replie sur un autre local."],
-  revelation: ["Qui a ouvert quoi", "La rue se dévoile. Ton voisin coiffeur ne te prend pas de clients, mais il joue lui aussi pour finir le plus riche."],
-  creation: ["Règle ton bar", "La gamme fixe ta fourchette de prix. Les salariés font ta capacité : si des clients font la queue dehors, il te manque du monde ; si la salle est vide, tu paies des salaires pour rien. Regarde la vitrine réagir."],
-  annee: ["Ton année", "Chaque année : ajuste prix et salariés, choisis une action parmi celles proposées, réponds au moment fort. Valide avant la fin du chrono, sinon tes réglages restent les mêmes."],
-  bilan: ["Le bilan", "Chiffre d'affaires moins les charges : c'est ton résultat, qui s'ajoute à ta trésorerie. Le classement se fait sur la trésorerie moins les dettes. Encore deux années à jouer !"],
+  revelation: ["Qui a ouvert quoi", "Le quartier se dévoile. Ton voisin coiffeur ne te prend pas de clients : seul un commerce du même secteur, tout près, t'en prendrait."],
+  creation: ["Règle ton bar", "La gamme fixe ta fourchette de prix, les salariés ta capacité. L'équipe proposée sert la demande estimée. Regarde le résultat estimé en bas : s'il passe au rouge, change un réglage avant d'ouvrir."],
+  annee: ["Ton année", "Lis d'abord ce qui bouge : ton marché, les locaux à vendre. Puis jusqu'à 2 décisions (une amélioration, un local, une action) et tes réglages. Attention : une année sans rien de neuf, tes clients se lassent."],
+  bilan: ["Le bilan", "Ton résultat s'ajoute à ta trésorerie, et ta note explique pourquoi tes clients sont contents ou non. Avec une bonne note et une salle remplie, tu deviens une Bonne adresse : plus de passants, et tu t'étends sans frais."],
 };
 const lireTuto = () => { try { return JSON.parse(localStorage.getItem("mtb-tuto") || "[]"); } catch (e) { return []; } };
 function Tuto({ phase }) {
