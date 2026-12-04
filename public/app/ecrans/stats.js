@@ -43,14 +43,14 @@ export function Stats() {
         <p class="aide-petite" style="margin:8px 0 0">${JOURS_LONGS[JOURS.indexOf(jours[sel].jour)]} ${jours[sel].label} : <b>${jours[sel].joueurs} joueur${jours[sel].joueurs > 1 ? "s" : ""}</b>, ${duree(jours[sel].minutes)} de jeu au total</p>
       </${Section}>
 
-      <${Section} titre="Parties des 7 derniers jours">
+      <${Section} titre="Parties des 7 derniers jours" sous="Sans tes parties de test (celles où tu étais le seul vrai joueur).">
         <table class="st-table"><thead><tr><th>Mode</th><th>Lancées</th><th>Terminées</th></tr></thead>
           <tbody>${Object.entries(a.modes).map(([k, m]) => html`<tr><td>${NOMS_MODES[k]}</td><td>${m.lancees}</td><td>${m.terminees} <small>${m.lancees ? "(" + pc(m.terminees, m.lancees) + ")" : ""}</small></td></tr>`)}</tbody></table>
       </${Section}>
 
       <${Section} titre="Joueurs" sous="Parties : terminées / abandonnées. Campagne : niveaux réussis et étoiles.">
         <div class="st-defile"><table class="st-table"><thead><tr><th>Pseudo</th><th>Vu</th><th>Temps</th><th>Parties</th><th>Campagne</th></tr></thead>
-          <tbody>${(tous ? d.joueurs : d.joueurs.slice(0, 15)).map((j) => html`<tr><td><b>${j.pseudo}</b></td><td>${ilYa(j.vuLe)}</td><td>${duree(j.minutes)}</td><td>${j.terminees} / <span class=${j.abandonnees ? "neg" : ""}>${j.abandonnees}</span></td><td>${j.niveau ? "niv. " + j.niveau + " · " + j.etoiles + " ★" : "–"}</td></tr>`)}</tbody></table></div>
+          <tbody>${(tous ? d.joueurs : d.joueurs.slice(0, 15)).map((j) => html`<tr><td><b>${j.pseudo}</b>${j.admin ? html`<small> (toi)</small>` : null}</td><td>${ilYa(j.vuLe)}</td><td>${duree(j.minutes)}</td>${j.admin ? html`<td colspan="2"><small>tests exclus</small></td>` : html`<td>${j.terminees} / <span class=${j.abandonnees ? "neg" : ""}>${j.abandonnees}</span></td><td>${j.niveau ? "niv. " + j.niveau + " · " + j.etoiles + " ★" : "–"}</td>`}</tr>`)}</tbody></table></div>
         ${d.joueurs.length > 15 && !tous ? html`<button type="button" class="lien-mod" style="margin-top:8px" onClick=${() => setTous(true)}>Voir les ${d.joueurs.length} joueurs</button>` : null}
       </${Section}>
 

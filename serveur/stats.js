@@ -47,7 +47,9 @@ function etape(arretee) {
 }
 const mediane = (l) => { if (!l.length) return null; const s = l.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
-async function tableau() {
+// admin : ses parties de test sont exclues des stats (parties, abandons, campagne, équilibrage) ;
+// une partie où il joue avec d'autres vrais joueurs compte, mais pas ses propres résultats.
+async function tableau(admin) {
   // activité
   const comptes = (await q(`select count(*) n, count(*) filter (where cree_le > now() - interval '7 days') nouveaux from joueurs`)).rows[0];
   const jours = (await q(`select to_char(jour, 'YYYY-MM-DD') jour, count(*) joueurs, sum(secondes) secondes from activite where jour > (now() at time zone 'Europe/Paris')::date - 14 group by activite.jour order by activite.jour`)).rows;
@@ -57,7 +59,10 @@ async function tableau() {
   // parties des 60 derniers jours, avec le nombre d'humains
   const parties = (await q(`select p.id, p.code, p.etat, p.reglages, p.lance_le, p.maj_le, p.jeu,
       (select count(*) from participants x where x.partie_id = p.id and x.joueur_id is not null) humains
-    from parties p where p.lance_le > now() - interval '60 days' order by p.id desc limit 600`)).rows;
+    from parties p where p.lance_le > now() - interval '60 days'
+      and not (exists (select 1 from participants x where x.partie_id = p.id and x.joueur_id = $1)
+        and (select count(*) from participants x where x.partie_id = p.id and x.joueur_id is not null) = 1)
+    order by p.id desc limit 600`, [admin])).rows;
   for (const p of parties) p.humains = Number(p.humains);
   const modes = { solo: { lancees: 0, terminees: 0 }, potes: { lancees: 0, terminees: 0 }, classe: { lancees: 0, terminees: 0 }, campagne: { lancees: 0, terminees: 0 } };
   const ilYa7 = Date.now() - 7 * 864e5;
@@ -69,7 +74,7 @@ async function tableau() {
   // où l'on décroche : parties arrêtées ou laissées en plan
   const abandons = {};
   const enPlan = (await q(`select p.id, pa.dernier_an from parties p join participants pa on pa.partie_id = p.id
-    where p.etat = 'en_cours' and pa.joueur_id is not null and coalesce(pa.derniere_action, p.lance_le) < now() - interval '2 days'`)).rows;
+    where p.etat = 'en_cours' and pa.joueur_id is not null and pa.joueur_id <> $1 and coalesce(pa.derniere_action, p.lance_le) < now() - interval '2 days'`, [admin])).rows;
   for (const p of parties) { const e = p.etat === "terminee" && etape(p.jeu.deroule && p.jeu.deroule.arretee); if (e) abandons[e] = (abandons[e] || 0) + 1; }
   for (const x of enPlan) { const e = "Laissée en plan, année " + ((x.dernier_an || 0) + 1); abandons[e] = (abandons[e] || 0) + 1; }
   const durees = {};
@@ -86,7 +91,7 @@ async function tableau() {
 
   // équilibrage : les humains des parties allées au bout
   const places = (await q(`select pa.partie_id, pa.place, pa.resume from participants pa join parties p on p.id = pa.partie_id
-    where p.etat = 'terminee' and pa.joueur_id is not null and pa.dernier_an >= 3 and p.lance_le > now() - interval '60 days'`)).rows;
+    where p.etat = 'terminee' and pa.joueur_id is not null and pa.joueur_id <> $1 and pa.dernier_an >= 3 and p.lance_le > now() - interval '60 days'`, [admin])).rows;
   const parId = new Map(parties.map((p) => [p.id, p]));
   const secteurs = {}, gammes = {}, prises = {}, vues = {};
   for (const x of places) {
@@ -111,8 +116,8 @@ async function tableau() {
       (select count(*) filter (where etoiles > 0) from campagne c where c.joueur_id = j.id) niveaux,
       (select coalesce(sum(etoiles), 0) from campagne c where c.joueur_id = j.id) etoiles
     from joueurs j order by coalesce(j.vu_le, j.cree_le) desc limit 200`)).rows.map((x) => ({
-      pseudo: x.pseudo, vuLe: x.vu_le, minutes: Math.round(Number(x.secondes) / 60), terminees: Number(x.terminees), abandonnees: Number(x.abandonnees),
-      niveau: Number(x.niveaux), etoiles: Number(x.etoiles) }));
+      pseudo: x.pseudo, vuLe: x.vu_le, minutes: Math.round(Number(x.secondes) / 60), admin: String(x.id) === String(admin),
+      ...(String(x.id) === String(admin) ? {} : { terminees: Number(x.terminees), abandonnees: Number(x.abandonnees), niveau: Number(x.niveaux), etoiles: Number(x.etoiles) }) }));
 
   const avis = (await q(`select count(*) n, count(*) filter (where cree_le > now() - interval '7 days') recents from avis`)).rows[0];
   return {
@@ -131,7 +136,7 @@ function routes() {
   r.get("/stats", exigerConnexion, async (req, res, next) => {
     try {
       if (!(await estAdmin(req.joueur.id))) return res.status(403).json({ erreur: "Réservé à l'admin." });
-      res.json(await tableau());
+      res.json(await tableau(String(req.joueur.id)));
     } catch (e) { next(e); }
   });
   return r;
