@@ -7,6 +7,7 @@ const D = require("./donnees");
 const M = require("./moteur");
 const X = require("./exercice");
 const B2 = require("./beta2");
+const Q = require("./quartier");
 const C = require("./contenu");
 const B = require("./bots");
 const CAMP = require("./campagne");
@@ -441,7 +442,7 @@ function vue(etat, id, now) {
   const revele = !["secteur", "local", "attribution", "enchere", "repli"].includes(d.phase);
   const p = M.profilDe(j);
   const v = {
-    phase: d.phase, fin: d.fin, maintenant: now, annee: etat.annee, duree: etat.duree,
+    phase: d.phase, fin: d.fin, maintenant: now, annee: etat.annee, duree: etat.duree, beta2: etat.version >= 2,
     nuit: flux(etat.graine, "ambiance").proba(.5),
     seulHumain: humains(etat).length === 1, arret: d.arret ? { par: d.arret.par, oui: d.arret.oui, attendus: humains(etat).filter((h) => !d.arret.oui.includes(h)) } : null,
     arretRefuse: d.arretRefuse, peutProposerArret: !(d.arretsProposes || []).includes(id + ":" + etat.annee),
@@ -456,7 +457,7 @@ function vue(etat, id, now) {
     joueurs: ids(etat).map((k) => { const o = etat.joueurs[k]; return {
       id: k, nom: o.nom, bot: o.bot,
       pret: d.phase === "secteur" ? !!o.secteur : d.phase === "local" ? d.choix[k] !== undefined : ["revelation", "bilan"].includes(d.phase) ? !!d.prets[k] || o.bot : d.phase === "creation" ? !!d.creations[k] : d.phase === "annee" ? !!(d.decisions[k] && d.decisions[k].valide) : true,
-      local: o.local ? { id: o.local.id, rue: o.local.rue, m2: o.local.m2 } : null,
+      local: o.local ? { id: o.local.id, rue: o.local.rue, m2: o.local.m2, case: o.local.case } : null, niveau: B2.niveauDe(o), boutiques: (o.boutiques || []).length,
       ...(revele || k === id ? { secteur: o.secteur, profil: M.profilDe(o).nom, paye: o.paye } : {}),
       ...(etat.annee > 0 || d.phase === "annee" ? { enseigne: o.enseigne, gamme: o.gamme, note: Math.round(o.note * 10) / 10, salaries: o.salaries } : {}),
     }; }),
@@ -464,7 +465,7 @@ function vue(etat, id, now) {
   if (etat.campagne) { const n = niveauDe(etat); v.campagne = { niveau: n.n, titre: n.titre, tuto: !!n.tuto, gamme: n.gamme || null, secteurs: n.secteurs, reve: etat.reve ?? null }; }
   if (d.phase === "secteur") v.secteurs = secteursPermis(etat).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min }));
   if (["local", "attribution", "enchere", "repli"].includes(d.phase)) {
-    v.locaux = etat.locaux.map((l) => ({ id: l.id, rue: l.rue, m2: l.m2, passage: l.passage, loyerMois: l.loyerMois, pdp: l.pdp,
+    v.locaux = etat.locaux.map((l) => ({ id: l.id, case: l.case, pres: l.pres, rue: l.rue, m2: l.m2, passage: l.passage, loyerMois: l.loyerMois, pdp: l.pdp,
       atout: l.atout && M.ATOUTS.find((a) => a.id === l.atout).nom, defaut: l.defaut && M.DEFAUTS.find((x) => x.id === l.defaut).nom,
       compatible: j.secteur ? M.compatible(l, j.secteur) : true, pris: localPris(etat, l.id),
       choisiPar: ["attribution", "enchere", "repli"].includes(d.phase) ? ids(etat).filter((k) => d.choix[k] === l.id) : undefined,
@@ -474,12 +475,30 @@ function vue(etat, id, now) {
     v.file = d.file; v.perdants = d.perdants; v.auto = (d.auto || []).includes(id);
   }
   if (d.enchere || d.derniereEnchere) { const e = d.enchere || d.derniereEnchere; v.enchere = { annee: !!e.annee, fiche: e.fiche || null, local: e.local, part: e.part, actifs: e.actifs, prix: e.prix, pas: e.pas, leader: e.leader, fin: e.fin, journal: e.journal.slice(-6), finie: !d.enchere, plafond: Math.round(j.treso + j.pretMax), treso: Math.round(j.treso) }; }
+  if (etat.quartier && d.phase !== "secteur") v.quartier = Q.vueQuartier(etat);
+  if (etat.version >= 2) { v.moi.niveau = B2.niveauDe(j); v.moi.nbAmeliorations = j.nbAmeliorations || 0; v.moi.ameliorations = j.ameliorations || []; v.moi.valeur = B2.valeurEntreprise(j); }
   if (d.phase === "creation" || d.phase === "annee") v.estimations = estimations(etat, j);
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
-  if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; }
+  if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; if (etat.version >= 2) v.changements = changementsQuartier(etat, id); }
   if (d.phase === "bilan" || d.phase === "fin") v.bilan = vueBilan(etat, id);
   if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.campagneRes) v.fin.campagne = etat.campagneRes; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
   return v;
+}
+
+// Bêta 2 : ce qui a changé dans le quartier depuis l'an dernier (pour l'écran « Le quartier a bougé »)
+const NOMS_NIVEAUX = { 2: "une Bonne adresse", 3: "une Institution" };
+function changementsQuartier(etat, id) {
+  const l = [], h = etat.historique.at(-1), p = etat.historique.at(-2), nom = (k) => k === id ? "Tu" : etat.joueurs[k].nom;
+  if (h) for (const r of (h.revelations || {}).publiques || []) if (r.type === "local")
+    l.push({ case: r.local, titre: r.gagnant === id ? (r.usage === "agrandir" ? "Tu t'agrandis" : "Tu ouvres une boutique") : `${nom(r.gagnant)} ${r.usage === "agrandir" ? "s'agrandit" : "ouvre une 2e boutique"}`, detail: `${r.rue} · payé ${Math.round(r.prix / 1000)} k€${r.dispute ? " après une enchère" : ""}` });
+  if (h && p) for (const k of Object.keys(etat.joueurs)) {
+    const n = h.bilans[k] && h.bilans[k].niveau, n0 = p.bilans[k] && p.bilans[k].niveau;
+    const c = etat.joueurs[k].local && etat.joueurs[k].local.case;
+    if (n && n0 && n > n0 && c !== undefined) l.push({ case: c, titre: `${nom(k)} ${k === id ? "deviens" : "devient"} ${NOMS_NIVEAUX[n]}`, detail: n === 3 ? "+20 % de passage" : "+10 % de passage" });
+  }
+  const prep = etat.preparation;
+  if (prep && prep.libere !== null && prep.libere !== undefined) { const k = etat.quartier.cases[prep.libere]; l.push({ case: k.id, titre: "Un local se libère", detail: `${k.rue} · ouvert à tous` }); }
+  return l;
 }
 
 // Caractéristiques du lieu en notes de 1 à 5
@@ -493,7 +512,7 @@ function jaugesLieu(l) {
 function estimations(etat, j) {
   const s = D.SECTEURS[j.secteur], res = {};
   const precis = M.profilDe(j).effets.etudePrecise, connu = etat.annee >= 1;
-  const imposee = niveauDe(etat) && niveauDe(etat).gamme;
+  const imposee = etat.version >= 2 ? "milieu" : niveauDe(etat) && niveauDe(etat).gamme;
   for (const g of Object.keys(s.bandes)) {
     if (imposee && g !== imposee) continue;
     const b = s.bandes[g], points = [];
@@ -520,7 +539,7 @@ function vueBilan(etat, id) {
     annee: h.annee, victoire: etat.contexte.victoire,
     classement: h.classement.map((k, i) => { const o = etat.joueurs[k], b = h.bilans[k]; return {
       id: k, nom: o.nom, enseigne: o.enseigne, secteur: o.secteur, score: h.scores ? h.scores[k] : null,
-      mouvement: rangPrec ? rangPrec.indexOf(k) - i : 0, faillites: o.faillites, forfait: !!o.forfait, ca: b.ca, resultat: b.resultat, treso: b.treso, dette: b.dette, clients: b.clients, note: b.note, faillite: b.faillite }; }),
+      mouvement: rangPrec ? rangPrec.indexOf(k) - i : 0, faillites: o.faillites, forfait: !!o.forfait, ca: b.ca, resultat: b.resultat, treso: b.treso, dette: b.dette, clients: b.clients, note: b.note, faillite: b.faillite, niveau: b.niveau, boutiques: (b.boutiques || []).length }; }),
     moi: h.bilans[id],
     revelations: { publiques: (h.revelations || {}).publiques || [], miennes: ((h.revelations || {}).prive || {})[id] || [] },
   };

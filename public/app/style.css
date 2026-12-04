@@ -1016,3 +1016,38 @@ html[data-theme="sombre"] :is(.j-tags .moins, .j-risque.haut, .elo-fin.neg) { ba
 html[data-theme="sombre"] :is(.j-tags .emp, .j-auto) { background: #3A2F14; color: #FFD27A; }
 html[data-theme="sombre"] :is(.segments, .jauge-et, .saisie-code .ok:disabled) { background: #2E2A47; }
 html[data-theme="sombre"] .segments button[aria-selected="true"] { background: var(--carte); color: var(--encre); }
+
+/* ---------- Bêta 2 : le plan du quartier ---------- */
+.plan-cadre { display: flex; flex-direction: column; gap: 4px; margin: 0 -16px; }
+.plan-quartier { display: block; border-top: 2px solid var(--nuit); border-bottom: 2px solid var(--nuit); background: #E9DFCB; }
+.plan-legende { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 16px; font-size: 12px; font-weight: 700; }
+.plan-legende i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 2px solid var(--nuit); margin-right: 4px; vertical-align: -1px; }
+.plan-niveaux { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 0 16px 4px; font-size: 11px; }
+.plan-niveaux span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.plan-niveaux b { font-weight: 700; }
+.plan-niveaux small { flex-basis: 100%; color: var(--encre-2); font-size: 10.5px; }
+.plan-ecran .j-entete { position: relative; }
+.plan-fermer { position: absolute; right: 16px; top: calc(var(--haut-sur, 0px) + 18px); width: 38px; height: 38px; border-radius: 50%; border: 2.5px solid currentColor; background: transparent; color: inherit; font-weight: 800; font-size: 16px; }
+.plan-fiche { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }
+.plan-fiche .h { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--encre-2); }
+.plan-fiche .gros-titre { font-family: "Bricolage Grotesque", sans-serif; font-size: 18px; }
+.plan-fiche small { color: var(--encre-2); font-size: 12.5px; }
+.tag-ouvert { font-size: 11px; font-weight: 800; color: #7A5300; background: #FFF1CC; border: 1.5px solid var(--jaune, #F2B134); border-radius: 8px; padding: 2px 7px; }
+.plan-changements { display: flex; flex-direction: column; gap: 6px; }
+.plan-changements > div { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; }
+.plan-changements b { display: block; }
+.plan-changements small { color: var(--encre-2); font-size: 12px; }
+.plan-changements .puce { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--nuit); color: #F2B134; font-weight: 800; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.niveau-plan { position: absolute; right: 12px; bottom: 10px; display: flex; gap: 6px; z-index: 2; }
+.btn-plan { background: #F2B134; color: #1E1B2E; border: 2px solid #1E1B2E; font-weight: 800; }
+.j-max { font-size: 12px; font-weight: 600; color: var(--encre-2); margin-left: 6px; }
+.j-opt .prog { color: #6B4FA8 !important; font-weight: 700; font-size: 11.5px !important; margin-top: 3px !important; }
+html[data-theme="sombre"] .j-opt .prog { color: #B79BEA !important; }
+.j-opt.local { flex-direction: column; align-items: stretch; padding: 0; gap: 0; }
+.j-opt-corps { display: flex; justify-content: space-between; gap: 10px; align-items: center; text-align: left; background: none; border: 0; padding: 11px 12px 6px; width: 100%; color: inherit; }
+.j-opt-pied { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 12px 10px; }
+.j-opt-pied .j-petit { padding: 5px 10px; font-size: 12.5px; }
+.j-usage { display: inline-flex; gap: 6px; }
+.j-mise { font-size: 12.5px; color: var(--encre-2); display: flex; align-items: center; gap: 6px; flex-basis: 100%; }
+.j-mise input { width: 100px; font: inherit; font-weight: 700; padding: 4px 6px; border: 1.5px solid var(--trait); border-radius: 8px; background: var(--carte); color: var(--encre); }
+.tag-nouveau { font-style: normal; font-size: 10.5px; font-weight: 800; color: #1E7A52; background: #DDF3E8; border-radius: 6px; padding: 1px 6px; }

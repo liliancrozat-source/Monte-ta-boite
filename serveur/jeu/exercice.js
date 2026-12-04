@@ -321,6 +321,7 @@ function resoudreExercice(etat, decisions = {}) {
     }
     const locaux = B2.resoudreCandidatures(etat, decisions, an);
     for (const r of locaux) rev.publiques.push(r);
+    for (const id of ids) bilans[id].niveau = B2.niveauDe(etat.joueurs[id]); // niveau après les achats de fin d'année
   }
   entree.classement = M.classer(etat);
   entree.evenement = prep.evenement === "tout" ? undefined : prep.evenement;

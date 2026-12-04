@@ -6,9 +6,12 @@ import { agirJeu } from "../temps-reel.js";
 import { jouer, changerAmbiance, lireReglages, couperTout } from "../son.js";
 import { EcranAnnee, EcranBilan, EcranFin } from "./jeu-annee.js";
 import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe, RueEnchere } from "./vitrine.js";
+import { Plan } from "./plan.js";
 
 export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR").format(Math.abs(Math.round(n))).replace(/\s/g, " ") + " €";
-export const COUL = ["#1E1B2E", "#C8553D", "#2A9D8F", "#6D597A", "#E09F3E", "#3D5A80"];
+export const COUL = ["#7B4FC0", "#C8553D", "#2A9D8F", "#E09F3E", "#3D5A80", "#D4568C"];
+// Couleur d'un joueur sur le plan (le n° 0 est l'encre : trop sombre pour un store, on prend le violet)
+export const couleurJoueur = (id) => COUL[+id % COUL.length];
 export const Pastille = ({ j, petit, eteint }) => html`<span class=${"j-av" + (petit ? " petit" : "") + (eteint ? " eteint" : "")} style=${"background:" + COUL[+j.id % COUL.length]} title=${j.nom}>${(j.nom || "?")[0].toUpperCase()}</span>`;
 const SECTEUR_IC = { restaurant: "🍽️", boulangerie: "🥐", bar: "🍸", coiffeur: "✂️", vetements: "👕", sport: "🏋️", boite: "🪩", bateaux: "⛵", casino: "🎰", tacos: "🌯", brasserie: "🍺" };
 export const icSecteur = (s) => SECTEUR_IC[s] || "🏪";
@@ -124,7 +127,7 @@ function ecranPhase(jeu, p) {
   switch (jeu.phase) {
     case "secteur": return html`<${Secteur} ...${p} />`;
     case "local": return html`<${Locaux} ...${p} />`;
-    case "attribution": case "enchere": return html`<${Encheres} ...${p} />`;
+    case "attribution": case "enchere": case "enchereLocal": return html`<${Encheres} ...${p} />`;
     case "repli": return html`<${Repli} ...${p} />`;
     case "revelation": return html`<${Revelation} ...${p} />`;
     case "creation": return html`<${Creation} ...${p} />`;
@@ -142,6 +145,7 @@ export const OBJECTIFS = {
   revente: ["Valoir le plus cher à la revente", () => "Ta trésorerie nette plus 3 fois ton résultat moyen des 2 dernières années"],
   grosse: ["Faire le plus de chiffre d'affaires", () => "Le total de tes ventes sur toute la partie"],
   reputation: ["Avoir la meilleure note", () => "La note de tes clients à la fin de la partie"],
+  valeur: ["Valoir le plus cher", () => "Ta trésorerie nette, plus 3 fois ton dernier résultat, plus ce que valent tes boutiques"],
 };
 export const objectif = (jeu) => { const o = OBJECTIFS[jeu.contexte.victoire.id] || [jeu.contexte.victoire.nom, () => jeu.contexte.victoire.desc]; return [o[0], o[1](jeu.duree)]; };
 const departsVus = new Set();
@@ -210,7 +214,14 @@ function ChoixLocal({ jeu, locaux, choix, setChoix }) {
   const surDefile = () => { const el = ref.current; if (!el) return; const i = Math.round(el.scrollLeft / Math.max(1, el.firstElementChild.offsetWidth + 12)); const l = locaux[Math.min(locaux.length - 1, Math.max(0, i))]; if (l && l.id !== choix) setChoix(l.id); };
   const aller = (id) => { const i = locaux.findIndex((l) => l.id === id); const el = ref.current; if (el && i >= 0) el.scrollTo({ left: i * (el.firstElementChild.offsetWidth + 12), behavior: "smooth" }); setChoix(id); };
   useEffect(() => { if (choix === null && locaux.length) setChoix(locaux[0].id); }, []);
-  return html`<${RueLocaux} locaux=${locaux} choix=${choix} couleur=${couleur} onChoisir=${aller} />
+  const TEINTES = { vert: "#1E7A52", orange: "#C27C0E", gris: "#9C9384" };
+  const libres = {}; for (const l of locaux) if (l.case !== undefined) { const c = couleur(l); libres[l.case] = { texte: kEuros(l.pdp), couleur: TEINTES[c], hors: c === "gris" }; }
+  const choisi = locaux.find((l) => l.id === choix);
+  const dessin = jeu.quartier && locaux.some((l) => l.case !== undefined)
+    ? html`<div class="plan-cadre"><div class="plan-legende"><span style="color:#1E7A52">┅ dans ton budget</span><span style="color:#C27C0E">┅ avec un emprunt</span><span style="color:#9C9384">┅ trop cher</span></div>
+        <${Plan} q=${jeu.quartier} hauteur=${270} joueurs=${jeu.joueurs} couleur=${couleurJoueur} libres=${libres} selection=${choisi ? choisi.case : null} bulle="TON CHOIX" onTouche=${(c) => { const l = locaux.find((x) => x.case === c); if (l) aller(l.id); }} /></div>`
+    : html`<${RueLocaux} locaux=${locaux} choix=${choix} couleur=${couleur} onChoisir=${aller} />`;
+  return html`${dessin}
     <div class="fiches" ref=${ref} onScroll=${surDefile}>${locaux.map((l) => { const c = couleur(l), emprunt = l.pdp > jeu.moi.treso && c === "orange";
       return html`<div class=${"fiche" + (c === "gris" ? " hors" : "")} role="group" aria-label=${l.rue}>
         <div class="h"><b>${l.rue}</b><span style="font-weight:700">${l.m2} m²</span></div>
@@ -241,7 +252,7 @@ export function Encheres({ code, jeu }) {
   const [agir, occupe] = useAgir(code);
   const nom = (id) => (jeu.joueurs.find((j) => j.id === id) || {}).nom;
   const jr = (id) => jeu.joueurs.find((j) => j.id === id);
-  const e = jeu.phase === "enchere" ? jeu.enchere : null;
+  const e = jeu.phase === "enchere" || jeu.phase === "enchereLocal" ? jeu.enchere : null;
   const dernier = jeu.enchere && jeu.enchere.journal.at(-1);
   const cle = jeu.enchere ? jeu.enchere.local + "-" + jeu.enchere.journal.length + "-" + (dernier ? dernier.t : "") : "";
   useEffect(() => { if (!dernier) return; if (dernier.t === "monte") jouer("mise"); if (dernier.t === "gagne") jouer("adjuge"); }, [cle]);
@@ -253,14 +264,14 @@ export function Encheres({ code, jeu }) {
   if (!e) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Attribution des locaux" titre=${html`Qui a pris <span>quoi</span> ?`} sous="Les secteurs restent secrets jusqu'à la fin." etape=${3} chrono=${false} />
     <main class="contenu j-contenu">${jeu.auto && html`<div class="j-auto">⏱ Temps écoulé : le jeu a choisi pour toi le local le moins cher adapté à ton secteur.</div>`}${lignes}
     ${jeu.enchere && jeu.enchere.finie && html`<div class="j-auto">Dernière enchère : <b>${nom(jeu.enchere.leader)}</b> l'emporte à ${euros(jeu.enchere.prix)}.</div>`}</main></div>`;
-  const l = jeu.locaux.find((x) => x.id === e.local);
+  const l = e.annee ? e.fiche : jeu.locaux.find((x) => x.id === e.local);
   const moi = jeu.moi.id, dedans = e.actifs.includes(moi);
   const prochain = e.leader === null ? e.prix : e.prix + e.pas;
   const emprunt = Math.max(0, prochain - e.treso);
   const derniere = (id) => { const x = e.journal.slice().reverse().find((y) => y.id === id && y.t === "monte"); return x ? x.prix : null; };
   const spectateurs = jeu.joueurs.filter((j) => !e.part.includes(j.id)).map((j) => j.id === moi ? "Toi" : j.nom);
   return html`<div class="ecran">
-    <${Scene} jeu=${jeu} chrono=${false} pilules=${html`<span class="pil">Enchère</span><span class="pil clair">${l.rue} · ${l.m2} m²</span>`}>
+    <${Scene} jeu=${jeu} chrono=${false} pilules=${html`<span class="pil">${e.annee ? "Enchère · année " + (jeu.annee + 1) : "Enchère"}</span><span class="pil clair">${l.rue} · ${l.m2} m²</span>`}>
       <${RueEnchere} joueurs=${e.part.map((id) => ({ id, nom: id === moi ? "Toi" : nom(id), couleur: COUL[+id % COUL.length], mise: derniere(id), mene: e.leader === id, sorti: !e.actifs.includes(id) }))} /></${Scene}>
     <main class="panneau">
       <div class="ench-prix"><${Anneau} jeu=${jeu} fin=${e.fin} />
@@ -366,9 +377,9 @@ function Creation({ code, jeu }) {
       <label style="display:flex;flex-direction:column;gap:6px"><span class="etiq">TON ENSEIGNE</span>
         <span class="enseigne-champ"><input type="text" maxlength="30" value=${f.enseigne} onInput=${(ev) => maj("enseigne", ev.target.value)} aria-label="Nom de ton commerce" />
           <button type="button" aria-label="Une idée de nom" onClick=${() => { const l = IDEES[s] || []; maj("enseigne", l[(l.indexOf(f.enseigne) + 1) % l.length] || f.enseigne); }}>💡</button></span></label>
-      <div><div class="etiq" style="margin-bottom:6px">TA GAMME</div>
+      ${Object.keys(est.gammes).length > 1 && html`<div><div class="etiq" style="margin-bottom:6px">TA GAMME</div>
         <div class="gammes">${Object.keys(est.gammes).map((gm) => { const [sym, nom, txt, c] = GAMMES_TXT[gm]; return html`<button type="button" aria-pressed=${f.gamme === gm} onClick=${() => choisirGamme(gm)}>
-          <span class="sym" style=${"color:" + c}>${sym}</span><b>${nom}</b><span>${prixTxt(est.gammes[gm].bande[0])} à ${prixTxt(est.gammes[gm].bande[1])}<br />${txt}</span></button>`; })}</div></div>
+          <span class="sym" style=${"color:" + c}>${sym}</span><b>${nom}</b><span>${prixTxt(est.gammes[gm].bande[0])} à ${prixTxt(est.gammes[gm].bande[1])}<br />${txt}</span></button>`; })}</div></div>`}
       <div class="duo">
         <div class="reglette"><span class="etiq">PRIX · ${est.unite.toUpperCase()}</span>
           <span class="ligne"><button type="button" aria-label="Moins cher" disabled=${f.prix <= g.bande[0]} onClick=${() => pas(-1)}>−</button><b>${prixTxt(f.prix)}</b><button type="button" class="plus" aria-label="Plus cher" disabled=${f.prix >= g.bande[1]} onClick=${() => pas(1)}>+</button></span>
