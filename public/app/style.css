@@ -1084,3 +1084,16 @@ html[data-theme="sombre"] .j-opt.coup-opt { background: #3A1E1A; border-color: #
 .j-replie .badge { background: #C8553D; color: #fff; border-radius: 9px; padding: 1px 7px; font-size: 12px; }
 .j-autres { display: flex; flex-direction: column; gap: 8px; }
 .j-auto.annonce { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* v45 : innovation visible, compteur de décisions, note expliquée, bas de liste dégagé */
+.carte-moment.innovation .bandeau-carte { background: #6D597A; }
+.j-max.on { background: var(--nuit); color: #fff; border-radius: 99px; padding: 1px 8px; }
+.j-note-bouge { background: var(--carte); border: 1px solid var(--trait); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
+.j-note-bouge .h { display: flex; gap: 10px; align-items: baseline; }
+.j-note-bouge .h b { flex: 1; }
+.j-note-bouge ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.j-note-bouge li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--gris, #6b6458); }
+.j-note-bouge .pos { color: var(--vert); } .j-note-bouge .neg { color: var(--rouge); }
+.j-note-bouge li.pos b { color: var(--vert); } .j-note-bouge li.neg b { color: var(--rouge); }
+.j-contenu { padding-bottom: 56px; }
+.panneau { padding-bottom: 56px; }

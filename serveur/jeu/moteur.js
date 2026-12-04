@@ -55,7 +55,7 @@ function creerPartie(graine, joueurs, options = {}) {
       id: j.id, nom: j.nom, bot: !!j.bot, profil: p.id,
       treso, dette: 0, pretMax: arrondi(treso * plafondPret(etat, p), 1000),
       secteur: null, local: null, gamme: null, prix: null, salaries: 0,
-      note: D.REGLAGES.noteDepart, renov: 0, innovations: [], faillites: 0, equipe: [], momentsVus: [], coupsTentes: 0,
+      note: noteRef(etat), renov: 0, innovations: [], faillites: 0, equipe: [], momentsVus: [], coupsTentes: 0,
       caCumule: 0, resultats: [], pretsAccordes: 0, enseigne: null,
     };
   });
@@ -166,6 +166,10 @@ const maxSalaries = (j) => Math.max(1, Math.min(50, Math.ceil(j.local.m2 * D.SEC
 // ================= Calcul d'une année =================
 // Bêta 2 : salle « serrée » au-delà de 85 %, et écart entre haute et basse saison selon le tourisme du quartier
 const SERRE = .85;
+// note de départ (et note « normale » pour la demande) : 3,5 en bêta 2, sous le seuil de Bonne adresse
+const noteRef = (etat) => etat.version >= 2 ? B2.B2.noteDepart : D.REGLAGES.noteDepart;
+// prix le plus haut permis : en bêta 2, on peut dépasser la gamme de 20 % (la note en pâtit)
+const prixHaut = (etat, s, gamme) => { const b = s.bandes[gamme]; if (etat.version < 2) return b[1]; const pas = b[1] - b[0] > 40 ? 5 : b[1] - b[0] > 10 ? 1 : .5; return Math.round(b[1] * B2.B2.prixAuDela / pas) * pas; };
 const saisonDe = (lieu) => borne(.12 + (lieu.touristes - 1) * .4, .08, .3);
 
 // Demande, capacité et ventes d'un joueur pour des réglages donnés (sans hasard : sert aussi aux estimations affichées).
@@ -198,7 +202,7 @@ function estimer(etat, j, r = {}, mods = {}) {
     s.base, Math.pow(lieu.affluence, .7), touristes, ctx.gouts[j.secteur] || 1, etat.tendances[j.secteur] || 1,
     regle.affluence, (regle.secteurs || {})[j.secteur], climat.affluence, (climat.secteurs || {})[j.secteur],
     gammeMult, part, concurrence, l.passageMult || [.8, 1, 1.2][l.passage - 1], l.case !== undefined ? Q.voisinage(etat, l.case, j.secteur, j.id) : 1, atout && (!atout.pour || atout.pour.includes(j.secteur)) && atout.clients || 1, defaut && defaut.clients || 1,
-    Math.pow(j.note / D.REGLAGES.noteDepart, 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1, B2.B2.bonusNiveau[niv], j.commJusqua && an <= j.commJusqua ? 1.1 : 1,
+    Math.pow(j.note / noteRef(etat), 1.5), Math.pow(1.04, j.renov), marketing, mods.clients, j.bonusClients || 1, B2.B2.bonusNiveau[niv], j.commJusqua && an <= j.commJusqua ? 1.1 : 1,
   );
   for (const i of j.innovations) if (i.reussie && i.clients) demande *= i.clients;
   if (an === 1) demande *= s.demarrage; else if (an === 2 && s.demarrage < 1) demande *= (1 + s.demarrage) / 2;
@@ -245,11 +249,14 @@ function jouerExercice(etat, decisions = {}) {
     const hj = flux(etat.graine, "exercice", an, "joueur", id);
     const mods = { ...(d.mods || {}) };
     let cout = mods.cout || 0, extra = mods.extra || 0;
+    // bêta 2 : les améliorations s'amortissent (1/5 de leur prix par an)
+    const amort = B2.amortissementDe(j, an); cout += amort;
 
     // réglages de l'année
     if (d.gamme && d.gamme !== j.gamme) { cout += D.REGLAGES.changementGamme; j.gamme = d.gamme; }
     const bande = s.bandes[j.gamme];
-    if (d.prix !== undefined) j.prix = borne(d.prix, bande[0], bande[1]); else j.prix = borne(j.prix, bande[0], bande[1]);
+    const haut = prixHaut(etat, s, j.gamme);
+    if (d.prix !== undefined) j.prix = borne(d.prix, bande[0], haut); else j.prix = borne(j.prix, bande[0], haut);
     if (d.salaries !== undefined) {
       const n = borne(Math.round(d.salaries), 0, maxSalaries(j));
       if (n < j.salaries) cout += (j.salaries - n) * D.REGLAGES.indemnite;
@@ -305,13 +312,23 @@ function jouerExercice(etat, decisions = {}) {
 
     // note des clients
     const refuses = e.refuses !== undefined ? e.refuses : Math.max(0, e.demande - e.capacite), tauxRefus = e.demande > 0 ? refuses / e.demande : 0;
-    let dn = (action.note || 0) + (mods.note || 0) + (prof.qualite || 0) + (j.gamme === "premium" ? .05 : 0) + (regle.qualite ? (j.gamme === "premium" ? .05 : -.03) : 0);
-    if (tauxRefus > .1) dn -= .15 * Math.min(1, tauxRefus * 2);
-    if (j.prix > e.ref * 1.15) dn -= .08;
-    if (e.remplissage < .5) dn += .03; // service aux petits soins quand c'est calme
-    if (e.occPic !== undefined) dn -= Math.max(0, e.occPic - SERRE) * .8; // salle bondée en haute saison : attente, clients moins contents
-    if (an === 1 && atoutDe(j.local) && atoutDe(j.local).note) dn += atoutDe(j.local).note;
+    // chaque cause est gardée pour l'expliquer dans le bilan
+    const causes = [];
+    const cause = (txt, v) => { if (Math.abs(v) >= .005) causes.push({ txt, v }); return v; };
+    let dn = cause("événements et choix de l'année", (action.note || 0) + (mods.note || 0)) + cause("ton profil", prof.qualite || 0)
+      + cause("ta gamme", (j.gamme === "premium" ? .05 : 0) + (regle.qualite ? (j.gamme === "premium" ? .05 : -.03) : 0));
+    if (tauxRefus > .1) dn += cause("clients refusés (file d'attente)", -.15 * Math.min(1, tauxRefus * 2));
+    if (j.prix > bande[1]) dn += cause("prix au-dessus de ta gamme", -.2 * Math.min(1, (j.prix / bande[1] - 1) / (B2.B2.prixAuDela - 1)));
+    else if (j.prix > e.ref * 1.15) dn += cause("prix jugés élevés", -.08);
+    if (e.remplissage < .5) dn += cause("service aux petits soins (salle calme)", .03);
+    if (e.occPic !== undefined) dn += cause("salle trop serrée en haute saison", -Math.max(0, e.occPic - SERRE) * .8);
+    if (an === 1 && atoutDe(j.local) && atoutDe(j.local).note) dn += cause("l'atout de ton local", atoutDe(j.local).note);
+    const noteAvant = j.note;
     j.note = borne(j.note + dn + hj.normal(0, .05), 1, 5);
+    // les améliorations de note (rénovation, formation…) sont appliquées avant l'année : on les rappelle aussi
+    const bonusAm = j.noteAmeliorations || 0;
+    if (bonusAm) { causes.push({ txt: "tes améliorations", v: bonusAm }); j.noteAmeliorations = 0; }
+    causes.sort((x, y) => Math.abs(y.v) - Math.abs(x.v));
 
     // faillite : au-delà du découvert autorisé, on repart petit, sans être éliminé
     let faillite = false;
@@ -328,7 +345,7 @@ function jouerExercice(etat, decisions = {}) {
     bilans[id] = {
       clients: Math.round(e.clients), refuses: Math.round(refuses), remplissage: e.remplissage,
       ca: Math.round(caTotal + extra), achats: Math.round(achats + bt.total.achats), salaires: Math.round(salaires + bt.total.salaires), loyer: Math.round(loyer + bt.total.loyer),
-      fixe: Math.round(fixe + bt.total.fixe), boutiques: bt.detail, niveau: B2.niveauDe(j), caPrincipale: Math.round(e.ca), autres: Math.round(cout), interets: Math.round(interets), impot: Math.round(impot), agios: Math.round(agios),
+      fixe: Math.round(fixe + bt.total.fixe), boutiques: bt.detail, amort: Math.round(amort), noteAvant: Math.round((noteAvant - bonusAm) * 10) / 10, noteCauses: causes.slice(0, 3).map((c) => ({ txt: c.txt, v: Math.round(c.v * 100) / 100 })), niveau: B2.niveauDe(j), caPrincipale: Math.round(e.ca), autres: Math.round(cout), interets: Math.round(interets), impot: Math.round(impot), agios: Math.round(agios),
       resultat: Math.round(resultat), treso: Math.round(j.treso), dette: Math.round(j.dette), note: Math.round(j.note * 10) / 10, faillite, emprunt,
     };
   }
@@ -374,6 +391,6 @@ const RUES = {
 };
 
 module.exports = {
-  RUES, SERRE, saisonDe, creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
+  RUES, SERRE, saisonDe, noteRef, prixHaut, creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
   classer, score, tresoNette, compatible, maxSalaries, profilDe, tauxDe, tauxBanque, chanceEmprunt, ATOUTS, DEFAUTS,
 };

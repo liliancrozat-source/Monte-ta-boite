@@ -146,11 +146,13 @@ function nettoyerDecisions(etat, id, x) {
   if (isFinite(+x.tauxDemande) && x.tauxDemande !== null && x.tauxDemande !== undefined) r.tauxDemande = +x.tauxDemande;
   if (Number.isInteger(x.demenage) && prep.offres[x.demenage]) r.demenage = x.demenage;
   // bêta 2 : jusqu'à 2 décisions parmi action, amélioration et local
-  if (x.amelioration && (prep.ameliorations || []).some((a) => a.id === x.amelioration)) r.amelioration = x.amelioration;
+  const ams = [].concat(x.ameliorations || [], x.amelioration || []).filter((a, i, l) => typeof a === "string" && l.indexOf(a) === i && (prep.ameliorations || []).some((o) => o.id === a));
+  if (ams.length) r.ameliorations = ams.slice(0, 2);
   if (x.local && Number.isInteger(x.local.local) && ["agrandir", "boutique"].includes(x.local.usage)) r.local = { local: x.local.local, usage: x.local.usage, max: Math.max(0, +x.local.max || 0) };
   if (etat.version >= 2) {
-    const n = (r.action && r.action !== "rien" ? 1 : 0) + (r.amelioration ? 1 : 0) + (r.local ? 1 : 0);
-    if (n > 2) { r.action = "rien"; }
+    // au-delà de 2, on retire d'abord l'action, puis les améliorations en trop
+    if ((r.action !== "rien" ? 1 : 0) + (r.ameliorations || []).length + (r.local ? 1 : 0) > 2) r.action = "rien";
+    if (r.ameliorations && r.ameliorations.length + (r.local ? 1 : 0) > 2) r.ameliorations = r.ameliorations.slice(0, 2 - (r.local ? 1 : 0));
   }
   if (x.innovation && prep.innovations.some((i) => i.id === x.innovation)) r.innovation = x.innovation;
   if (etat.options.coups && x.coup && C.COUPS[x.coup.type] && etat.joueurs[x.coup.cible] && x.coup.cible !== id) r.coup = { type: x.coup.type, cible: x.coup.cible };
@@ -476,7 +478,12 @@ function vue(etat, id, now) {
     v.file = d.file; v.perdants = d.perdants; v.auto = (d.auto || []).includes(id);
   }
   if (d.enchere || d.derniereEnchere) { const e = d.enchere || d.derniereEnchere; v.enchere = { annee: !!e.annee, fiche: e.fiche || null, local: e.local, part: e.part, actifs: e.actifs, prix: e.prix, pas: e.pas, leader: e.leader, fin: e.fin, journal: e.journal.slice(-6), finie: !d.enchere, plafond: Math.round(j.treso + j.pretMax), treso: Math.round(j.treso) }; }
-  if (etat.quartier && d.phase !== "secteur") v.quartier = Q.vueQuartier(etat);
+  if (etat.quartier && d.phase !== "secteur") {
+    v.quartier = Q.vueQuartier(etat);
+    // avant la révélation, le plan ne dit pas quel commerce ouvrent les rivaux
+    if (!revele) for (const k of v.quartier.cases) if (k.joueur !== undefined && k.joueur !== id) k.secteur = null;
+    v.bonusNiveau = B2.B2.bonusNiveau;
+  }
   if (etat.version >= 2) { v.moi.niveau = B2.niveauDe(j); v.moi.nbAmeliorations = j.nbAmeliorations || 0; v.moi.ameliorations = j.ameliorations || []; v.moi.valeur = B2.valeurEntreprise(j); }
   if (d.phase === "creation" || d.phase === "annee") v.estimations = estimations(etat, j);
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
@@ -495,7 +502,7 @@ function changementsQuartier(etat, id) {
   if (h && p) for (const k of Object.keys(etat.joueurs)) {
     const n = h.bilans[k] && h.bilans[k].niveau, n0 = p.bilans[k] && p.bilans[k].niveau;
     const c = etat.joueurs[k].local && etat.joueurs[k].local.case;
-    if (n && n0 && n > n0 && c !== undefined) l.push({ case: c, titre: `${nom(k)} ${k === id ? "deviens" : "devient"} ${NOMS_NIVEAUX[n]}`, detail: n === 3 ? "+20 % de passage" : "+10 % de passage" });
+    if (n && n0 && n > n0 && c !== undefined) l.push({ case: c, titre: `${nom(k)} ${k === id ? "deviens" : "devient"} ${NOMS_NIVEAUX[n]}`, detail: "+" + Math.round((B2.B2.bonusNiveau[n] - 1) * 100) + " % de passage" });
   }
   const prep = etat.preparation;
   if (prep && prep.libere !== null && prep.libere !== undefined) { const k = etat.quartier.cases[prep.libere]; l.push({ case: k.id, titre: "Un local est à vendre", detail: `${k.rue} · ouvert à tous, cette année seulement` }); }
@@ -522,13 +529,15 @@ function estimations(etat, j) {
     // Étude de marché imprécise : une fourchette, décalée d'une erreur secrète (son milieu ne donne pas la vraie demande).
     // Plus précise une fois qu'on a vécu une année dans le quartier, et pour l'enfant du quartier.
     const largeur = precis ? .08 : connu ? .18 : .25, erreur = flux(etat.graine, "etude", etat.annee, j.id, g).entre(-1, 1) * largeur * .6;
-    for (let prix = b[0]; prix <= b[1] + 1e-9; prix += pas) {
+    // une fois ouvert, on peut monter jusqu'à 20 % au-dessus de la gamme (la note en pâtit)
+    const haut = etat.annee >= 1 ? M.prixHaut(etat, s, g) : b[1];
+    for (let prix = b[0]; prix <= haut + 1e-9; prix += pas) {
       const d = M.estimer(etat, j, { gamme: g, prix, salaries: 999 }).demande * (1 + erreur);
       points.push({ prix: Math.round(prix * 100) / 100, min: Math.round(d * (1 - largeur)), max: Math.round(d * (1 + largeur)) });
     }
     const parSalarie = M.estimer(etat, j, { gamme: g, salaries: 1 }).capacite;
     const local = M.estimer(etat, j, { gamme: g, salaries: 999 }).capacite;
-    res[g] = { bande: b, pas, points, parSalarie: Math.round(parSalarie * 10) / 10, capaciteLocal: Math.round(local) };
+    res[g] = { bande: b, haut, pas, points, parSalarie: Math.round(parSalarie * 10) / 10, capaciteLocal: Math.round(local) };
   }
   return { gammes: res, saison: etat.version >= 2 ? M.saisonDe(D.LIEUX[etat.contexte.lieu]) : 0, serre: etat.version >= 2 ? M.SERRE : 0, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite, clients: s.mensuel ? "abonnés" : "clients/jour", precision: precis ? "précise" : connu ? "affinée" : "approximative" };
 }

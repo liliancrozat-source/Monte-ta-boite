@@ -7,6 +7,7 @@ import { jouer, changerAmbiance, lireReglages, couperTout } from "../son.js";
 import { EcranAnnee, EcranBilan, EcranFin } from "./jeu-annee.js";
 import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe, RueEnchere } from "./vitrine.js";
 import { Plan } from "./plan.js";
+import { dejaVu, marquerVu } from "../vus.js";
 
 export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR").format(Math.abs(Math.round(n))).replace(/\s/g, " ") + " €";
 export const COUL = ["#7B4FC0", "#C8553D", "#2A9D8F", "#E09F3E", "#3D5A80", "#D4568C"];
@@ -148,13 +149,12 @@ export const OBJECTIFS = {
   valeur: ["Valoir le plus cher", () => "Ta trésorerie nette, plus 3 fois ton dernier résultat, plus ce que valent tes boutiques"],
 };
 export const objectif = (jeu) => { const o = OBJECTIFS[jeu.contexte.victoire.id] || [jeu.contexte.victoire.nom, () => jeu.contexte.victoire.desc]; return [o[0], o[1](jeu.duree)]; };
-const departsVus = new Set();
 function Contexte({ code, jeu, suite }) {
   const c = jeu.contexte, m = jeu.moi;
   // Les tirages se dévoilent un par un (moins de 5 s) ; un tap montre tout. Une seule fois par partie.
-  const [vu, setVu] = useState(() => departsVus.has(code) ? 9 : 0);
+  const [vu, setVu] = useState(() => dejaVu("contexte:" + code) ? 9 : 0);
   useEffect(() => {
-    if (vu >= 6) { departsVus.add(code); return; }
+    if (vu >= 6) { marquerVu("contexte:" + code); return; }
     const t = setTimeout(() => { setVu(vu + 1); jouer("tic"); }, vu === 0 ? 350 : 700);
     return () => clearTimeout(t);
   }, [vu]);
@@ -174,7 +174,7 @@ function Contexte({ code, jeu, suite }) {
         <div><small style="color:#A86A00">CLIMAT</small><b>${c.climat.nom}</b><span>${c.climat.desc}</span></div></div>
       <div class=${"carte-profil " + cl(3)}><${Portrait} />
         <div style="flex:1;min-width:0"><small>TON PROFIL</small><b>${m.profil.nom}</b><span>${m.profil.force}. ${m.profil.faiblesse}</span></div></div>
-      <div class=${"ligne-treso " + cl(4)}><${Coffre} /><span>Tu démarres avec <b>${euros(m.treso)}</b>${m.treso !== c.budget.montant ? html` (les autres : ${euros(c.budget.montant)})` : ""} · ${c.banque.nom} prête jusqu'à ${euros(m.pretMax)} à ${taux} %</span></div>
+      <div class=${"ligne-treso " + cl(4)}><${Coffre} /><span>Tu démarres avec <b>${euros(m.treso)}</b>${m.treso !== c.budget.montant ? html` (les autres : ${euros(c.budget.montant)})` : ""} · ta banque (${c.banque.nom}) te prête jusqu'à ${euros(m.pretMax)} à ${taux} %</span></div>
       <div class=${"noms " + cl(5)}>${jeu.joueurs.map((j) => html`<span style=${"background:" + COUL[+j.id % COUL.length]}>${j.id === m.id ? "Toi" : j.nom}${j.bot ? " · bot" : ""}</span>`)}</div>
       ${vu < 6 && html`<button type="button" class="passer" onClick=${(e) => { e.stopPropagation(); setVu(9); }}>Tout voir</button>`}
     </main>
@@ -350,7 +350,7 @@ function Revelation({ code, jeu }) {
 }
 
 // ---------------- Création du commerce ----------------
-const NOMS_GAMMES = { entree: "Entrée de gamme", milieu: "Milieu de gamme", premium: "Premium" };
+const NOMS_GAMMES = { entree: "Petit prix", milieu: "Classique", premium: "Chic" };
 export function estimer(est, gamme, prix, salaries) {
   const g = est.gammes[gamme];
   let p = g.points[0];

@@ -11,7 +11,8 @@ const B2 = require("./beta2");
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 const arrondi = (x, pas) => Math.round(x / pas) * pas;
 const euros = C.euros;
-const contexteJoueur = (etat, j, an) => ({ etat, j, s: D.SECTEURS[j.secteur], an, dernier: dernierBilan(etat, j.id) });
+const premierDe = (etat) => { const h = etat.historique.at(-1); return h && h.classement ? h.classement[0] : null; };
+const contexteJoueur = (etat, j, an) => ({ etat, j, s: D.SECTEURS[j.secteur], an, dernier: dernierBilan(etat, j.id), premier: premierDe(etat) === j.id });
 const dernierBilan = (etat, id) => { const h = etat.historique.at(-1); return h ? h.bilans[id] : null; };
 // les clés qui commencent par « _ » sont secrètes : jamais envoyées au joueur avant la révélation
 const public_ = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("_")));
@@ -65,9 +66,11 @@ function preparerExercice(etat) {
     if (j.climFragile) { if (h.proba(.4)) pool = [["clim", C.MOMENTS.clim]]; else j.climFragile = false; }
     if (etat.version >= 2 && an === etat.duree && an >= 3) pool = [["repreneur", C.MOMENTS.repreneur]];
     if (!pool.length) pool = [["tournage", C.MOMENTS.tournage], ["commande", C.MOMENTS.commande]];
-    const total = pool.reduce((a, [, m]) => a + (m.poids || 1), 0);
+    // le 1er attire les contrôles : la rumeur URSSAF tombe plus souvent sur lui
+    const poids = (e) => (e[1].poids ?? 1) * (e[0] === "urssaf" && ctx.premier && etat.version >= 2 ? 3 : 1);
+    const total = pool.reduce((a, e) => a + poids(e), 0);
     let x = h.nombre() * total, choisi = pool[0];
-    for (const e of pool) { x -= e[1].poids || 1; if (x < 0) { choisi = e; break; } }
+    for (const e of pool) { x -= poids(e); if (x < 0) { choisi = e; break; } }
     const [mid, m] = choisi;
     const p = m.preparer(h, ctx);
     const hd = flux(etat.graine, "defi", an, j.id);
@@ -81,8 +84,8 @@ function preparerExercice(etat) {
       defi: avecDefi ? { id: defi.id, cible: cibleDefi, nom: defi.nom ? defi.nom(ctx, cibleDefi) : undefined } : null,
       offres: etat.version >= 2 ? [] : offresLocaux(etat, j, h),
       // bêta 2 : on écarte les actions qui font doublon avec les améliorations
-      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)).filter((k) => etat.version < 2 || !["formation", "renov", "fidelite", "enseigne", "terrasse"].includes(k)).slice(0, etat.version >= 2 ? 1 : 9),
-      ameliorations: etat.version >= 2 && an >= 2 ? B2.ameliorationsProposees(etat, j, an) : [],
+      actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)).filter((k) => etat.version < 2 || !["formation", "renov", "fidelite", "enseigne", "terrasse"].includes(k) && !(an === etat.duree && k === "apprenti")).slice(0, etat.version >= 2 ? 1 : 9),
+      ameliorations: etat.version >= 2 ? B2.ameliorationsProposees(etat, j, an) : [],
       innovations: j.innovationEnCours || !avecInno ? [] : (C.INNOVATIONS[j.secteur] || []).filter((i) => !j.innovations.some((x) => x.id === i[0])).map((i) => ({ id: i[0], nom: i[1], cout: i[2], effet: i[3], risque: i[4] })),
     };
     j.actionsVues = { ...(j.actionsVues || {}), [an]: prep.joueurs[j.id].actions }; // pour les stats : actions proposées, prises ou non
@@ -127,7 +130,7 @@ function vueJoueur(etat, id) {
     evenement: prep.evenement === "tout" ? null : prep.evenement,
     ameliorations: pj.ameliorations || [],
     niveau: B2.niveauDe(j), progresNiveau: B2.conditionsNiveau(j, dernierBilan(etat, id)),
-    aVendre: etat.version >= 2 && prep.an >= 2 ? B2.offresLocaux(etat).length : 0,
+    aVendre: etat.version >= 2 && prep.an >= 2 && prep.an < etat.duree ? B2.offresLocaux(etat).length : 0,
     locaux: etat.version >= 2 && prep.an >= 2 ? B2.offresLocaux(etat).map((o) => ({ ...o, usages: B2.usagesPossibles(etat, j, o) })).filter((o) => o.usages.length) : [],
     boutiques: (j.boutiques || []).map((b) => ({ case: b.case, rue: b.local.rue, m2: b.local.m2, age: b.age, dernier: b.dernier || null })),
     libere: prep.libere,
@@ -199,8 +202,12 @@ function resoudreExercice(etat, decisions = {}) {
       rev.prive[id].push({ type: "moment", titre: pm.p.titre, choix: v, verdict: r.titre, ok: r.ok, texte: r.texte });
     }
     // amélioration (bêta 2) : payée et appliquée tout de suite, elle compte pour le niveau
-    const am = d.amelioration && (prep.joueurs[id].ameliorations || []).find((x) => x.id === d.amelioration);
-    if (am) { ajouter(id, { cout: am.cout }); ajouter(id, B2.appliquerAmelioration(j, am.id, an)); rev.prive[id].push({ type: "amelioration", titre: am.nom, ok: true, texte: am.txt }); }
+    for (const aid of d.ameliorations || []) {
+      const am = (prep.joueurs[id].ameliorations || []).find((x) => x.id === aid);
+      if (!am) continue;
+      B2.investir(j, am.cout, an, am.nom); ajouter(id, B2.appliquerAmelioration(j, am.id, an));
+      rev.prive[id].push({ type: "amelioration", titre: am.nom, ok: true, texte: am.txt });
+    }
     if (j.achatsSuivant) { j.achatsReport = j.achatsSuivant; j.achatsSuivant = null; }
     // innovation : verdict de celle lancée l'an dernier, puis lancement éventuel
     if (j.innovationEnCours) {
@@ -267,16 +274,19 @@ function resoudreExercice(etat, decisions = {}) {
         continue;
       }
       j.coupsReussis = (j.coupsReussis || 0) + 1;
-      if (c.type === "avis") ajouter(c.cible, { note: -.25, clients: .95 });
-      if (c.type === "signalement") ajouter(c.cible, { cout: arrondi(12000 * Math.max(.5, ((dernierBilan(etat, c.cible) || {}).ca || 400000) / 500000), 1000), ca: .96 });
+      // bêta 2 : un coup contre le 1er frappe 1,5 fois plus fort (frein au leader qui s'envole)
+      const fort = etat.version >= 2 && premierDe(etat) === c.cible ? 1.5 : 1;
+      let degats = "";
+      if (c.type === "avis") { ajouter(c.cible, { note: -.25 * fort, clients: 1 - .05 * fort }); degats = `sa note −${String(.25 * fort).replace(".", ",")} et ${Math.round(5 * fort)} % de clients en moins`; }
+      if (c.type === "signalement") { const amende = arrondi(12000 * fort * Math.max(.5, ((dernierBilan(etat, c.cible) || {}).ca || 400000) / 500000), 1000); ajouter(c.cible, { cout: amende, ca: 1 - .04 * fort }); degats = `${euros(amende)} d'amende et ${Math.round(4 * fort)} % de ventes en moins`; }
       if (c.type === "debauchage" && cible.equipe.length > 1) {
         const parti = cible.equipe.pop(); cible.salaries = Math.max(0, cible.salaries - 1);
-        ajouter(c.cible, { capacite: .95, cout: 4000 });
+        ajouter(c.cible, { capacite: 1 - .05 * fort, cout: 4000 }); degats = `un salarié en moins et ${Math.round(5 * fort)} % de capacité perdue`;
         if (j.salaries < M.maxSalaries(j)) { j.salaries += 1; j.equipe.push({ ...parti, neuf: true }); }
         const dc = coreDec[c.cible]; if (dc.salaries !== undefined) dc.salaries = Math.min(dc.salaries, cible.salaries);
       }
-      rev.publiques.push({ type: "coup", coup: K.nom, cible: c.cible, auteur: null, demasque: false, risque });
-      rev.prive[id].push({ type: "coup", titre: K.nom, verdict: "Pas démasqué", ok: true });
+      rev.publiques.push({ type: "coup", coup: K.nom, cible: c.cible, auteur: null, demasque: false, risque, degats, fort: fort > 1 });
+      rev.prive[id].push({ type: "coup", titre: K.nom, verdict: "Pas démasqué", ok: true, texte: degats ? `Effet : ${degats}${fort > 1 ? " (renforcé : c'était le 1er)" : ""}.` : "Il n'avait qu'un salarié : rien à débaucher." });
     }
   }
 

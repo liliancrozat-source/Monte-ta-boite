@@ -6,7 +6,7 @@ import { Glyphe, murDe } from "./vitrine.js";
 
 const ENCRE = "#1E1B2E", OR = "#F2B134", BRIQUE = "#C8553D";
 const GENS = ["#E07A5F", "#3D5A80", "#81B29A", "#6D597A", "#F2B134", "#2A9D8F", "#B5835A"];
-export const NIVEAUX = { 1: ["Petit commerce", "le départ"], 2: ["Bonne adresse", "+10 % de passage"], 3: ["Institution", "+20 % de passage"] };
+export const NIVEAUX = { 1: ["Petit commerce", "le départ"], 2: ["Bonne adresse", "+6 % de passage"], 3: ["Institution", "+12 % de passage"] };
 
 // Une boutique vue de face, posée sur sa ligne de base. Le niveau change la silhouette.
 export function Batisse({ x, base, w, h, niveau = 1, mur, couleur, secteur, gris, glyphe = true }) {
@@ -71,7 +71,7 @@ export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, select
     <${Square} r=${q.square} /><${Metro} r=${q.metro} />
     ${q.cases.map((k) => {
       const touche = onTouche ? () => onTouche(k.id) : undefined, base = k.y, h = k.h;
-      if (k.etat === "joueur") return html`<g onClick=${touche} style=${touche ? "cursor:pointer" : ""}><${Batisse} x=${k.x} base=${base} w=${k.w} h=${h} niveau=${niv(k.joueur)} mur=${murDe(k.secteur)} couleur=${couleur ? couleur(k.joueur) : BRIQUE} secteur=${k.secteur} glyphe=${!k.extension} /></g>`;
+      if (k.etat === "joueur") return html`<g onClick=${touche} style=${touche ? "cursor:pointer" : ""}><${Batisse} x=${k.x} base=${base} w=${k.w} h=${h} niveau=${niv(k.joueur)} mur=${murDe(k.secteur)} couleur=${couleur ? couleur(k.joueur) : BRIQUE} secteur=${k.secteur} glyphe=${!k.extension} />${k.terrasse && html`<g aria-label="Terrasse"><path d=${`M${k.x + k.w - 16} ${base - 9} q8 -9 16 0z`} fill="#E09F3E" stroke=${ENCRE} stroke-width="1.1" /><path d=${`M${k.x + k.w - 8} ${base - 9} v9`} stroke=${ENCRE} stroke-width="1.1" /></g>`}</g>`;
       if (k.etat === "commerce") return html`<g onClick=${touche}><${Batisse} x=${k.x} base=${base} w=${k.w} h=${h} niveau=${1} gris />
         ${k.bientot && html`<rect x=${k.x - 3} y=${base - h * .6} width=${k.w + 6} height=${h * .6 + 3} rx="6" fill="none" stroke=${OR} stroke-width="2.5" stroke-dasharray="5 3" /><rect x=${k.x + k.w / 2 - 25} y=${base - h * .6 - 10} width="50" height="14" rx="7" fill=${OR} stroke=${ENCRE} stroke-width="1.2" /><text x=${k.x + k.w / 2} y=${base - h * .6 + 0.5} text-anchor="middle" font-size="8.5" font-weight="800" fill=${ENCRE} font-family="Inter, sans-serif">BIENTÔT</text>`}</g>`;
       const l = libres[k.id], c = l ? l.couleur : "#9C9384";
@@ -93,5 +93,7 @@ export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, select
 }
 
 // La ligne des niveaux, sous la légende du plan
-export const LegendeNiveaux = () => html`<div class="plan-niveaux">${[1, 2, 3].map((n) => html`<span><i class="num-niveau">${n}</i><svg width="18" height="22" viewBox="-6 -26 52 76" aria-hidden="true"><${Batisse} x=${0} base=${46} w=${40} h=${68} niveau=${n} mur="#C8553D" couleur="#B5AC9C" glyphe=${false} /></svg><b>${NIVEAUX[n][0]}</b>${n > 1 ? " " + NIVEAUX[n][1].replace(" de passage", "") : ""}</span>`)}
+// les bonus affichés viennent du serveur (jeu.bonusNiveau), pour ne jamais diverger du calcul
+const bonusTxt = (bonus, n) => bonus && bonus[n] ? "+" + Math.round((bonus[n] - 1) * 100) + " %" : NIVEAUX[n][1].replace(" de passage", "");
+export const LegendeNiveaux = ({ bonus } = {}) => html`<div class="plan-niveaux">${[1, 2, 3].map((n) => html`<span><i class="num-niveau">${n}</i><svg width="18" height="22" viewBox="-6 -26 52 76" aria-hidden="true"><${Batisse} x=${0} base=${46} w=${40} h=${68} niveau=${n} mur="#C8553D" couleur="#B5AC9C" glyphe=${false} /></svg><b>${NIVEAUX[n][0]}</b>${n > 1 ? " " + bonusTxt(bonus, n) : ""}</span>`)}
   <small>% de passage = plus de passants qui entrent chez toi</small></div>`;

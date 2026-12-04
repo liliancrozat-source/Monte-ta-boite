@@ -34,7 +34,7 @@ const MOMENTS = {
         controle: { type: "choix", defaut: "garder", options: [
           { id: "vendre", nom: "Signer maintenant", detail: `${euros(offre)} assurés, quoi qu'il arrive cette année` },
           { id: "negocier", nom: "Faire monter le prix", detail: `55 % de chances qu'il monte à ${euros(offre * 1.15)}, sinon il part et tu gardes ta boîte` },
-          { id: "garder", nom: "Garder ta boîte", detail: "Ta valeur se calcule normalement, sur ton résultat de cette année" }] } };
+          { id: "garder", nom: "Garder ta boîte", detail: `Ta valeur se calcule sur ton résultat de cette année : si elle ressemble à la dernière, ta boîte vaudra environ ${euros(arrondi(base * .85, 1000))} à ${euros(arrondi(base * 1.15, 1000))}, plus ta trésorerie` }] } };
     },
     resoudre: (h, ctx, p, v) => {
       if (v === "vendre") { ctx.j.vente = p.offre; return { mods: {}, ok: true, titre: "Vendu", texte: `Ta boîte est vendue ${euros(p.offre)}.` }; }
@@ -381,10 +381,10 @@ const MOMENTS = {
   },
 
   urssaf: {
-    preparer: (h, ctx) => ({ _controle: h.proba(.5), redressement: arrondi(15000 * echelle(ctx), 500), titre: "Rumeur de contrôle URSSAF",
+    preparer: (h, ctx) => ({ _chance: ctx.premier && ctx.etat.version >= 2 ? .75 : .5, _controle: h.proba(ctx.premier && ctx.etat.version >= 2 ? .75 : .5), redressement: arrondi(15000 * echelle(ctx), 500), titre: "Rumeur de contrôle URSSAF",
       texte: "Plusieurs commerces du quartier ont été contrôlés. Combien tu dépenses chez ton comptable pour être prêt ?",
       controle: { type: "curseur", min: 0, max: 5000, pas: 500, defaut: 0, unite: "€" } }),
-    info: (p, v) => `Une chance sur deux d'être contrôlé. Redressement estimé : ${euros(p.redressement * (1 - v / 5000 * .8))}.`,
+    info: (p, v) => `${p._chance > .5 ? "Tu es 1er : 3 chances sur 4" : "Une chance sur deux"} d'être contrôlé. Redressement estimé : ${euros(p.redressement * (1 - v / 5000 * .8))}.`,
     resoudre: (h, ctx, p, v) => {
       if (!p._controle) return { mods: { cout: v }, ok: v === 0, titre: "Pas de contrôle", texte: v ? `${euros(v)} de précautions pour rien… cette fois.` : "Ouf." };
       const r = p.redressement * (1 - v / 5000 * .8);
@@ -516,7 +516,7 @@ const AFFAIRES = {
     preparer: (h, ctxs) => {
       const secteur = h.choisir(ctxs.map((c) => c.j.secteur));
       const valeurs = ctxs.map((c) => arrondi((c.dernier ? c.dernier.ca : 300000) * (c.j.secteur === secteur ? .25 : .07), 1000));
-      return { secteur, valeurs, texte: `Un ${D.SECTEURS[secteur].nom.toLowerCase()} du quartier ferme et vend sa clientèle. Offres sous enveloppe, le plus offrant l'emporte. Sa clientèle vaut bien plus pour quelqu'un du même secteur.`,
+      return { secteur, valeurs, texte: `${/^(boutique|salle|boîte|boulangerie|location|micro)/i.test(D.SECTEURS[secteur].nom) ? "Une" : "Un"} ${D.SECTEURS[secteur].nom.toLowerCase()} du quartier ferme et vend sa clientèle. Offres sous enveloppe, le plus offrant l'emporte. Sa clientèle vaut bien plus pour quelqu'un du même secteur.`,
         controles: ctxs.map((c, i) => ({ type: "curseur", min: 0, max: valeurs[i] * 2, pas: 1000, defaut: 0, unite: "€", aide: `Pour toi, sa clientèle vaut environ ${euros(valeurs[i])} sur la suite de la partie.` })) };
     },
     gain: (p, v, i) => { const max = Math.max(...v); return max > 0 && v.indexOf(max) === i ? p.valeurs[i] - v[i] : 0; },

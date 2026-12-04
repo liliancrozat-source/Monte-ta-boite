@@ -18,7 +18,7 @@ function partie(graine, n) {
 }
 
 const S = { parties: 0, evenements: [], types: {}, boutiques: [], agrandis: [], niveaux: { 1: 0, 2: 0, 3: 0 }, encheres: 0, disputees: 0, liberes: [],
-  faillites: 0, joueurs: 0, ecart: [], leaderAn2: 0, gagnantStrat: { expansion: 0, sans: 0 }, strat: { expansion: 0, sans: 0 }, valeurs: [], parNiveau: { 1: [], 2: [], 3: [] }, renta: [] };
+  faillites: 0, joueurs: 0, secteurs: {}, niv2An: [], ecart: [], leaderAn2: 0, gagnantStrat: { expansion: 0, sans: 0 }, strat: { expansion: 0, sans: 0 }, valeurs: [], parNiveau: { 1: [], 2: [], 3: [] }, renta: [] };
 for (const n of [2, 3, 4, 5, 6]) for (let g = 0; g < N; g++) {
   const e = partie(`b2-${DUREE}-${n}-${g}`, n);
   if (e.deroule.phase !== "fin") { console.log("partie bloquée", n, g); continue; }
@@ -34,6 +34,8 @@ for (const n of [2, 3, 4, 5, 6]) for (let g = 0; g < N; g++) {
   if (hist[1] && hist[1].classement[0] === fin[0]) S.leaderAn2++;
   for (const j of Object.values(e.joueurs)) {
     S.joueurs++; S.faillites += j.faillites > 0 ? 1 : 0;
+    const sx = S.secteurs[j.secteur] = S.secteurs[j.secteur] || { n: 0, g: 0, f: 0 }; sx.n++; if (j === gagnant) sx.g++; if (j.faillites) sx.f++;
+    const an2 = hist.findIndex((x) => x.bilans[j.id] && x.bilans[j.id].niveau >= 2); if (an2 >= 0) S.niv2An.push(an2 + 1);
     const nb = (j.boutiques || []).length, ag = (j.agrandissements || []).length;
     S.boutiques.push(nb); S.agrandis.push(ag);
     const niv = B2.niveauDe(j); S.niveaux[niv]++;
@@ -50,6 +52,8 @@ console.log(`2es boutiques : ${pc(S.boutiques.filter((x) => x > 0).length / S.jo
 console.log(`Résultat annuel médian d'une 2e boutique (après sa 1re année) : ${Math.round(med(S.renta) / 1000)} k€ · en perte : ${pc(S.renta.filter((x) => x < 0).length / Math.max(1, S.renta.length))}`);
 console.log(`Niveau final : 1 → ${pc(S.niveaux[1] / S.joueurs)} · 2 → ${pc(S.niveaux[2] / S.joueurs)} · 3 → ${pc(S.niveaux[3] / S.joueurs)}`);
 console.log(`Valeur médiane par niveau final : ${[1, 2, 3].map((k) => k + " → " + Math.round(med(S.parNiveau[k]) / 1000) + " k€").join(" · ")}`);
+console.log(`Niveau 2 atteint en année : ${[1, 2, 3, 4, 5].map((a) => a + " → " + S.niv2An.filter((x) => x === a).length).join(" · ")}`);
+console.log(`Par secteur (victoires pour ${pc(S.parties / S.joueurs)} attendu, faillites) : ${Object.entries(S.secteurs).sort((a, b) => b[1].g / b[1].n - a[1].g / a[1].n).map(([k, x]) => `${k} ${pc(x.g / x.n)}/${pc(x.f / x.n)} (${x.n})`).join(" · ")}`);
 console.log(`Faillites : ${pc(S.faillites / S.joueurs)} des joueurs`);
 console.log(`Victoires : joueurs qui se sont étendus ${pc(S.gagnantStrat.expansion / Math.max(1, S.strat.expansion))} (part attendue ≈ ${pc(S.parties / S.joueurs)}) · sans expansion ${pc(S.gagnantStrat.sans / Math.max(1, S.strat.sans))}`);
 console.log(`Effet boule de neige : le 1er après l'année 2 gagne ${pc(S.leaderAn2 / S.parties)} des parties · écart médian 1er-dernier ${pc(med(S.ecart))} de la valeur du 1er`);

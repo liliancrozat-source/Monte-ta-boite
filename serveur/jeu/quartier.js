@@ -125,10 +125,13 @@ function locauxLibres(etat, h) {
     let defaut = h.proba(.5) ? h.choisir(M.DEFAUTS.filter((d) => d.id !== "cour")).id : null;
     if (atout === "cuisine" && defaut === "pascuisine") defaut = "travaux";
     const loyerMois = arrondi(m2 * lieu.loyer * (regle.effets.loyer || 1) * (0.8 + (k.passageMult - 0.83) * 1.5), 50);
-    const score = k.passageMult * 8 + (atout ? 1.5 : 0) - (defaut ? 1.5 : 0) + m2 / 50;
+    const score = k.passageMult * 8 + (atout ? 1 : 0) - (defaut ? 1 : 0) + m2 / 50;
     return { id: k.id, case: k.id, rue: k.rue, m2, passage: k.passage, passageMult: k.passageMult, pres: k.pres, atout, defaut, loyerMois, score };
   });
-  L.slice().sort((a, b) => a.score - b.score).forEach((l, rang) => { l.pdp = Math.max(3000, arrondi(etat.contexte.budget * (.08 + rang * .07 * 9 / Math.max(9, L.length)), 1000)); });
+  // le prix suit la valeur du local (passage, surface, atout ou défaut), à proportion et non au rang :
+  // deux locaux proches coûtent à peu près pareil, un bien meilleur coûte nettement plus
+  const smin = Math.min(...L.map((l) => l.score)), smax = Math.max(...L.map((l) => l.score));
+  for (const l of L) l.pdp = Math.max(3000, arrondi(etat.contexte.budget * (.08 + .56 * (l.score - smin) / Math.max(1e-6, smax - smin)), 1000));
   return L;
 }
 
@@ -168,7 +171,7 @@ function boutiquesDe(j) {
 function vueQuartier(etat) {
   const q = etat.quartier; if (!q) return null;
   const proprio = {};
-  for (const j of Object.values(etat.joueurs)) for (const b of boutiquesDe(j)) proprio[b.case] = { joueur: j.id, secteur: j.secteur, extension: !!b.extension, principale: !!b.principale };
+  for (const j of Object.values(etat.joueurs)) for (const b of boutiquesDe(j)) proprio[b.case] = { joueur: j.id, secteur: j.secteur, extension: !!b.extension, principale: !!b.principale, terrasse: !!b.principale && (j.ameliorations || []).includes("terrasse") || undefined };
   return {
     modele: q.modele, rx: q.rx, ry: q.ry, largeur: q.largeur, hauteur: q.hauteur, rue: q.rue, rues: q.rues, square: q.square, metro: q.metro,
     cases: q.cases.map((k) => ({ id: k.id, x: k.x, y: k.y, w: k.w, h: k.h, ilot: k.ilot, r: k.r, c: k.c, passage: k.passage, pres: k.pres,

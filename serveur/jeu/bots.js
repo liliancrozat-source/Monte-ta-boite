@@ -56,8 +56,10 @@ function limiteEnchere(etat, j, local) {
 function regler(etat, j, h) {
   const s = D.SECTEURS[j.secteur], b = s.bandes[j.gamme], max = M.maxSalaries(j);
   let mieux = null;
-  for (let k = 0; k <= 8; k++) {
-    const prix = b[0] + (b[1] - b[0]) * k / 8;
+  const haut = etat.annee >= 1 ? M.prixHaut(etat, s, j.gamme) : b[1];
+  for (let k = 0; k <= 10; k++) {
+    const prix = k <= 8 ? b[0] + (b[1] - b[0]) * k / 8 : b[1] + (haut - b[1]) * (k - 8) / 2;
+    if (k > 8 && haut <= b[1]) break;
     for (let n = 1; n <= max; n++) {
       const e = M.estimer(etat, j, { prix, salaries: n });
       let marge = e.ca * (1 - s.achats) - n * s.salaire;
@@ -65,14 +67,14 @@ function regler(etat, j, h) {
       if (etat.version >= 2 && etat.difficulte !== "facile" && e.occPic !== undefined) {
         const poids = etat.difficulte === "difficile" ? 1 : .6;
         marge -= poids * Math.max(0, e.occPic - M.SERRE) * .8 * e.ca * .5;
-        const refus = e.refuses / Math.max(1, e.clients + e.refuses);
-        if ((j.niveau || 1) < 3 && e.remplissage >= .8 && refus <= .15) marge += poids * .04 * e.ca;
+        if ((j.niveau || 1) < 3 && e.remplissage >= .8) marge += poids * .04 * e.ca;
+        if (prix > b[1]) marge -= poids * (prix / b[1] - 1) * 1.5 * e.ca;   // au-dessus de la gamme, la note baisse
       }
       if (!mieux || marge > mieux.marge) mieux = { prix, salaries: n, marge };
     }
   }
   const e = bruit(etat);
-  return { prix: borne(Math.round(mieux.prix * (1 + h.normal(0, e * .5))), b[0], b[1]), salaries: borne(Math.round(mieux.salaries * (1 + h.normal(0, e))), 1, max) };
+  return { prix: borne(Math.round(mieux.prix * (1 + h.normal(0, e * .5))), b[0], haut), salaries: borne(Math.round(mieux.salaries * (1 + h.normal(0, e))), 1, max) };
 }
 function creation(etat, j) {
   const h = flux(etat.graine, "bot-creation", j.id), p = personnalite(etat, j);
@@ -122,7 +124,11 @@ function decisionsAnnee(etat, j) {
 const ENVIE = { facile: .3, normal: .5, difficile: .75 };
 function expansion(etat, j, v, h, p, d) {
   const niveau = etat.difficulte || "normal", der = etat.historique.at(-1), b = der && der.bilans[j.id];
-  if (!b) return 0;
+  if (!b) {   // année 1 : pas encore de bilan, une amélioration de temps en temps
+    const am = v.ameliorations.filter((a) => a.cout * 3 < j.treso);
+    if (am.length && h.proba(.3)) { d.ameliorations = [h.choisir(am).id]; return 1; }
+    return 0;
+  }
   let n = 0;
   const refus = b.refuses / Math.max(1, b.clients + b.refuses), marche = b.resultat > 0 && b.remplissage > .85;
   const budget = j.treso + j.pretMax * (p.style === "prudent" ? .3 : p.style === "ambitieux" ? .8 : .55);
@@ -139,9 +145,12 @@ function expansion(etat, j, v, h, p, d) {
   }
   const am = v.ameliorations.filter((a) => a.cout * 2.5 < j.treso);
   if (am.length && h.proba(p.style === "prudent" ? .35 : .6)) {
-    const utile = refus > .08 ? am.find((a) => ["salle", "materiel", "terrasse"].includes(a.id)) : b.note < 4 ? am.find((a) => ["renovation", "formation"].includes(a.id)) : am.find((a) => ["communication", "fidelite"].includes(a.id));
-    d.amelioration = (reflechi && utile ? utile : h.choisir(am)).id;
-    n++;
+    // l'amélioration qui répond à leur problème est marquée « cible » par le serveur
+    const utile = am.find((a) => a.cible);
+    const premiere = reflechi && utile ? utile : h.choisir(am);
+    d.ameliorations = [premiere.id]; n++;
+    const autre = am.find((a) => a.id !== premiere.id);
+    if (n < 2 && autre && (premiere.cout + autre.cout) * 2.5 < j.treso && h.proba(p.style === "ambitieux" ? .4 : .15)) { d.ameliorations.push(autre.id); n++; }
   }
   return n;
 }
