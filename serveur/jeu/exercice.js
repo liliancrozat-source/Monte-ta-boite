@@ -52,7 +52,9 @@ function evenementDe(etat, an) {
 function preparerExercice(etat) {
   const an = etat.annee + 1;
   const evenement = evenementDe(etat, an);
-  const prep = { an, joueurs: {}, affaire: null, deals: [], evenement, libere: B2.libererLocaux(etat, an) };
+  // bêta 2 : le défi de l'année aussi n'arrive qu'environ une année sur deux, indépendamment de l'événement
+  const avecDefi = etat.version < 2 || flux(etat.graine, "defi-annee", an).proba(.5);
+  const prep = { an, joueurs: {}, affaire: null, deals: [], evenement, avecDefi, libere: B2.libererLocaux(etat, an) };
   for (const j of Object.values(etat.joueurs)) {
     const h = flux(etat.graine, "prep", an, j.id);
     const ctx = contexteJoueur(etat, j, an);
@@ -68,13 +70,13 @@ function preparerExercice(etat) {
     const p = m.preparer(h, ctx);
     const hd = flux(etat.graine, "defi", an, j.id);
     const defi = hd.choisir(C.DEFIS.filter((x) => (!x.si || x.si(ctx)) && x.id !== j.dernierDefi));
-    j.dernierDefi = defi.id;
+    if (avecDefi) j.dernierDefi = defi.id;
     const cibleDefi = defi.cible(ctx, hd);
     const avecMoment = evenement === "tout" || evenement === "moment";
     const avecInno = evenement === "tout" || evenement === "innovation";
     prep.joueurs[j.id] = {
       moment: avecMoment ? { id: mid, p, table: table(m, p) } : null,
-      defi: { id: defi.id, cible: cibleDefi, nom: defi.nom ? defi.nom(ctx, cibleDefi) : undefined },
+      defi: avecDefi ? { id: defi.id, cible: cibleDefi, nom: defi.nom ? defi.nom(ctx, cibleDefi) : undefined } : null,
       offres: etat.version >= 2 ? [] : offresLocaux(etat, j, h),
       actions: A.tirer(flux(etat.graine, "actions", an, j.id), A.contexte(etat, j, an, ctx.dernier)).slice(0, etat.version >= 2 ? 2 : 9),
       ameliorations: etat.version >= 2 && an >= 2 ? B2.ameliorationsProposees(etat, j, an) : [],
@@ -110,7 +112,7 @@ function offresLocaux(etat, j, h) {
 // Ce qu'un joueur a le droit de voir pendant l'année.
 function vueJoueur(etat, id) {
   const prep = etat.preparation, pj = prep.joueurs[id], j = etat.joueurs[id];
-  const defi = C.DEFIS.find((d) => d.id === pj.defi.id);
+  const defi = pj.defi && C.DEFIS.find((d) => d.id === pj.defi.id);
   let affaire = null;
   if (prep.affaire) {
     const A = C.AFFAIRES[prep.affaire.id], i = prep.affaire.ordre.indexOf(id);
@@ -125,7 +127,7 @@ function vueJoueur(etat, id) {
     locaux: etat.version >= 2 && prep.an >= 2 ? B2.offresLocaux(etat).map((o) => ({ ...o, usages: B2.usagesPossibles(etat, j, o) })).filter((o) => o.usages.length) : [],
     boutiques: (j.boutiques || []).map((b) => ({ case: b.case, rue: b.local.rue, m2: b.local.m2, age: b.age, dernier: b.dernier || null })),
     libere: prep.libere,
-    defi: { texte: D.SECTEURS[j.secteur].mensuel ? defi.texte(pj.defi).replace("clients par jour", "abonnés") : defi.texte(pj.defi), bonus: C.BONUS_DEFI },
+    defi: defi ? { texte: D.SECTEURS[j.secteur].mensuel ? defi.texte(pj.defi).replace("clients par jour", "abonnés") : defi.texte(pj.defi), bonus: C.BONUS_DEFI } : null,
     actions: [{ id: "rien", ...A.RIEN }].concat(pj.actions.map((k) => A.vue(k, A.contexte(etat, j, prep.an, dernierBilan(etat, id))))),
     offres: pj.offres, innovations: pj.innovations, innovationEnCours: j.innovationEnCours ? j.innovationEnCours.nom : null,
     affaire,
@@ -301,10 +303,12 @@ function resoudreExercice(etat, decisions = {}) {
   for (const id of ids) {
     const j = etat.joueurs[id], b = bilans[id];
     if (b.faillite) etat.creances.filter((c) => c.a === id && !c.payee).forEach((c) => (c.annulee = true));
-    const pd = prep.joueurs[id].defi, defi = C.DEFIS.find((x) => x.id === pd.id);
-    const reussi = defi.test(b, pd, { bilans, classement: entree.classement, id });
-    if (reussi) { j.treso += C.BONUS_DEFI; b.treso = Math.round(j.treso); }
-    rev.prive[id].push({ type: "defi", titre: defi.texte(pd), ok: reussi });
+    const pd = prep.joueurs[id].defi, defi = pd && C.DEFIS.find((x) => x.id === pd.id);
+    if (defi) {
+      const reussi = defi.test(b, pd, { bilans, classement: entree.classement, id });
+      if (reussi) { j.treso += C.BONUS_DEFI; b.treso = Math.round(j.treso); }
+      rev.prive[id].push({ type: "defi", titre: defi.texte(pd), ok: reussi });
+    }
     C.ajusterEquipe(flux(etat.graine, "equipe", an, id), j);
     j.pretsAccordes = etat.creances.filter((c) => c.de === id && !c.payee && !c.annulee).reduce((a, c) => a + c.montant, 0);
   }
@@ -320,6 +324,7 @@ function resoudreExercice(etat, decisions = {}) {
   }
   entree.classement = M.classer(etat);
   entree.evenement = prep.evenement === "tout" ? undefined : prep.evenement;
+  entree.defi = !!prep.avecDefi;
   entree.affaire = affaire;
   entree.revelations = rev;
   etat.preparation = null;
