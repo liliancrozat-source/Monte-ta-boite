@@ -139,6 +139,11 @@ function locauxLibres(etat, h) {
 const COMPLEMENTS = {};
 for (const [a, b] of require("./contenu").PARTENARIATS) { (COMPLEMENTS[a] = COMPLEMENTS[a] || []).push(b); (COMPLEMENTS[b] = COMPLEMENTS[b] || []).push(a); }
 const RAYON = 80;
+// deux cases voisines (même rayon que l'effet de voisinage)
+function proches(etat, a, b) {
+  const q = etat.quartier; if (!q) return false; const x = q.cases[a], y = q.cases[b]; if (!x || !y) return false;
+  return Math.hypot((x.x + x.w / 2) - (y.x + y.w / 2), (x.y - x.h / 2) - (y.y - y.h / 2)) < RAYON;
+}
 function voisinage(etat, caseId, secteur, proprio) {
   const q = etat.quartier; if (!q) return 1;
   const k = q.cases[caseId]; if (!k) return 1;
@@ -146,13 +151,13 @@ function voisinage(etat, caseId, secteur, proprio) {
   const pres = (o) => Math.hypot((o.x + o.w / 2) - (k.x + k.w / 2), (o.y - o.h / 2) - (k.y - k.h / 2)) < RAYON;
   // occupants : commerces du quartier + boutiques des joueurs
   const occ = [];
-  for (const o of q.cases) if (o.id !== k.id && o.etat === "commerce" && pres(o)) occ.push({ secteur: o.secteur, proprio: null });
+  for (const o of q.cases) if (o.id !== k.id && o.etat === "commerce" && pres(o)) occ.push({ secteur: o.secteur, proprio: null, concurrent: o.concurrent });
   for (const j of Object.values(etat.joueurs)) for (const b of boutiquesDe(j)) {
     const o = q.cases[b.case]; if (!o || o.id === k.id || !pres(o)) continue;
     occ.push({ secteur: j.secteur, proprio: j.id });
   }
   for (const o of occ) {
-    if (o.secteur === secteur) m *= o.proprio === proprio ? 0.94 : 0.92;   // tes propres boutiques se volent un peu de clients
+    if (o.secteur === secteur) m *= o.proprio === proprio ? 0.94 : o.concurrent !== undefined ? 0.9 : 0.92;   // un concurrent venu exprès pour toi prend plus   // tes propres boutiques se volent un peu de clients
     else if ((COMPLEMENTS[secteur] || []).includes(o.secteur)) m *= 1.03;
   }
   return borne(m, 0.7, 1.12);
@@ -176,8 +181,11 @@ function vueQuartier(etat) {
     modele: q.modele, rx: q.rx, ry: q.ry, largeur: q.largeur, hauteur: q.hauteur, rue: q.rue, rues: q.rues, square: q.square, metro: q.metro,
     cases: q.cases.map((k) => ({ id: k.id, x: k.x, y: k.y, w: k.w, h: k.h, ilot: k.ilot, r: k.r, c: k.c, passage: k.passage, pres: k.pres,
       etat: proprio[k.id] ? "joueur" : k.etat, secteur: proprio[k.id] ? proprio[k.id].secteur : k.secteur, ...(proprio[k.id] || {}),
-      bientot: etat.annonce && etat.annonce.case === k.id || undefined })),
+      bientot: etat.annonce && etat.annonce.case === k.id || undefined, concurrent: k.concurrent })),
+    // partenariats en cours : un trait entre les deux boutiques sur le plan
+    partenariats: (etat.partenariats || []).filter((p) => p.fin >= etat.annee + 1 && etat.joueurs[p.a].local && etat.joueurs[p.b].local)
+      .map((p) => ({ a: etat.joueurs[p.a].local.case, b: etat.joueurs[p.b].local.case })),
   };
 }
 
-module.exports = { genererQuartier, locauxLibres, voisinage, boutiquesDe, vueQuartier, MODELES };
+module.exports = { proches, genererQuartier, locauxLibres, voisinage, boutiquesDe, vueQuartier, MODELES };

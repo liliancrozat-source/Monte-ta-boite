@@ -15,7 +15,9 @@ const B2 = {
   montee: .5,                                    // une boutique neuve tourne à 50 % la 1re année
   structure: 20000,                              // frais de structure par boutique en plus (gérant à part)
   gerant: 1.5,                                   // salaire du gérant = 1,5 salaire du secteur
-  maxBoutiques: (niveau) => niveau >= 3 ? 3 : niveau >= 2 ? 2 : 1,   // boutique principale comprise
+  maxBoutiques: (niveau) => niveau >= 3 ? 3 : 2,   // boutique principale comprise
+  fraisNiveau1: .3,                              // s'étendre avant d'être une Bonne adresse coûte 30 % de plus
+  concurrentLeader: true,                        // le succès attire la concurrence
   liberation: .7,                                // chance qu'un commerce du quartier ferme, chaque année dès l'an 2
   multipleValeur: 3,
   noteDepart: 3.5,                               // on démarre sous le seuil de Bonne adresse : le niveau 2 se mérite
@@ -73,7 +75,13 @@ const surSquare = (j) => !!(j.local && (j.local.pres || []).includes("square"));
 const effetDe = (j, id) => id === "terrasse" && surSquare(j) ? TERRASSE_SQUARE.effet : AMELIORATIONS[id].effet;
 const texteDe = (j, id) => id === "terrasse" && surSquare(j) ? TERRASSE_SQUARE.txt : AMELIORATIONS[id].txt;
 const echelle = (etat, j) => { const h = etat.historique.at(-1), ca = h && h.bilans[j.id] ? h.bilans[j.id].ca : 300000; return borne(ca / 500000, .4, 3); };
-const coutAmelioration = (etat, j, id) => arrondi(AMELIORATIONS[id].cout * echelle(etat, j), 500);
+// les deux derniers du classement (à 4 joueurs ou plus ; le dernier à 3) ont −30 % sur les améliorations
+function enRetard(etat, j) {
+  const h = etat.historique.at(-1); if (!h || !h.classement || etat.version < 2) return false;
+  const n = h.classement.length; if (n < 3) return false;
+  return h.classement.indexOf(j.id) >= n - (n >= 4 ? 2 : 1);
+}
+const coutAmelioration = (etat, j, id) => arrondi(AMELIORATIONS[id].cout * echelle(etat, j) * (enRetard(etat, j) ? .7 : 1), 500);
 // Ce qui freine le joueur d'après son dernier bilan : la salle, l'équipe, le manque de clients ou la note
 function problemeDe(etat, j) {
   const h = etat.historique.at(-1), b = h && h.bilans[j.id];
@@ -96,7 +104,7 @@ function ameliorationsProposees(etat, j, an) {
   const choix = [];
   if (cible.length) choix.push(h.choisir(cible));
   for (const id of h.melanger(dispo)) if (choix.length < 2 && !choix.includes(id)) choix.push(id);
-  return choix.map((id) => ({ id, nom: AMELIORATIONS[id].nom, txt: texteDe(j, id), cout: coutAmelioration(etat, j, id), cible: pb && REMEDES[pb].includes(id) ? pb : undefined }));
+  return choix.map((id) => ({ id, nom: AMELIORATIONS[id].nom, txt: texteDe(j, id), cout: coutAmelioration(etat, j, id), cible: pb && REMEDES[pb].includes(id) ? pb : undefined, coupDePouce: enRetard(etat, j) || undefined }));
 }
 // Appliquée en début d'année ; renvoie les effets de l'année (mods)
 function appliquerAmelioration(j, id, an) {
@@ -142,6 +150,21 @@ function libererLocaux(etat, an) {
   const pris = new Set(); for (const j of Object.values(etat.joueurs)) for (const b of require("./quartier").boutiquesDe(j)) pris.add(b.case);
   const hr = flux(etat.graine, "reprise", an), secteurs = D.secteursDuLieu(etat.contexte.lieu);
   for (const k of q.cases) if (k.etat === "libre" && !pris.has(k.id)) { k.etat = "commerce"; k.secteur = hr.choisir(secteurs); }
+  // le marché bouge : un commerce du quartier change d'activité chaque année,
+  // et le 1er du classement attire un concurrent de son secteur juste à côté (une fois par an au plus, deux par partie)
+  if (an >= 2) {
+    const hc = flux(etat.graine, "concurrence", an), Q = require("./quartier");
+    etat.concurrents = etat.concurrents || [];
+    const h = etat.historique.at(-1), lead = h && h.classement && etat.joueurs[h.classement[0]];
+    if (B2.concurrentLeader && lead && lead.local && lead.local.case !== undefined && etat.concurrents.filter((c) => c.cible === lead.id).length < 2) {
+      const k0 = q.cases[lead.local.case];
+      const proches = q.cases.filter((k) => k.etat === "commerce" && k.secteur !== lead.secteur && !pris.has(k.id) && (!etat.annonce || etat.annonce.case !== k.id))
+        .map((k) => ({ k, d: Math.hypot(k.x + k.w / 2 - k0.x - k0.w / 2, k.y - k.h / 2 - (k0.y - k0.h / 2)) })).filter((x) => x.d < 80).sort((a, b) => a.d - b.d);
+      if (proches.length) { const k = proches[0].k; k.secteur = lead.secteur; k.concurrent = lead.id; etat.concurrents.push({ an, cible: lead.id, case: k.id }); }
+    }
+    const ordinaires = q.cases.filter((k) => k.etat === "commerce" && !k.concurrent && (!etat.annonce || etat.annonce.case !== k.id));
+    if (ordinaires.length) { const k = hc.choisir(ordinaires); const avant = k.secteur; k.secteur = hc.choisir(secteurs.filter((x) => x !== avant)); etat.changeCommerce = { an, case: k.id, avant, apres: k.secteur }; }
+  }
   // le local annoncé l'an dernier est à vendre cette année
   let libere = null;
   const a = etat.annonce;
@@ -174,7 +197,7 @@ function usagesPossibles(etat, j, offre) {
   const colle = offre.voisins.some((v) => miennes.includes(v));
   const nb = 1 + (j.boutiques || []).length;
   const u = [];
-  if (niveauDe(j) < 2) return u;   // il faut être une Bonne adresse pour s'étendre
+  // dès le niveau 1, mais avec 30 % de frais en plus tant qu'on n'est pas une Bonne adresse (voir acquerir)
   // un local acheté sert à partir de l'année suivante : rien la dernière année,
   // et pas de 2e boutique en partie de 3 ans (elle n'aurait pas le temps de rapporter)
   const an = etat.preparation ? etat.preparation.an : etat.annee + 1;
@@ -213,6 +236,7 @@ function resoudreCandidatures(etat, decisions, an) {
 }
 function acquerir(etat, id, o, usage, prix, an) {
   const j = etat.joueurs[id];
+  if (niveauDe(j) < 2) prix = arrondi(prix * (1 + B2.fraisNiveau1), 1000);   // la banque et le bailleur se méfient
   const manque = Math.max(0, prix - j.treso);
   j.treso -= prix - manque; j.dette += manque; j.pretMax = Math.max(0, j.pretMax - manque);
   const k = etat.quartier.cases[o.case]; k.etat = "joueur";
@@ -258,12 +282,15 @@ function valeurHorsTreso(j) {
   const res = j.resultats.length ? j.resultats.at(-1) : 0;
   let murs = (j.paye || 0) + (j.payeAgrandissements || 0) + resteAAmortir(j, j.resultats.length);
   for (const b of j.boutiques || []) murs += (b.local.paye || 0) * (b.dernier && b.dernier.resultat < 0 ? .5 : 1);
-  return Math.round(B2.multipleValeur * res + murs);
+  // un fonds de commerce ne vaut jamais moins que rien : une boîte qui perd de l'argent vaut ses murs, pas une valeur négative
+  return Math.round(Math.max(0, B2.multipleValeur * res) + murs);
 }
 function valeurEntreprise(j) {
   const tresoNette = j.treso - j.dette + (j.pretsAccordes || 0);
   if (j.vente) return Math.round(tresoNette + j.vente);   // vendu au repreneur la dernière année
-  return Math.round(tresoNette + valeurHorsTreso(j));
+  // un redressement judiciaire retient 20 % de la valeur finale (par redressement)
+  const v = tresoNette + valeurHorsTreso(j);
+  return Math.round(v * (v > 0 ? Math.pow(.8, j.redressements || 0) : 1));
 }
 
 module.exports = { B2, SEUILS, AMELIORATIONS, niveauDe, conditionsNiveau, majNiveau, ameliorationsProposees, appliquerAmelioration, coutAmelioration, libererLocaux, offresLocaux,

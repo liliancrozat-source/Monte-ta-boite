@@ -13,7 +13,10 @@ export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR"
 export const COUL = ["#7B4FC0", "#C8553D", "#2A9D8F", "#E09F3E", "#3D5A80", "#D4568C"];
 // Couleur d'un joueur sur le plan (le n° 0 est l'encre : trop sombre pour un store, on prend le violet)
 export const couleurJoueur = (id) => COUL[+id % COUL.length];
-export const Pastille = ({ j, petit, eteint }) => html`<span class=${"j-av" + (petit ? " petit" : "") + (eteint ? " eteint" : "")} style=${"background:" + COUL[+j.id % COUL.length]} title=${j.nom}>${(j.nom || "?")[0].toUpperCase()}</span>`;
+// Initiales des pastilles : deux lettres quand deux joueurs de la partie commencent par la même (mise à jour à chaque vue reçue)
+let nomsPartie = [];
+const initiale = (nom) => { const n = nom || "?", i = n[0].toUpperCase(); return nomsPartie.filter((x) => x && x[0].toUpperCase() === i).length > 1 ? i + n.slice(1, 2).toLowerCase() : i; };
+export const Pastille = ({ j, petit, eteint }) => html`<span class=${"j-av" + (petit ? " petit" : "") + (eteint ? " eteint" : "")} style=${"background:" + COUL[+j.id % COUL.length]} title=${j.nom}>${initiale(j.nom)}</span>`;
 const SECTEUR_IC = { restaurant: "🍽️", boulangerie: "🥐", bar: "🍸", coiffeur: "✂️", vetements: "👕", sport: "🏋️", boite: "🪩", bateaux: "⛵", casino: "🎰", tacos: "🌯", brasserie: "🍺" };
 export const icSecteur = (s) => SECTEUR_IC[s] || "🏪";
 export const NOMS_SECTEURS = { restaurant: "Restaurant", boulangerie: "Boulangerie-café", bar: "Bar", coiffeur: "Coiffeur", vetements: "Boutique de vêtements", sport: "Salle de sport", boite: "Boîte de nuit", bateaux: "Location de bateaux", casino: "Casino", tacos: "French tacos", brasserie: "Micro-brasserie" };
@@ -91,6 +94,7 @@ export function useAgir(code) {
 
 export function Jeu({ code, partie, joueur }) {
   const jeu = partie.jeu;
+  if (jeu && jeu.joueurs) nomsPartie = jeu.joueurs.map((j) => j.nom);
   const phase = jeu && jeu.phase;
   useEffect(() => {
     if (!phase) return;
@@ -362,6 +366,26 @@ export function estimer(est, gamme, prix, salaries) {
   return { min: p.min, max: p.max, capacite: Math.round(cap), saison: a,
     haute: [Math.round(p.min * (1 + a)), Math.round(p.max * (1 + a))], basse: [Math.round(p.min * (1 - a)), Math.round(p.max * (1 - a))], serre: est.serre ? Math.round(est.serre * g.capaciteLocal) : null };
 }
+// Équipe conseillée : de quoi servir la demande moyenne, sans dépasser le seuil de salle serrée
+export function equipeConseillee(est, gamme, prix) {
+  const g = est.gammes[gamme], e = estimer(est, gamme, prix, 1), dem = (e.min + e.max) / 2;
+  const cible = Math.min(dem, est.serre ? est.serre * g.capaciteLocal : g.capaciteLocal);
+  return Math.max(1, Math.min(est.maxSalaries, Math.ceil(cible / Math.max(.1, g.parSalarie))));
+}
+// Résultat estimé de l'année (boutique principale) : une fourchette, d'après l'étude de marché et les coûts connus
+export function resultatEstime(est, gamme, prix, salaries) {
+  const c = est.charges; if (!c) return null;
+  const e = estimer(est, gamme, prix, salaries), a = est.saison || 0;
+  const res = (d) => { const clients = .5 * Math.min(d * (1 + a), e.capacite) + .5 * Math.min(d * (1 - a), e.capacite);
+    const ca = clients * prix * est.jours; let r = ca * (1 - c.achats[gamme]) - salaries * c.salaire - c.fixes; if (r > 0) r *= 1 - c.impot; return { r, ca }; };
+  const bas = res(e.min), haut = res(e.max);
+  const pourquoi = salaries * c.salaire > haut.ca * .5 ? "tes salaires mangent plus de la moitié de tes ventes : trop d'équipe pour la demande"
+    : e.capacite < e.min * .85 ? "ton équipe est trop petite pour la demande : tu refuses des clients" : "tes ventes ne couvrent pas ton loyer et tes frais : essaie une autre gamme ou un autre prix";
+  return { min: Math.round(bas.r / 1000) * 1000, max: Math.round(haut.r / 1000) * 1000, pourquoi };
+}
+export const ResultatEstime = ({ r }) => r && html`<div class=${"res-estime" + (r.max < 0 ? " perte" : r.min < 0 ? " juste" : "")}>
+  <span>Résultat estimé cette année</span><b>${r.min === r.max ? euros(r.min) : euros(r.min) + " à " + euros(r.max)}</b>
+  ${r.max < 0 && html`<small>⚠️ Avec ces réglages, tu perds de l'argent : ${r.pourquoi}.</small>`}</div>`;
 // Jauge de remplissage : verte quand c'est bien rempli sans refuser de monde
 export const Jauge = ({ x }) => html`<span class=${"j-jauge" + (x >= .97 ? " plein" : x < .6 ? " vide" : "")} role="img" aria-label=${"Rempli à " + Math.round(x * 100) + " %"}><i style=${"width:" + Math.round(Math.min(1, x) * 100) + "%"}></i></span>`;
 export const Points = ({ n }) => html`<span class="j-points" aria-label=${n + " sur 5"}>${[1, 2, 3, 4, 5].map((k) => html`<i class=${k <= n ? "on" : ""}></i>`)}</span>`;
@@ -376,14 +400,15 @@ const prixTxt = (n) => n >= 100 ? euros(n) : String(Math.round(n * 100) / 100).r
 function Creation({ code, jeu }) {
   const est = jeu.estimations, s = jeu.moi.secteur;
   const g0 = est.gammes.milieu ? "milieu" : Object.keys(est.gammes)[0], e0 = est.gammes[g0];
-  const [f, setF] = useState(() => ({ enseigne: (IDEES[s] || ["Mon commerce"])[0], gamme: g0, prix: Math.round((e0.bande[0] + e0.bande[1]) / 2 / e0.pas) * e0.pas, salaries: Math.max(1, Math.min(est.maxSalaries, Math.round(e0.capaciteLocal / Math.max(1, e0.parSalarie) * .6))), emprunt: 0 }));
+  const [f, setF] = useState(() => ({ enseigne: (IDEES[s] || ["Mon commerce"])[0], gamme: g0, prix: Math.round((e0.bande[0] + e0.bande[1]) / 2 / e0.pas) * e0.pas, salaries: equipeConseillee(est, g0, Math.round((e0.bande[0] + e0.bande[1]) / 2 / e0.pas) * e0.pas), emprunt: 0 }));
   const [emprunt, voirEmprunt] = useState(false);
   const [agir, occupe] = useAgir(code);
   if (jeu.maCreation) return html`<div class="ecran"><${Entete} jeu=${jeu} surtitre="Création" titre=${jeu.maCreation.enseigne} /><${Attente} jeu=${jeu} /></div>`;
   const g = est.gammes[f.gamme], e = estimer(est, f.gamme, f.prix, f.salaries);
   const salle = ambianceSalle(e, g.capaciteLocal);
   const maj = (k, x) => setF((o) => ({ ...o, [k]: x }));
-  const choisirGamme = (gm) => { const b = est.gammes[gm].bande; setF((o) => ({ ...o, gamme: gm, prix: Math.round((b[0] + b[1]) / 2 / est.gammes[gm].pas) * est.gammes[gm].pas })); };
+  // changer de gamme change la demande : on recale l'équipe conseillée
+  const choisirGamme = (gm) => { const b = est.gammes[gm].bande, px = Math.round((b[0] + b[1]) / 2 / est.gammes[gm].pas) * est.gammes[gm].pas; setF((o) => ({ ...o, gamme: gm, prix: px, salaries: equipeConseillee(est, gm, px) })); };
   const pas = (sens) => maj("prix", Math.min(g.bande[1], Math.max(g.bande[0], Math.round((f.prix + sens * g.pas) * 100) / 100)));
   return html`<div class="ecran">
     <${Scene} jeu=${jeu} nuit=${jeu.nuit} pilules=${html`<span class="pil">${NOMS_SECTEURS[s] || ""} · ${jeu.moi.local.m2} m²</span>`}>
@@ -404,6 +429,7 @@ function Creation({ code, jeu }) {
           <span class="ligne"><button type="button" aria-label="Un salarié de moins" disabled=${f.salaries <= 1} onClick=${() => maj("salaries", f.salaries - 1)}>−</button><b>${f.salaries}</b><button type="button" class="plus" aria-label="Un salarié de plus" disabled=${f.salaries >= est.maxSalaries} onClick=${() => maj("salaries", f.salaries + 1)}>+</button></span>
           <span>servent environ ${e.capacite} ${est.clients} (ton local : ${g.capaciteLocal}${e.serre ? ", serré au-delà de " + e.serre : ""})<br />${euros(f.salaries * est.salaire)} de salaires par an</span></div>
       </div>
+      <${ResultatEstime} r=${resultatEstime(est, f.gamme, f.prix, f.salaries)} />
       <div style="font-size:13px;color:var(--encre-2);text-align:center">Trésorerie : <b style="color:var(--encre)">${euros(jeu.moi.treso)}</b>${jeu.moi.dette ? " · dette " + euros(jeu.moi.dette) : ""} · emprunt en plus : <button type="button" class="passer" style="min-height:0;padding:0" onClick=${() => voirEmprunt(!emprunt)}>${f.emprunt ? euros(f.emprunt) : "aucun"}</button></div>
       ${emprunt && html`<div class="reglette"><span class="etiq">EMPRUNT EN PLUS · ${euros(f.emprunt)} sur ${euros(jeu.moi.pretMax)}</span>
         <input type="range" min="0" max=${Math.floor(jeu.moi.pretMax / 5000) * 5000} step="5000" value=${f.emprunt} onInput=${(ev) => maj("emprunt", +ev.target.value)} aria-label="Emprunt" /></div>`}

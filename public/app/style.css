@@ -1097,3 +1097,14 @@ html[data-theme="sombre"] .j-opt.coup-opt { background: #3A1E1A; border-color: #
 .j-note-bouge li.pos b { color: var(--vert); } .j-note-bouge li.neg b { color: var(--rouge); }
 .j-contenu { padding-bottom: 56px; }
 .panneau { padding-bottom: 56px; }
+
+/* v46 : résultat estimé, marché de l'année */
+.res-estime { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; background: var(--carte); border: 1px solid var(--trait); border-left: 4px solid var(--vert); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.res-estime b { font-family: var(--titre); font-size: 16px; }
+.res-estime.juste { border-left-color: #E09F3E; }
+.res-estime.perte { border-left-color: var(--rouge); }
+.res-estime.perte b { color: var(--rouge); }
+.res-estime small { flex-basis: 100%; color: var(--rouge); font-size: 13px; line-height: 1.35; }
+.j-auto.marche.hausse { border-left: 4px solid var(--vert); }
+.j-auto.marche.baisse { border-left: 4px solid var(--rouge); }
+.j-opt .prix small { display: block; font-size: 10px; font-weight: 600; opacity: .7; }

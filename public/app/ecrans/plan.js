@@ -73,12 +73,15 @@ export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, select
       const touche = onTouche ? () => onTouche(k.id) : undefined, base = k.y, h = k.h;
       if (k.etat === "joueur") return html`<g onClick=${touche} style=${touche ? "cursor:pointer" : ""}><${Batisse} x=${k.x} base=${base} w=${k.w} h=${h} niveau=${niv(k.joueur)} mur=${murDe(k.secteur)} couleur=${couleur ? couleur(k.joueur) : BRIQUE} secteur=${k.secteur} glyphe=${!k.extension} />${k.terrasse && html`<g aria-label="Terrasse"><path d=${`M${k.x + k.w - 16} ${base - 9} q8 -9 16 0z`} fill="#E09F3E" stroke=${ENCRE} stroke-width="1.1" /><path d=${`M${k.x + k.w - 8} ${base - 9} v9`} stroke=${ENCRE} stroke-width="1.1" /></g>`}</g>`;
       if (k.etat === "commerce") return html`<g onClick=${touche}><${Batisse} x=${k.x} base=${base} w=${k.w} h=${h} niveau=${1} gris />
+        ${k.concurrent !== undefined && html`<g pointer-events="none" aria-label="Concurrent"><rect x=${k.x - 2} y=${base - h * .6} width=${k.w + 4} height=${h * .6 + 2} rx="5" fill="none" stroke="#C8553D" stroke-width="2.2" stroke-dasharray="4 3" /><circle cx=${k.x + k.w / 2} cy=${base - h * .3} r="7.5" fill="#FFF8EE" stroke="#C8553D" stroke-width="1.4" /><${Glyphe} s=${k.secteur} x=${k.x + k.w / 2} y=${base - h * .3} e=${.4} /></g>`}
         ${k.bientot && html`<rect x=${k.x - 3} y=${base - h * .6} width=${k.w + 6} height=${h * .6 + 3} rx="6" fill="none" stroke=${OR} stroke-width="2.5" stroke-dasharray="5 3" /><rect x=${k.x + k.w / 2 - 25} y=${base - h * .6 - 10} width="50" height="14" rx="7" fill=${OR} stroke=${ENCRE} stroke-width="1.2" /><text x=${k.x + k.w / 2} y=${base - h * .6 + 0.5} text-anchor="middle" font-size="8.5" font-weight="800" fill=${ENCRE} font-family="Inter, sans-serif">BIENTÔT</text>`}</g>`;
       const l = libres[k.id], c = l ? l.couleur : "#9C9384";
       return html`<g onClick=${touche} style=${touche ? "cursor:pointer" : ""}><rect x=${k.x} y=${base - h * .62} width=${k.w} height=${h * .62} rx="4" fill=${l && l.hors ? "#EEE6D8" : "#FFF8EE"} stroke=${c} stroke-width="2" stroke-dasharray="5 3" />
         <text x=${k.x + k.w / 2} y=${base - h * .31 + 4} text-anchor="middle" font-size=${l && l.texte && l.texte.length > 6 ? 8.5 : 9.5} font-weight="800" fill=${c} font-family="Inter, sans-serif">${l ? l.texte : "LIBRE"}</text></g>`;
     })}
     <${Passants} q=${q} />
+    ${(q.partenariats || []).map((p) => { const a = q.cases[p.a], b = q.cases[p.b]; if (!a || !b) return null;
+      return html`<path pointer-events="none" d=${`M${a.x + a.w / 2} ${a.y - a.h * .3} L${b.x + b.w / 2} ${b.y - b.h * .3}`} stroke="#1E7A52" stroke-width="2.4" stroke-dasharray="2 4" stroke-linecap="round" />`; })}
     ${q.cases.filter((k) => k.etat === "joueur" && !k.extension).map((k) => {
       const j = joueurs.find((x) => x.id === k.joueur) || {}, nom = (k.joueur === moi ? "Toi" : (j.nom || "?")).slice(0, 9);
       const haut = Math.round(k.h * ({ 1: .56, 2: .8, 3: 1 }[niv(k.joueur)] || .56)), w = nom.length * 5.6 + 10;

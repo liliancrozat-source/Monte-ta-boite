@@ -239,7 +239,8 @@ function jouerExercice(etat, decisions = {}) {
   etat.annee += 1;
   const an = etat.annee, regle = regleDe(etat).effets, climat = climatDe(etat).effets;
   const h = flux(etat.graine, "exercice", an);
-  for (const s of Object.keys(etat.tendances)) etat.tendances[s] = borne(etat.tendances[s] * (1 + h.normal(0, .05)), .7, 1.4);
+  // bêta 2 : les tendances de l'année sont tirées avant les décisions (annoncées aux joueurs), pas ici
+  if (etat.version < 2) for (const s of Object.keys(etat.tendances)) etat.tendances[s] = borne(etat.tendances[s] * (1 + h.normal(0, .05)), .7, 1.4);
   const bilans = {};
 
   for (const id of Object.keys(etat.joueurs)) {
@@ -284,7 +285,8 @@ function jouerExercice(etat, decisions = {}) {
     if (action.durable) j.renov += 1;
 
     // hasard de l'année : irrégularité propre au secteur
-    mods.clients = (mods.clients || 1) * Math.max(.4, 1 + hj.normal(0, s.vol));
+    // bêta 2 : moins de hasard pur (le marché bouge, mais de façon annoncée) : c'est l'adaptation qui doit payer
+    mods.clients = (mods.clients || 1) * Math.max(.4, 1 + hj.normal(0, s.vol * (etat.version >= 2 ? .5 : 1)));
 
     const e = estimer(etat, j, {}, mods);
     const couts = climat.couts || 1;
@@ -317,6 +319,7 @@ function jouerExercice(etat, decisions = {}) {
     const cause = (txt, v) => { if (Math.abs(v) >= .005) causes.push({ txt, v }); return v; };
     let dn = cause("événements et choix de l'année", (action.note || 0) + (mods.note || 0)) + cause("ton profil", prof.qualite || 0)
       + cause("ta gamme", (j.gamme === "premium" ? .05 : 0) + (regle.qualite ? (j.gamme === "premium" ? .05 : -.03) : 0));
+    if (etat.version >= 2 && an >= 2 && !d.neuf) dn += cause("rien de neuf cette année : les clients se lassent", -.12);
     if (tauxRefus > .1) dn += cause("clients refusés (file d'attente)", -.15 * Math.min(1, tauxRefus * 2));
     if (j.prix > bande[1]) dn += cause("prix au-dessus de ta gamme", -.2 * Math.min(1, (j.prix / bande[1] - 1) / (B2.B2.prixAuDela - 1)));
     else if (j.prix > e.ref * 1.15) dn += cause("prix jugés élevés", -.08);
@@ -332,7 +335,13 @@ function jouerExercice(etat, decisions = {}) {
 
     // faillite : au-delà du découvert autorisé, on repart petit, sans être éliminé
     let faillite = false;
-    if (j.treso < -D.REGLAGES.decouvert) {
+    if (j.treso < -D.REGLAGES.decouvert && etat.version >= 2) {
+      // bêta 2 : redressement judiciaire. Tu gardes ton local et ton équipe ; la banque reprend ton découvert
+      // dans ta dette (remboursée sur 5 ans), plus de nouvel emprunt cette année, et 20 % de ta valeur finale est retenue.
+      faillite = true; j.faillites += 1; j.redressements = (j.redressements || 0) + 1;
+      j.dette += -j.treso + 10000; j.treso = 10000; j.pretMax = 0;
+      j.note = borne(j.note - .2, 1, 5); causes.push({ txt: "redressement judiciaire", v: -.2 }); causes.sort((x, y) => Math.abs(y.v) - Math.abs(x.v));
+    } else if (j.treso < -D.REGLAGES.decouvert) {
       faillite = true; j.faillites += 1;
       j.treso = 10000; j.dette = 0; j.pretMax = 20000;
       j.salaries = Math.min(j.salaries, 1); j.gamme = "entree";
@@ -355,6 +364,16 @@ function jouerExercice(etat, decisions = {}) {
   return { bilans, classement };
 }
 
+// Les coûts de l'année qui vient, pour l'estimation de résultat affichée au joueur (mêmes formules que jouerExercice,
+// sans le hasard ni les événements) : taux d'achats par gamme, coût d'un salarié, charges fixes (loyer, frais, amortissements, intérêts).
+function chargesEstimees(etat, j) {
+  const an = (etat.annee || 0) + 1, s = D.SECTEURS[j.secteur], prof = profilDe(j).effets, regle = regleDe(etat).effets, couts = climatDe(etat).effets.couts || 1;
+  const achats = {}; for (const g of Object.keys(s.bandes)) achats[g] = s.achats * (prof.achats || 1) * couts * (g === "entree" ? .92 : g === "premium" ? 1.12 : 1) * (j.achatsMult || 1);
+  const loyer = j.local.loyerMois * 12 * (prof.loyer || 1) * Math.pow(1 + ((defautDe(j.local) || {}).loyerParAn || 0), an - 1) * (j.loyerMult || 1);
+  const fixe = (s.fixe * (prof.fixe || 1) * couts + (regle.fixe || 0)) * (j.fixeMult || 1) + (j.fixeEnPlus || 0);
+  return { achats, salaire: s.salaire * (prof.salaires || 1) * (j.salairesMult || 1) * couts, fixes: Math.round(loyer + fixe + B2.amortissementDe(j, an) + j.dette * tauxDe(etat, j)), impot: D.REGLAGES.impot * (prof.impot || 1) };
+}
+
 // ================= Score et classement =================
 
 const tresoNette = (j) => j.treso - j.dette + j.pretsAccordes;
@@ -372,7 +391,7 @@ function score(etat, j) {
 function classer(etat) {
   return Object.values(etat.joueurs)
     .map((j) => ({ id: j.id, score: score(etat, j), faillites: j.faillites, cumul: j.resultats.reduce((a, b) => a + b, 0) }))
-    .sort((a, b) => (a.faillites > 0) - (b.faillites > 0) || b.score - a.score || b.cumul - a.cumul)
+    .sort((a, b) => (etat.version < 2 && (a.faillites > 0) - (b.faillites > 0)) || b.score - a.score || b.cumul - a.cumul)
     .map((x) => x.id);
 }
 
@@ -391,6 +410,6 @@ const RUES = {
 };
 
 module.exports = {
-  RUES, SERRE, saisonDe, noteRef, prixHaut, creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
+  RUES, SERRE, saisonDe, noteRef, prixHaut, chargesEstimees, creerPartie, genererLocaux, adjuger, attribuerLocal, creerCommerce, jouerExercice, estimer,
   classer, score, tresoNette, compatible, maxSalaries, profilDe, tauxDe, tauxBanque, chanceEmprunt, ATOUTS, DEFAUTS,
 };

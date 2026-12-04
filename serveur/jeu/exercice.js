@@ -47,7 +47,7 @@ function evenementDe(etat, an) {
   const dernier = passes.at(-1) || null;
   const finCourte = etat.duree <= 3 && an === etat.duree && !passes.some(Boolean); // au moins un en partie de 3 ans
   if (!finCourte && !h.proba(dernier ? .6 : .85)) return null;   // environ 2 années sur 3
-  const types = ["moment", "moment", "innovation", "affaire"].filter((t) => t !== dernier && (t !== "affaire" || Object.keys(etat.joueurs).length >= 2));
+  const types = ["moment", "moment", "innovation", "affaire", "affaire"].filter((t) => t !== dernier && (t !== "affaire" || Object.keys(etat.joueurs).length >= 2));
   return h.choisir(types);
 }
 
@@ -56,7 +56,13 @@ function preparerExercice(etat) {
   const evenement = evenementDe(etat, an);
   // bêta 2 : le défi de l'année aussi n'arrive qu'environ une année sur deux, indépendamment de l'événement
   const avecDefi = etat.version < 2 || flux(etat.graine, "defi-annee", an).proba(.5);
-  const prep = { an, joueurs: {}, affaire: null, deals: [], evenement, avecDefi, libere: B2.libererLocaux(etat, an) };
+  // bêta 2 : le marché bouge chaque année, et on l'annonce avant les décisions : celui qui s'adapte gagne
+  const marche = {};
+  if (etat.version >= 2 && an >= 2) {
+    const hm = flux(etat.graine, "marche", an);
+    for (const s of Object.keys(etat.tendances)) { const avant = etat.tendances[s]; etat.tendances[s] = borne(avant * (1 + hm.normal(0, .16)), .6, 1.6); marche[s] = etat.tendances[s] / avant; }
+  }
+  const prep = { an, joueurs: {}, affaire: null, deals: [], evenement, avecDefi, marche, libere: B2.libererLocaux(etat, an) };
   for (const j of Object.values(etat.joueurs)) {
     const h = flux(etat.graine, "prep", an, j.id);
     const ctx = contexteJoueur(etat, j, an);
@@ -142,6 +148,8 @@ function vueJoueur(etat, id) {
     deals: prep.deals.filter((d) => d.de === id || d.a === id),
     partenaires: Object.keys(etat.joueurs).filter((k) => k !== id && C.partenariat(j.secteur, etat.joueurs[k].secteur)),
     tauxBanque: M.tauxBanque(etat, j),
+    marche: prep.marche && prep.marche[j.secteur] ? Math.round((prep.marche[j.secteur] - 1) * 100) : null,
+    concurrents: (etat.concurrents || []).filter((c) => c.an === prep.an && c.cible === id).length,
     coups: etat.options.coups ? Object.entries(C.COUPS).map(([k, c]) => ({ id: k, nom: c.nom, prix: c.prix, risque: Math.min(.95, c.risque + C.RECIDIVE * j.coupsTentes), effet: c.effet })) : null,
   };
 }
@@ -163,7 +171,9 @@ function proposerDeal(etat, de, a, type, params = {}) {
     const p = C.partenariat(A.secteur, B.secteur);
     if (!p) throw new Error("Vos secteurs ne sont pas complémentaires");
     if (etat.partenariats.some((x) => [x.a, x.b].includes(de) && [x.a, x.b].includes(a) && x.fin >= prep.an)) throw new Error("Vous êtes déjà partenaires");
-    deal = { type, nom: p[2], bonus: 1.06, annees: 3 };
+    // +8 % de clients chacun, +3 % de plus si vos boutiques sont voisines
+    const voisins = etat.version >= 2 && A.local && B.local && require("./quartier").proches(etat, A.local.case, B.local.case);
+    deal = { type, nom: p[2], bonus: etat.version >= 2 ? (voisins ? 1.11 : 1.08) : 1.06, voisins: !!voisins, annees: 3 };
   } else throw new Error("Type de deal inconnu");
   const d = { id: `${prep.an}-${prep.deals.length + 1}`, de, a, statut: "propose", ...deal };
   prep.deals.push(d);
@@ -233,7 +243,9 @@ function resoudreExercice(etat, decisions = {}) {
     // avocat contre les coups en douce
     if (d.avocat && etat.options.coups) { ajouter(id, { cout: C.AVOCAT.prix }); j.avocat = true; } else j.avocat = false;
     const off = Number.isInteger(d.demenage) ? prep.joueurs[id].offres[d.demenage] : null;
-    coreDec[id] = { prix: d.prix, salaries: d.salaries, gamme: d.gamme, action: "rien", emprunt: d.emprunt, tauxDemande: d.tauxDemande,
+    // du neuf cette année ? (amélioration, action, innovation, local) : sinon les clients se lassent un peu
+    const neuf = (d.ameliorations || []).length > 0 || (d.action && d.action !== "rien" && prep.joueurs[id].actions.includes(d.action)) || !!inno || !!d.local;
+    coreDec[id] = { neuf, prix: d.prix, salaries: d.salaries, gamme: d.gamme, action: "rien", emprunt: d.emprunt, tauxDemande: d.tauxDemande,
       demenagement: off ? { frais: off.frais, local: { ...j.local, m2: off.m2, passage: off.passage, loyerMois: off.loyerMois, atout: null, defaut: null } } : null };
   }
 

@@ -2,7 +2,7 @@
 import { useState, useEffect } from "preact/hooks";
 import { html, toast } from "../composants.js";
 import { api } from "../api.js";
-import { Entete, Attente, Pastille, useAgir, euros, icSecteur, estimer, Jauge, Scene, ambianceSalle, objectif, nomLieu, NOMS_SECTEURS, couleurJoueur } from "./jeu.js";
+import { Entete, Attente, Pastille, useAgir, euros, icSecteur, estimer, Jauge, Scene, ambianceSalle, objectif, nomLieu, NOMS_SECTEURS, couleurJoueur, resultatEstime, ResultatEstime } from "./jeu.js";
 import { Plan, LegendeNiveaux, NIVEAUX } from "./plan.js";
 import { Vitrine, RueJoueurs, useCompteur } from "./vitrine.js";
 import { jouer } from "../son.js";
@@ -74,7 +74,9 @@ export function EcranAnnee({ code, jeu }) {
         humeur=${db && db.resultat < 0 ? "mal" : "bien"} innovations=${(m.innovations || []).concat(DECOR_ACTION[d.action] || [])} renov=${(m.renov || 0) + (d.action === "renov" ? 1 : 0)} hauteur=${290} /></${Scene}>
     <main class="panneau">
       <div class="salle-cette-annee"><span>Avec tes réglages : <b>${pctSalle >= 97 ? "salle pleine" : "salle remplie à " + pctSalle + " %"}</b></span><${Jauge} x=${salle.remplissage} />
-        ${salle.file > 0 && html`<span class="queue">Ça risque de faire la queue : des clients repartiront</span>`}</div>
+        ${salle.file > 0 && html`<span class="queue">${pctSalle >= 85 ? "Salle pleine : des clients repartiront" : "Ton équipe ne suit pas : des clients repartiront, même avec de la place"}</span>`}</div>
+      ${jeu.beta2 && html`<${ResultatEstime} r=${resultatEstime(est, d.gamme, prix, d.salaries)} />`}
+      ${jeu.beta2 && ex.marche !== null && ex.marche !== undefined && Math.abs(ex.marche) >= 2 && html`<div class=${"j-auto marche " + (ex.marche > 0 ? "hausse" : "baisse")}>${ex.marche > 0 ? "📈" : "📉"} Ton marché cette année : la demande ${ex.marche > 0 ? "monte" : "baisse"} de <b>${Math.abs(ex.marche)} %</b>. ${ex.marche > 0 ? "Pense à ton équipe et à tes prix." : "Allège ton équipe ou baisse un peu tes prix."}</div>`}
     ${db && html`<div class="j-passe" style="margin:0"><div class="h"><span class="surtitre">L'an dernier</span><span>${db.clients} ${est.clients}</span><${Jauge} x=${db.remplissage} /><span>${Math.round(db.remplissage * 100)} %</span></div>
       <div class="chiffres"><span>CA <b>${euros(db.ca)}</b></span><span>Résultat <b class=${db.resultat >= 0 ? "pos" : "neg"}>${euros(db.resultat)}</b></span><span>Note <b>${String(m.note).replace(".", ",")} ★</b></span>${db.refuses > 0 && html`<span class="neg">${db.refuses} refusés/jour</span>`}</div>
       ${pourquoi(db)[0] && html`<div class="cause">${pourquoi(db)[0][2]}</div>`}</div>`}
@@ -148,15 +150,15 @@ function Decisions({ jeu, d, maj, plein, voirPlan, nb }) {
   const rang = (o) => (localChoisi && localChoisi.local === o.id ? -100 : 0) + (o.usages.includes("agrandir") ? -50 : 0) + (o.nouveau ? -20 : 0) - o.passage * 3 + o.pdp / 1e6;
   const tries = ex.locaux.slice().sort((a, b) => rang(a) - rang(b)), montres = tous ? tries : tries.slice(0, 2);
   return html`${pn && !voirNiv && html`<button type="button" class="carte niveau-ligne" onClick=${() => setVoirNiv(true)}><span class="etiq">VERS ${pn.vers === 3 ? "INSTITUTION" : "BONNE ADRESSE"}</span><span class="points-niv">${pn.conditions.map((c) => html`<i class=${c.ok ? "ok" : ""}></i>`)}</span><b>${faits} sur ${pn.conditions.length}</b><span>▾</span></button>`}
-    ${pn && voirNiv && html`<div class="carte niveau-progres" onClick=${() => setVoirNiv(false)}><div class="etiq">POUR DEVENIR ${NIVEAUX[pn.vers][0] === "Institution" ? "UNE INSTITUTION" : "UNE BONNE ADRESSE"} · <span>${pn.vers === 2 ? "débloque l'agrandissement et une 2e boutique" : "débloque une 3e boutique, prix mieux acceptés"}</span></div>
+    ${pn && voirNiv && html`<div class="carte niveau-progres" onClick=${() => setVoirNiv(false)}><div class="etiq">POUR DEVENIR ${NIVEAUX[pn.vers][0] === "Institution" ? "UNE INSTITUTION" : "UNE BONNE ADRESSE"} · <span>${pn.vers === 2 ? "+6 % de passage, et tu t'étends sans frais en plus" : "+12 % de passage, une 3e boutique, prix mieux acceptés"}</span></div>
       ${pn.conditions.map((c) => html`<div class=${"cond" + (c.ok ? " ok" : "")}><span>${c.ok ? "✓" : "✗"}</span><span>${c.txt}</span><b>${c.val}</b></div>`)}
       <small>D'après ton bilan de l'an dernier. On vérifie à la fin de chaque année.</small></div>`}
     ${ex.annonce && html`<div class="j-auto annonce">📣 L'an prochain, un beau local sera à vendre : <b>${ex.annonce.rue}</b>. <button type="button" class="j-petit" onClick=${() => voirPlan({ selection: ex.annonce.case })}>🗺 voir</button></div>`}
-    ${m.niveau < 2 && ex.aVendre > 0 && html`<div class="j-auto">🔒 ${ex.aVendre > 1 ? ex.aVendre + " locaux sont" : "Un local est"} à vendre dans le quartier : deviens une Bonne adresse pour t'étendre.</div>`}
+    ${m.niveau < 2 && ex.locaux.length > 0 && html`<div class="j-auto">💡 Tu peux t'étendre dès maintenant, mais avec 30 % de frais en plus tant que tu n'es pas une Bonne adresse.</div>`}
     <section class="j-bloc"><h2><i>1</i>Tes décisions <small class=${"j-max" + (nb ? " on" : "")}>${nb ? nb + " sur 2" : "jusqu'à 2"}</small></h2>
     <div class="j-options">
       ${ex.ameliorations.map((a) => { const sel = d.ameliorations.includes(a.id); return html`<button type="button" class=${"j-opt amelio" + (sel ? " sel" : "")} aria-pressed=${sel} disabled=${bloque(sel) || a.cout > m.treso + 15000} onClick=${() => maj("ameliorations", sel ? d.ameliorations.filter((x) => x !== a.id) : d.ameliorations.concat(a.id))}>
-        <span><b>${a.nom}</b><small>${a.txt}</small>${a.cible && html`<small class="prog">Utile : l'an dernier, ${PROBLEMES[a.cible]}</small>`}</span><span class="prix">${euros(a.cout)}</span></button>`; })}
+        <span><b>${a.nom}</b><small>${a.txt}</small>${a.cible && html`<small class="prog">Utile : l'an dernier, ${PROBLEMES[a.cible]}</small>`}${a.coupDePouce && html`<small class="prog">−30 % : coup de pouce aux derniers du classement</small>`}</span><span class="prix">${euros(a.cout)}</span></button>`; })}
       ${ex.ameliorations.length > 0 && html`<p class="aide-petite">Une amélioration est un investissement : elle s'amortit sur 5 ans et ce qui n'est pas amorti compte dans ta valeur.</p>`}
       ${montres.map((o) => { const sel = localChoisi && localChoisi.local === o.id; const usage = sel ? localChoisi.usage : o.usages[0];
         return html`<div class=${"j-opt local" + (sel ? " sel" : "")} role="group">
@@ -164,7 +166,7 @@ function Decisions({ jeu, d, maj, plein, voirPlan, nb }) {
             <span><b>${o.usages.length === 1 && o.usages[0] === "agrandir" ? "Le local voisin" : o.rue}${o.nouveau ? html` <em class="tag-nouveau">NOUVEAU</em>` : ""}</b>
               <small>${o.m2} m² · passage ${"●".repeat(o.passage)}${"○".repeat(3 - o.passage)} · ${euros(o.loyerMois)}/mois · ouvert à tous</small>
               <small class="prog">${usage === "agrandir" ? "T'agrandir : plus de places, même boutique" : "Ouvrir une boutique de plus, tenue par un gérant"}</small></span>
-            <span class="prix">dès ${euros(o.pdp)}</span></button>
+            <span class="prix">dès ${euros(m.niveau < 2 ? Math.round(o.pdp * 1.3 / 1000) * 1000 : o.pdp)}${m.niveau < 2 ? html`<small>frais +30 % compris</small>` : ""}</span></button>
           <div class="j-opt-pied"><button type="button" class="j-petit" onClick=${() => voirPlan({ selection: o.case })}>🗺 voir</button>
             ${sel && o.usages.length > 1 && html`<span class="j-usage">${o.usages.map((u) => html`<button type="button" class=${"j-petit" + (usage === u ? " on" : "")} onClick=${() => maj("local", { ...localChoisi, usage: u })}>${u === "agrandir" ? "T'agrandir" : "Ouvrir une boutique"}</button>`)}</span>`}
             ${sel && html`<label class="j-mise">Si on te le dispute, tu montes jusqu'à <input type="number" min=${o.pdp} step="1000" value=${localChoisi.max} onInput=${(e) => maj("local", { ...localChoisi, max: Math.max(o.pdp, +e.target.value || o.pdp) })} /> €</label>`}</div></div>`; })}
@@ -209,7 +211,7 @@ function NegoTaux({ base, valeur, changer }) {
 }
 
 function texteDeal(jeu, x, moi) {
-  if (x.type === "partenariat") return html`un partenariat de 3 ans : « ${x.nom} », +6 % de clients pour vous deux.`;
+  if (x.type === "partenariat") return html`un partenariat de 3 ans : « ${x.nom} », +${Math.round((x.bonus - 1) * 100)} % de clients pour vous deux${x.voisins ? " (vous êtes voisins)" : ""}.`;
   const total = Math.round(x.montant * Math.pow(1 + x.taux, x.annees));
   const preteurMoi = x.preteur === moi;
   return html`${x.type === "pret" ? "un prêt sur 3 ans" : "une avance de trésorerie"} : ${preteurMoi ? "tu prêtes" : "tu reçois"} <b>${euros(x.montant)}</b> maintenant, ${preteurMoi ? "et tu récupères" : "puis tu rembourses"} <b>${euros(total / x.annees)}</b> ${x.annees > 1 ? "par an pendant " + x.annees + " ans" : "l'an prochain"}.`;
@@ -226,13 +228,14 @@ function FormDeal({ jeu, deal, setDeal, envoyer, occupe }) {
         <input type="range" min="1000" max="100000" step="1000" value=${deal.montant} onInput=${(e) => maj("montant", +e.target.value)} aria-label="Montant" />
         <input type="range" min="0" max=".15" step=".01" value=${deal.taux} onInput=${(e) => maj("taux", +e.target.value)} aria-label="Taux" /></div>
       <div class="j-risque">Frise : ${(deal.sens || "preter") === "preter" ? "toi −" : "toi +"}${euros(deal.montant)} maintenant, puis ${(deal.sens || "preter") === "preter" ? "+" : "−"}${euros(total / (deal.type === "pret" ? 3 : 1))} ${deal.type === "pret" ? "par an pendant 3 ans" : "l'an prochain"}. Pour ${nomDe(jeu, deal.a)}, l'inverse.</div>`
-      : html`<div class="j-risque">+6 % de clients pour vous deux pendant 3 ans, si vos secteurs sont complémentaires (restaurant et bar, salle de sport et boulangerie…).</div>`}
+      : html`<div class="j-risque">${jeu.beta2 ? "+8 % de clients pour vous deux pendant 3 ans (+11 % si vos boutiques sont voisines)" : "+6 % de clients pour vous deux pendant 3 ans"}, si vos secteurs sont complémentaires (restaurant et bar, salle de sport et boulangerie…).</div>`}
     <div class="j-deux"><button class="btn btn-contour" type="button" onClick=${() => setDeal(null)}>Annuler</button><button class="btn btn-plein" type="button" disabled=${occupe} onClick=${envoyer}>Envoyer</button></div></div>`;
 }
 
 // ---------------- Bilan ----------------
 function pourquoi(b) {
   const l = [];
+  if (b.faillite && b.noteCauses) l.push(["neg", "⚖️", "Redressement judiciaire : la banque a repris ton découvert dans ta dette, à rembourser sur 5 ans. Tu gardes ton commerce et ton équipe, mais 20 % de ta valeur finale sera retenue."]);
   if (b.refuses > 0) l.push(["neg", "🚪", `Tu as refusé ${b.refuses} clients par jour : ton équipe ou ton local est trop petit. Monte tes prix, renforce l'équipe ou agrandis-toi.`]);
   if (b.remplissage < .6 && b.clients > 0) l.push(["neg", "🪑", `Ton commerce n'était rempli qu'à ${Math.round(b.remplissage * 100)} % : trop d'équipe ou trop de place pour la demande.`]);
   if (b.salaires > b.ca * .45) l.push(["neg", "👥", `Les salaires pèsent ${Math.round(b.salaires / Math.max(1, b.ca) * 100)} % de ton chiffre d'affaires.`]);
@@ -291,7 +294,7 @@ export function EcranBilan({ code, jeu }) {
       <section class="j-bloc"><h2>Classement · ${jeu.contexte.victoire.nom.toLowerCase()}</h2>
         ${bi.classement.map((x, k) => html`<button type="button" class=${"j-rang" + (x.id === jeu.moi.id ? " moi" : "")} onClick=${() => setDetail(detail === x.id ? null : x.id)}>
           <span class="n">${k + 1}<small class=${x.mouvement > 0 ? "monte" : x.mouvement < 0 ? "baisse" : ""}>${x.mouvement > 0 ? "▲" + x.mouvement : x.mouvement < 0 ? "▼" + -x.mouvement : "="}</small></span><${Pastille} j=${jr(jeu, x.id)} />
-          <span class="nom"><b>${x.id === jeu.moi.id ? "Toi" : x.nom}</b><small>${icSecteur(x.secteur)} ${x.enseigne}${x.faillites ? " · faillite, classé derrière" : ""}</small></span>
+          <span class="nom"><b>${x.id === jeu.moi.id ? "Toi" : x.nom}</b><small>${icSecteur(x.secteur)} ${x.enseigne}${x.faillites ? (jeu.beta2 ? " · en redressement (−20 % à la fin)" : " · faillite, classé derrière") : ""}</small></span>
           <span class="val"><${Defile} v=${x.score} f=${(n) => formatScore(bi.victoire, n)} /><small>résultat ${euros(x.resultat)}</small></span></button>
           ${detail === x.id && html`<div class="j-detail"><div><span>Chiffre d'affaires</span><b>${euros(x.ca)}</b></div><div><span>Trésorerie</span><b>${euros(x.treso)}</b></div><div><span>Dettes</span><b>${euros(x.dette)}</b></div><div><span>Clients/jour</span><b>${x.clients}</b></div><div><span>Note</span><b>${String(x.note).replace(".", ",")} ★</b></div></div>`}`)}
       </section>
@@ -335,7 +338,6 @@ export function EcranFin({ jeu }) {
   const min = Math.min(0, ...f.courbes.flatMap((c) => c.points.filter((x) => x !== null)));
   const W = 320, H = 150, n = Math.max(2, f.courbes[0].points.length);
   const x = (i) => 10 + i * (W - 20) / (n - 1), y = (s) => H - 10 - (s - min) / (max - min || 1) * (H - 20);
-  const COUL = ["#1E1B2E", "#C8553D", "#2A9D8F", "#6D597A", "#E09F3E", "#3D5A80"];
   return html`<div class="ecran">
     <${Scene} jeu=${jeu} chrono=${false} nuit=${jeu.nuit} pilules=${html`<span class="pil">Partie terminée</span>`}>
       <${RueJoueurs} joueurs=${podium.map((p) => { const j = jr(jeu, p.id); return { nom: p.nom, secteur: p.secteur, enseigne: p.enseigne || p.nom, m2: j.local ? j.local.m2 : 60, moi: p.id === jeu.moi.id }; })} nuit=${jeu.nuit} hauteur=${260} /></${Scene}>
@@ -344,11 +346,11 @@ export function EcranFin({ jeu }) {
       ${f.elo && html`<div class=${"elo-fin " + (f.elo.delta >= 0 ? "pos" : "neg")}><span>Partie classée</span><b>${f.elo.delta > 0 ? "+" : ""}${f.elo.delta} elo</b><span>${f.elo.avant} → ${f.elo.apres}</span></div>`}
       ${arret}
       <section class="j-bloc"><h2>Le podium</h2>${podium.map((p, k) => html`<div class=${"j-rang" + (p.id === jeu.moi.id ? " moi" : "")} style=${"animation-delay:" + (podium.length - k) * .5 + "s"}>
-        <span class="n">${k + 1}</span><${Pastille} j=${jr(jeu, p.id)} /><span class="nom"><b>${p.nom}</b><small>${p.forfait ? "a déclaré forfait" : f.titres[p.id] || ""}${p.faillites ? " · a fait faillite" : ""}</small></span><span class="val">${formatScore(v, p.score)}</span></div>`)}</section>
+        <span class="n">${k + 1}</span><${Pastille} j=${jr(jeu, p.id)} /><span class="nom"><b>${p.id === jeu.moi.id ? "Toi" : p.nom}</b><small>${p.forfait ? "a déclaré forfait" : f.titres[p.id] || ""}${p.faillites ? (jeu.beta2 ? " · redressement judiciaire" : " · a fait faillite") : ""}</small></span><span class="val">${formatScore(v, p.score)}</span></div>`)}</section>
       <section class="j-bloc"><h2>La partie, année par année</h2>
         <div class="carte"><svg viewBox=${"0 0 " + W + " " + H} style="width:100%;height:auto" role="img" aria-label="Évolution du score de chaque joueur">
-          ${f.courbes.map((c) => html`<polyline fill="none" stroke=${COUL[+c.id % COUL.length]} stroke-width=${c.id === jeu.moi.id ? 3 : 2} points=${c.points.map((s, i) => s === null ? "" : x(i) + "," + y(s)).join(" ")} />`)}
-        </svg><div class="j-legende">${f.courbes.map((c) => html`<span><i style=${"background:" + COUL[+c.id % COUL.length]}></i>${c.nom}</span>`)}</div></div></section>
+          ${f.courbes.map((c) => html`<polyline fill="none" stroke=${couleurJoueur(c.id)} stroke-width=${c.id === jeu.moi.id ? 3 : 2} points=${c.points.map((s, i) => s === null ? "" : x(i) + "," + y(s)).join(" ")} />`)}
+        </svg><div class="j-legende">${f.courbes.map((c) => html`<span><i style=${"background:" + couleurJoueur(c.id)}></i>${c.id === jeu.moi.id ? "Toi" : c.nom}</span>`)}</div></div></section>
     </main>
     <div class="pied"><div class="j-deux"><a class="btn btn-contour" href="#/accueil" style="text-decoration:none">Menu principal</a><a class="btn btn-plein" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div>
   </div>`;

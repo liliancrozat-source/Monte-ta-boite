@@ -399,11 +399,27 @@ function regler(etat, j) {
   const c = B.creation(etat, j); etat.difficulte = sauf;
   return { prix: c.prix, salaries: c.salaries };
 }
+// Bêta 2 : les bots proposent eux aussi des partenariats (secteurs complémentaires) et des prêts à ceux qui manquent d'argent
+function propositionsBots(etat) {
+  const an = etat.preparation.an;
+  for (const id of bots(etat)) {
+    const j = etat.joueurs[id], h = flux(etat.graine, "bot-propose", an, id);
+    const autres = ids(etat).filter((k) => k !== id && etat.joueurs[k].local);
+    const tente = (k, type, params) => {
+      try { const deal = X.proposerDeal(etat, id, k, type, params); if (etat.joueurs[k].bot) X.repondreDeal(etat, deal.id, k, B.repondreDeal(etat, etat.joueurs[k], deal)); return true; } catch (e) { return false; }
+    };
+    const partenaires = h.melanger(autres.filter((k) => C.partenariat(j.secteur, etat.joueurs[k].secteur)));
+    if (partenaires.length && h.proba(.45)) tente(partenaires[0], "partenariat");
+    const fauches = autres.filter((k) => etat.joueurs[k].treso < 15000);
+    if (fauches.length && j.treso > 120000 && h.proba(.3)) tente(h.choisir(fauches), "pret", { montant: 20000, taux: .07 });
+  }
+}
 function debuterAnnee(etat, now) {
   const d = etat.deroule;
   X.preparerExercice(etat);
   d.decisions = {};
   for (const id of bots(etat)) d.decisions[id] = { ...B.decisionsAnnee(etat, etat.joueurs[id]), valide: true };
+  if (etat.version >= 2) propositionsBots(etat);
   d.phase = "annee"; d.fin = now + DUREES.annee;
   return "encore";
 }
@@ -504,6 +520,11 @@ function changementsQuartier(etat, id) {
     const c = etat.joueurs[k].local && etat.joueurs[k].local.case;
     if (n && n0 && n > n0 && c !== undefined) l.push({ case: c, titre: `${nom(k)} ${k === id ? "deviens" : "devient"} ${NOMS_NIVEAUX[n]}`, detail: "+" + Math.round((B2.B2.bonusNiveau[n] - 1) * 100) + " % de passage" });
   }
+  // le marché bouge dans le quartier : concurrent venu chez le 1er, commerce qui change d'activité
+  const an = etat.annee + 1, NS = (x) => (D.SECTEURS[x] || { nom: x }).nom.toLowerCase();
+  for (const c of (etat.concurrents || []).filter((c) => c.an === an))
+    l.push({ case: c.case, titre: c.cible === id ? "Un concurrent s'installe à côté de toi" : `Un concurrent s'installe à côté de ${nom(c.cible)}`, detail: `Le succès attire la concurrence : ${NS(etat.joueurs[c.cible].secteur)}, −10 % de clients pour ${c.cible === id ? "toi" : "lui"}` });
+  if (etat.changeCommerce && etat.changeCommerce.an === an) { const c = etat.changeCommerce; l.push({ case: c.case, titre: "Un commerce change d'activité", detail: `${NS(c.avant)} → ${NS(c.apres)}` }); }
   const prep = etat.preparation;
   if (prep && prep.libere !== null && prep.libere !== undefined) { const k = etat.quartier.cases[prep.libere]; l.push({ case: k.id, titre: "Un local est à vendre", detail: `${k.rue} · ouvert à tous, cette année seulement` }); }
   if (etat.annonce) l.push({ case: etat.annonce.case, titre: "L'an prochain, ce local sera à vendre", detail: `${etat.annonce.rue} · prépare-toi` });
@@ -539,7 +560,7 @@ function estimations(etat, j) {
     const local = M.estimer(etat, j, { gamme: g, salaries: 999 }).capacite;
     res[g] = { bande: b, haut, pas, points, parSalarie: Math.round(parSalarie * 10) / 10, capaciteLocal: Math.round(local) };
   }
-  return { gammes: res, saison: etat.version >= 2 ? M.saisonDe(D.LIEUX[etat.contexte.lieu]) : 0, serre: etat.version >= 2 ? M.SERRE : 0, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite, clients: s.mensuel ? "abonnés" : "clients/jour", precision: precis ? "précise" : connu ? "affinée" : "approximative" };
+  return { gammes: res, charges: etat.version >= 2 ? M.chargesEstimees(etat, j) : null, saison: etat.version >= 2 ? M.saisonDe(D.LIEUX[etat.contexte.lieu]) : 0, serre: etat.version >= 2 ? M.SERRE : 0, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite, clients: s.mensuel ? "abonnés" : "clients/jour", precision: precis ? "précise" : connu ? "affinée" : "approximative" };
 }
 
 function vueBilan(etat, id) {
