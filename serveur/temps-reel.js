@@ -32,6 +32,8 @@ function brancher(httpServer) {
   });
 
   io.on("connection", (socket) => {
+    // chaque téléphone écoute aussi ce qui concerne son joueur (invitations…)
+    socket.join("joueur:" + socket.data.joueurId);
     // Le téléphone affiche une partie : il rejoint son salon et reçoit tout de suite la version actuelle.
     socket.on("suivre", async (m, cb) => {
       try {
@@ -88,6 +90,7 @@ function brancher(httpServer) {
   };
   stats.vidangePeriodique(io);
   parties.brancherPrevenir(envoyer);
+  parties.brancherPrevenirJoueur((joueurId, type) => io.to("joueur:" + joueurId).emit(type));
   direct.brancherPrevenir(envoyer);
   return io;
 }

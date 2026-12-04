@@ -33,6 +33,20 @@ setTimeout(menage, 5000); setInterval(menage, 3600 * 1000).unref();
 // Fonction appelée après chaque changement, pour prévenir les téléphones en direct (temps-reel.js).
 let prevenir = () => {};
 function brancherPrevenir(fn) { prevenir = fn; }
+// Prévenir un joueur précis (hors partie) : sert aux invitations, branché par le temps réel
+let prevenirJoueur = () => {};
+function brancherPrevenirJoueur(fn) { prevenirJoueur = fn; }
+// Après une invitation : l'ami la voit tout de suite s'il a l'appli ouverte, sinon il reçoit une notification
+async function signalerInvitations(partieId, de, ids) {
+  try {
+    const p = (await q("select code from parties where id = $1", [partieId])).rows[0]; if (!p) return;
+    const invites = (await q("select joueur_id from invitations where partie_id = $1 and joueur_id = any($2::bigint[])", [partieId, ids])).rows;
+    for (const x of invites) {
+      prevenirJoueur(x.joueur_id, "invitation");
+      require("./notifs").prevenirSiAbsent(x.joueur_id, { titre: de.pseudo + " t'invite", texte: "Une partie de Monte ta boîte t'attend. Ouvre l'appli pour la rejoindre.", lien: "/#/accueil", tag: "invit-" + p.code });
+    }
+  } catch (e) { console.error("invitation", e.message); }
+}
 
 const nettoyerCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
 function nouveauCode() { let c = ""; for (let i = 0; i < 4; i++) c += LETTRES[crypto.randomInt(LETTRES.length)]; return c; }
@@ -128,7 +142,7 @@ function routes() {
       `select count(*) n from participants pa join parties p on p.id = pa.partie_id
        where pa.joueur_id = $1 and p.etat in ('attente','en_cours') and not ${LACHEE}`, [req.joueur.id])).rows[0].n;
     if (Number(actives) >= MAX_PARTIES_ACTIVES) throw new ErreurJeu(429, "Tu as déjà " + MAX_PARTIES_ACTIVES + " parties en cours. Termine ou quitte-en une avant d'en créer une autre.");
-    let code = null;
+    let code = null, partieId = null;
     for (let essai = 0; essai < 20 && !code; essai++) {
       const c = nouveauCode();
       try {
@@ -137,11 +151,13 @@ function routes() {
           await sql("insert into participants (partie_id, place, joueur_id) values ($1, 0, $2)", [p.id, req.joueur.id]);
           // invitations : seulement à de vrais amis
           if (invites.length) await sql(INVITER, [p.id, req.joueur.id, invites]);
+          partieId = p.id;
         });
         code = c;
       } catch (e) { if (e.code !== "23505") throw e; } // code déjà pris : on en tire un autre
     }
     if (!code) throw new ErreurJeu(503, "Réessaie dans un instant.");
+    if (invites.length) signalerInvitations(partieId, req.joueur, invites);
     res.json({ partie: await vue(code, req.joueur.id) });
   }));
 
@@ -162,6 +178,7 @@ function routes() {
     const dedans = (await q("select 1 from participants where partie_id = $1 and joueur_id = $2", [p.id, req.joueur.id])).rows.length;
     if (!dedans) throw new ErreurJeu(403, "Tu ne joues pas dans cette partie.");
     await q(INVITER, [p.id, req.joueur.id, ids]);
+    signalerInvitations(p.id, req.joueur, ids);
     res.json({ ok: true });
   }));
 
@@ -257,4 +274,4 @@ function routes() {
   return r;
 }
 
-module.exports = { routes, vue, brancherPrevenir, nettoyerCode, creerEtLancer, ErreurJeu, LACHEE };
+module.exports = { routes, vue, brancherPrevenir, brancherPrevenirJoueur, nettoyerCode, creerEtLancer, ErreurJeu, LACHEE };

@@ -12,7 +12,7 @@ import { Classement, AjoutParLien } from "./ecrans/social.js";
 import { Creer } from "./ecrans/creer.js";
 import { Rejoindre } from "./ecrans/rejoindre.js";
 import { Partie } from "./ecrans/partie.js";
-import { couper, presence } from "./temps-reel.js";
+import { couper, presence, surEvenement } from "./temps-reel.js";
 import { appliquerTheme, themeDuCompte } from "./theme.js";
 // l'apparence du dernier compte connecté sur cet appareil, dès le premier affichage (évite un flash clair)
 try { themeDuCompte(localStorage.getItem("mtb-dernier-compte")); } catch (e) { appliquerTheme(); }
@@ -73,6 +73,11 @@ function Appli() {
 
   // connecté : l'appli signale sa présence (pas de notification si tu l'as sous les yeux) et rattache ce téléphone au compte
   useEffect(() => { if (session.etat === "connecte") { presence(); rafraichirAbonnement(); } }, [session.etat, session.joueur && session.joueur.id]);
+  // une invitation reçue ailleurs que sur l'accueil : un petit message pour aller la voir
+  useEffect(() => {
+    if (session.etat !== "connecte") return;
+    return surEvenement("invitation", () => { if (!/^#\/(accueil)?$/.test(location.hash || "#/")) toast("📨 Nouvelle invitation : va sur l'accueil pour la rejoindre"); });
+  }, [session.etat, session.joueur && session.joueur.id]);
   // apparence : celle du compte connecté ; écran de connexion et nouveaux comptes en clair
   useEffect(() => {
     const id = session.etat === "connecte" && session.joueur ? String(session.joueur.id) : null;

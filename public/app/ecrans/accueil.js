@@ -3,6 +3,8 @@ import { useState, useEffect } from "preact/hooks";
 import { html, Squelette, Avatar, Barre, toast } from "../composants.js";
 import { api, enCache, mettreEnCache } from "../api.js";
 import { RueAccueil } from "./vitrine.js";
+import { surEvenement } from "../temps-reel.js";
+import { jouer } from "../son.js";
 
 const NOM_DUREE = { rapide: "Partie rapide", normale: "Partie normale", longue: "Partie longue" };
 const DUREES = [["rapide", "Rapide", "3 années"], ["normale", "Normale", "5 années"], ["longue", "Longue", "8 années"]];
@@ -113,7 +115,13 @@ export function Accueil({ joueur }) {
   const [feuille, setFeuille] = useState(null);
   useEffect(() => {
     api("/parties").then((r) => setParties(mettreEnCache("parties", r.parties))).catch(() => setParties((x) => x || []));
-    api("/parties/invitations").then((r) => setInvitations(mettreEnCache("invitations", r.invitations))).catch(() => {});
+    // les invitations arrivent en direct, et on revérifie quand l'appli revient au premier plan
+    const majInvit = () => api("/parties/invitations").then((r) => setInvitations(mettreEnCache("invitations", r.invitations))).catch(() => {});
+    majInvit();
+    const arret = surEvenement("invitation", () => { majInvit(); jouer("notification"); });
+    const auPremierPlan = () => { if (document.visibilityState === "visible") majInvit(); };
+    document.addEventListener("visibilitychange", auPremierPlan);
+    return () => { arret(); document.removeEventListener("visibilitychange", auPremierPlan); };
   }, []);
   // l'accueil ne montre que les parties lancées (en ligne ou solo) ; les salles d'attente restent dans « toutes tes parties »
   const actives = (parties || []).filter((p) => p.etat === "en_cours");

@@ -26,6 +26,12 @@ export function suivrePartie(code, fn) {
   return () => { if (suivie && suivie.code === code) { suivie = null; socket.emit("ne-plus-suivre"); } };
 }
 
+// Un événement adressé à ce joueur (ex. « invitation ») : fn() à chaque fois. Renvoie de quoi arrêter.
+export function surEvenement(type, fn) {
+  const s = connecter(); s.on(type, fn);
+  return () => s.off(type, fn);
+}
+
 // État de la connexion, pour afficher un bandeau « reconnexion… ».
 export const estConnecte = () => !!(socket && socket.connected);
 export function surConnexion(fn) { ecouteurs.add(fn); return () => ecouteurs.delete(fn); }
