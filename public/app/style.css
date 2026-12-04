@@ -1108,3 +1108,4 @@ html[data-theme="sombre"] .j-opt.coup-opt { background: #3A1E1A; border-color: #
 .j-auto.marche.hausse { border-left: 4px solid var(--vert); }
 .j-auto.marche.baisse { border-left: 4px solid var(--rouge); }
 .j-opt .prix small { display: block; font-size: 10px; font-weight: 600; opacity: .7; }
+.res-estime.perte small { flex-basis: auto; }

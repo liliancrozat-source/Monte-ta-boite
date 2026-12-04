@@ -383,9 +383,8 @@ export function resultatEstime(est, gamme, prix, salaries) {
     : e.capacite < e.min * .85 ? "ton équipe est trop petite pour la demande : tu refuses des clients" : "tes ventes ne couvrent pas ton loyer et tes frais : essaie une autre gamme ou un autre prix";
   return { min: Math.round(bas.r / 1000) * 1000, max: Math.round(haut.r / 1000) * 1000, pourquoi };
 }
-export const ResultatEstime = ({ r }) => r && html`<div class=${"res-estime" + (r.max < 0 ? " perte" : r.min < 0 ? " juste" : "")}>
-  <span>Résultat estimé cette année</span><b>${r.min === r.max ? euros(r.min) : euros(r.min) + " à " + euros(r.max)}</b>
-  ${r.max < 0 && html`<small>⚠️ Avec ces réglages, tu perds de l'argent : ${r.pourquoi}.</small>`}</div>`;
+// Pas de chiffre (le résultat reste une inconnue) : seulement une alerte quand les réglages font clairement perdre de l'argent
+export const ResultatEstime = ({ r }) => r && r.max < 0 && html`<div class="res-estime perte"><small>⚠️ Attention : avec ces réglages, tu risques de perdre de l'argent. ${r.pourquoi.charAt(0).toUpperCase() + r.pourquoi.slice(1)}.</small></div>`;
 // Jauge de remplissage : verte quand c'est bien rempli sans refuser de monde
 export const Jauge = ({ x }) => html`<span class=${"j-jauge" + (x >= .97 ? " plein" : x < .6 ? " vide" : "")} role="img" aria-label=${"Rempli à " + Math.round(x * 100) + " %"}><i style=${"width:" + Math.round(Math.min(1, x) * 100) + "%"}></i></span>`;
 export const Points = ({ n }) => html`<span class="j-points" aria-label=${n + " sur 5"}>${[1, 2, 3, 4, 5].map((k) => html`<i class=${k <= n ? "on" : ""}></i>`)}</span>`;
