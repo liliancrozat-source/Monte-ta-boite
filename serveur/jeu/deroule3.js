@@ -6,7 +6,6 @@
 const D = require("./donnees");
 const M3 = require("./beta3/marche");
 const BOTS3 = require("./beta3/bots");
-const OPT = require("./beta3/options");
 const { CLIENTELES, NOMS, B3, AMELIORATIONS } = M3;
 
 const ids = (etat) => Object.keys(etat.joueurs);
@@ -92,32 +91,9 @@ function nettoyer(etat, id, x = {}) {
     else if (g && g.type === "boutique2" && CLIENTELES.includes(g.zone)) grandir.push({ type: "boutique2", zone: g.zone });
   }
   const gener = !etat.b3.sansCoups && x.gener && M3.COUPS[x.gener.type] && etat.joueurs[x.gener.cible] && x.gener.cible !== id ? { type: x.gener.type, cible: String(x.gener.cible) } : null;
-  if (B3.rapide) {
-    const prixNiveau = B3.prixNiveaux[x.prixNiveau] ? x.prixNiveau : "moyen";
-    const staffDelta = Math.max(-B3.equipeEcart, Math.min(B3.equipeEcart, Math.round(+x.staffDelta || 0)));
-    // le coup choisi doit faire partie des options possibles cette année
-    const possibles = OPT.toutes(etat.b3, j).filter((o) => !(etat.b3.sansCoups && o.type === "gener"));
-    const o = x.coup && possibles.find((p) => cleOpt(p) === cleOpt(x.coup));
-    return { gamme, prixNiveau, prix: b[0] + (b[1] - b[0]) * B3.prixNiveaux[prixNiveau], staffAuto: true, staffDelta, staff: j.staff, emprunt, ...OPT.enDecision(o), valide: x.valide !== false };
-  }
   return { gamme, prix, staff, emprunt, grandir, gener, imprevu: !!x.imprevu, valide: x.valide !== false };
 }
 // en campagne, le style du bot (prudent, ambitieux…) devient une façon de jouer la bêta 3
-const cleOpt = (o) => [o.type, o.id || "", o.coup || "", o.cible || "", o.zone || ""].join(":");
-// ce qu'affiche une option du coup de l'année
-function decrireOpt(etat, j, o) {
-  const e = etat.b3, P = e.prochain;
-  const base = { cle: cleOpt(o), o };
-  if (o.type === "amelioration") { const a = AMELIORATIONS.find((x) => x.id === o.id); const rat = e.joueurs.length >= 3 && e.annee > 1 && M3.classement(e).slice(-2).includes(j.id);
-    return { ...base, titre: a.nom, texte: a.effet, revers: a.revers, cout: Math.round(M3.coutAmelio(j, a) * (rat ? B3.rattrapage : 1)), k: a.k, tag: a.k ? NOMS[a.k].toUpperCase() : "TOUS" }; }
-  if (o.type === "local") return { ...base, titre: "Racheter le local voisin", texte: `+${P.local.m2} m², plus de place et plus visible`, revers: "Le moins bien classé l'emporte si plusieurs le veulent", cout: M3.coutA(j, P.local.prix), tag: "LOCAL À VENDRE" };
-  if (o.type === "boutique2") return { ...base, titre: "Ouvrir une 2e boutique", texte: `Chez les ${NOMS[o.zone].toLowerCase()}, tenue par un gérant`, revers: "Un gérant à payer chaque année", cout: M3.coutA(j, 58000), k: o.zone, tag: "INSTITUTION" };
-  if (o.type === "imprevu") return { ...base, titre: P.imprevu.option.nom, texte: `${P.imprevu.nom} : plus ${deK(P.imprevu.k)} chez toi cette année`, revers: "Si tout le monde y va, l'effet se partage", cout: M3.coutA(j, P.imprevu.option.cout), k: P.imprevu.k, tag: "IMPRÉVU" };
-  const c = M3.COUPS[o.coup], nomC = etat.joueurs[o.cible].nom;
-  const txt = { debaucher: `${nomC} perd 8 à 20 % de capacité, selon son équipe`, prix: `Tu lui prends des clients sur sa clientèle principale, ta marge baisse un peu`, rumeur: `Sa satisfaction baisse, moins s'il a des clients fidèles` }[o.coup];
-  return { ...base, titre: `${NOMS_COUPS[o.coup]} · ${nomC}`, texte: txt, risque: c.detection >= 1 ? "Il saura que c'est toi" : `1 chance sur ${Math.round(1 / c.detection)} qu'il sache que c'est toi`, cout: M3.coutA(j, c.cout), tag: "CONTRE " + nomC.toUpperCase(), cible: o.cible };
-}
-
 function decisionsBots(etat) {
   const strat = STRATEGIE[etat.difficulte] || "bon", res = {};
   for (const id of ids(etat)) if (etat.joueurs[id].bot) {
@@ -274,10 +250,6 @@ function vueAnnee(etat, id) {
     boutique2: { possede: !!j.boutique2, permis: j.niveau >= 3, cout: M3.coutA(j, 58000) },
     coups: Object.entries(M3.COUPS).map(([type, c]) => ({ type, nom: NOMS_COUPS[type], cout: M3.coutA(j, c.cout), detection: c.detection })),
     gammeImposee: e.gammeImposee || null,
-    rapide: B3.rapide, prixNiveaux: B3.prixNiveaux, equipeAuto: B3.equipeAuto, equipeEcart: B3.equipeEcart,
-    propositions: OPT.propositions(e, j).filter((o) => !(e.sansCoups && o.type === "gener")).map((o) => decrireOpt(etat, j, o)),
-    toutes: OPT.toutes(e, j).filter((o) => !(e.sansCoups && o.type === "gener")).map((o) => decrireOpt(etat, j, o)),
-    generDes: B3.generDes, imprevuTexte: P.imprevu ? { nom: P.imprevu.nom, k: P.imprevu.k, pct: Math.round((P.imprevu.mult - 1) * 100) } : null,
     cibles: e.sansCoups ? [] : rivaux.map((x) => ({ id: x.id, nom: etat.joueurs[x.id].nom, info: x.boutique2 ? "2 boutiques" : x.staff <= 4 ? "petite équipe" : x.staff <= 8 ? "équipe moyenne" : "grosse équipe", staff: x.staff })),
     emprunt: { taux: B3.taux[j.niveau], duree: B3.dureeEmprunt, max: Math.round(Math.max(60000 * M3.echelleSecteur(j.secteur), 3 * Math.max(0, j.dernier ? j.dernier.resultat + j.dernier.amort : 0)) - j.dettes.reduce((a, d) => a + d.reste, 0)) },
   };
