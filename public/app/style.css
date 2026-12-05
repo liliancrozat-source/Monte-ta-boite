@@ -1299,3 +1299,13 @@ button.b3-pil { cursor: pointer; }
 .b3-niv-but .ok { color: #1E7A52; font-weight: 700; }
 .b3-niv-but > span { display: block; padding-left: 10px; position: relative; }
 .b3-niv-but > span::before { content: "•"; position: absolute; left: 0; }
+.b3-niv { background: #fff; border: 2px solid #1E1B2E; border-radius: 14px; padding: 9px 12px; }
+.b3-niv-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+.b3-niv-h small { font-size: 12px; color: #6E6758; }
+.b3-niv-h small b { color: #C98A00; }
+.b3-niv-c { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 7px; }
+.b3-niv-c small { display: block; font-size: 11px; color: #6E6758; font-weight: 700; }
+.b3-niv-c b { font-size: 14px; } .b3-niv-c b i { font-style: normal; font-weight: 600; color: #6E6758; font-size: 12px; }
+.b3-niv-c span { display: block; height: 6px; background: #F3EBDD; border-radius: 99px; margin-top: 3px; overflow: hidden; }
+.b3-niv-c u { display: block; height: 100%; background: #7B4FC0; }
+.b3-niv-c .ok b i { color: #1E7A52; } .b3-niv-c .ok u { background: #1E7A52; }

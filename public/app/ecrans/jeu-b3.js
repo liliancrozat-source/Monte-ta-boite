@@ -121,9 +121,11 @@ export function EcranAnnee3({ code, jeu }) {
       <div class="b3-ouverture"><${Haut} jeu=${jeu} a=${a} etape=${1} />
         <${PlanZones} jeu=${jeu} /><${Legende} jeu=${jeu} /></div>
       <div class="b3-corps">
-        <div class="b3-niv-ligne"><${Etoiles} n=${niv.n} /><span><b>${niv.nom}</b>${" · le quartier te connaît à " + a.notoriete + "\u00a0%"}${prochain ? html`<small class="b3-niv-but">Pour devenir <b>${NIV_NOM[niv.n + 1]}</b>${"\u00a0:"}
-            <span class=${niv.part >= prochain.part ? "ok" : ""}>${"ta part du quartier " + pc(niv.part).replace(" ", "\u00a0") + ", il faut " + pc(prochain.part).replace(" ", "\u00a0") + (niv.part >= prochain.part ? " ✓" : "")}</span>
-            <span class=${niv.note >= prochain.note ? "ok" : ""}>${"ta satisfaction " + virg(niv.note, 2) + ", il faut " + virg(prochain.note, 2) + (niv.note >= prochain.note ? " ✓" : "")}</span></small>` : html`<small class="b3-niv-but">Le plus haut niveau.</small>`}</span></div>
+        <div class="b3-niv">
+          <div class="b3-niv-h"><span><${Etoiles} n=${niv.n} /> <b>${niv.nom}</b></span>${prochain ? html`<small>Prochain niveau : <b>${"★".repeat(niv.n + 1)} ${NIV_NOM[niv.n + 1]}</b></small>` : html`<small>Niveau maximum</small>`}</div>
+          ${prochain && html`<div class="b3-niv-c">${[["Part du quartier", niv.part, prochain.part, pc(niv.part), pc(prochain.part)], ["Satisfaction", niv.note, prochain.note, virg(niv.note, 2), virg(prochain.note, 2)]].map(([t, v, c, tv, tc]) => html`<div class=${v >= c ? "ok" : ""}>
+            <small>${t}</small><b>${tv} <i>/ ${tc}${v >= c ? " ✓" : ""}</i></b><span><u style=${"width:" + Math.max(3, Math.min(100, (t === "Satisfaction" ? (v - 2) / (c - 2) : v / c) * 100)) + "%"}></u></span></div>`)}</div>`}
+        </div>
         ${a.annonce && html`<div class="b3-annonce"><span aria-hidden="true">📣</span><div><b>L'an prochain : ${a.annonce.texte.charAt(0).toLowerCase() + a.annonce.texte.slice(1)}.</b><small>${a.annonce.hausse ? "+" : "−"}${a.annonce.pct} % ${deK(a.annonce.k)} dans le quartier.</small></div></div>`}
         ${a.imprevu && html`<div class="b3-imprevu" style=${"--k:" + K_FONCE[a.imprevu.k]}>
           <div class="b3-imprevu-h"><span>IMPRÉVU DE L'ANNÉE</span><span>${K_NOM[a.imprevu.k].toUpperCase()}</span></div>
@@ -135,7 +137,7 @@ export function EcranAnnee3({ code, jeu }) {
           </div></div>`}
         <div class="b3-carte"><div class="b3-carte-h"><b class="b3-t">Ton marché</b><small>sur 10 de chaque type</small></div>
           <div class="b3-qui">${jeu.joueurs.slice().sort((x, y) => (y.id === m.id) - (x.id === m.id)).map((j) => html`<span class=${j.id === m.id ? "moi" : ""}><i style=${"background:" + couleurJoueur(j.id)}></i>${j.id === m.id ? "Toi" : j.nom}</span>`)}<span><i style="background:#D9CFC1"></i>Personne</span></div>
-          <div class="b3-aide">Chez toi, 1 bonhomme ≈ ${a.bonhomme} clients par jour · gris : à prendre · <span class="b3-fid"></span> fidèle, dur à te prendre</div>
+          <div class="b3-aide">Le quartier te connaît à ${a.notoriete} % · chez toi, 1 bonhomme ≈ ${a.bonhomme} clients par jour · gris : à prendre · <span class="b3-fid"></span> fidèle, dur à te prendre</div>
           ${a.marche.map((c) => html`<div class="b3-k"><div class="b3-k-h"><i style=${"background:" + K_COUL[c.k]}></i><b>${c.nom}</b><b class="b3-etat" style=${"background:" + (c.libres <= 1 ? "#B0351F" : "#1E7A52")}>${c.etat.toUpperCase()}</b></div>
             <${LigneGens} gens=${c.gens} moi=${m.id} fideles=${c.fideles} />
             <div class="b3-lecture">${c.lecture.length ? c.lecture.slice().sort((x, y) => (y.id === m.id) - (x.id === m.id)).map((x) => html`<span class=${x.id === m.id ? "moi" : ""}><i style=${"background:" + couleurJoueur(x.id)}></i>${nomJ(jeu, x.id)} ${x.n}</span>`) : html`<span>Personne ne les a encore</span>`}${c.libres ? html`<span><i style="background:#D9CFC1"></i>${c.libres} sans commerce</span>` : ""}</div></div>`)}
