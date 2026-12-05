@@ -26,11 +26,16 @@ const MOMENTS = {
     poids: 0, si: () => false,   // jamais tiré au hasard : imposé la dernière année
     preparer: (h, ctx) => {
       const B2 = require("./beta2"), j = ctx.j;
+      // Le repreneur achète surtout une réputation : une bonne note, un niveau et une clientèle fidèle se paient cher.
+      // Une boîte bien tenue reçoit une offre bien au-dessus de sa valeur ; une boîte fragile, une offre en dessous.
       const base = Math.max(30000, B2.valeurHorsTreso(j));
-      const m = .95 + .06 * (B2.niveauDe(j) - 1) + Math.max(0, j.note - 3.8) * .25;
+      const pNote = Math.round((j.note - 3.5) * 25) / 100, pNiv = .12 * (B2.niveauDe(j) - 1), pFid = Math.round(((j.clientele || 1) - 1) * 40) / 100;
+      const m = Math.max(.75, .95 + pNote + pNiv + pFid);
       const offre = arrondi(base * m, 1000);
+      const pc = (x) => (x >= 0 ? "+" : "−") + Math.abs(Math.round(x * 100)) + " %";
+      const detail = [`ta note ★${String(Math.round(j.note * 10) / 10).replace(".", ",")} : ${pc(pNote)}`, pNiv ? `ton niveau : ${pc(pNiv)}` : null, pFid ? `ta clientèle fidèle : ${pc(pFid)}` : null].filter(Boolean).join(", ");
       return { offre, _monte: h.proba(.55), titre: "Dernière année : un repreneur s'intéresse à ta boîte",
-        texte: `Il te propose ${euros(offre)} pour ton fonds de commerce, sur la base de tes résultats, de ton niveau et de ta note. Ta trésorerie reste à toi.`,
+        texte: `Il te propose ${euros(offre)} pour ton fonds de commerce, soit ${pc(m - 1)} par rapport à ta valeur actuelle. Il paie ta réputation : ${detail}. Ta trésorerie reste à toi, et tu touches quand même le résultat de cette année.`,
         controle: { type: "choix", defaut: "garder", options: [
           { id: "vendre", nom: "Signer maintenant", detail: `${euros(offre)} assurés, quoi qu'il arrive cette année` },
           { id: "negocier", nom: "Faire monter le prix", detail: `55 % de chances qu'il monte à ${euros(offre * 1.15)}, sinon il part et tu gardes ta boîte` },
