@@ -37,6 +37,7 @@ let codeCourant = null;
 function MenuPartie({ jeu }) {
   const [ouvert, setOuvert] = useState(false);
   const [confirmer, setConfirmer] = useState(false);
+  const [objectifs, setObjectifs] = useState(false);
   const [coupe, setCoupe] = useState(() => { const r = lireReglages(); return !r.musique && !r.effets; });
   const [agir, occupe] = useAgir(codeCourant);
   const fini = jeu.phase === "fin";
@@ -44,6 +45,10 @@ function MenuPartie({ jeu }) {
     <button type="button" class="j-son" aria-label="Menu de la partie" aria-expanded=${ouvert} onClick=${() => { setOuvert(!ouvert); setConfirmer(false); }}>⋯</button>
     ${ouvert && html`<div class="j-menu-liste">
       <a href="#/accueil" class="lien-menu">↩ Retour au menu${!fini ? html`<small>${jeu.seulHumain ? "La partie se met en pause : tu la reprends quand tu veux, là où tu en étais" : "La partie continue sans toi, tu la reprends quand tu veux"}</small>` : ""}</a>
+      ${jeu.campagne && jeu.campagne.etoiles && html`<button type="button" aria-expanded=${objectifs} onClick=${() => setObjectifs(!objectifs)}>🎯 Objectifs du niveau</button>
+        ${objectifs && html`<div class="j-objectifs"><b>Niveau ${jeu.campagne.niveau} · ${jeu.campagne.titre}</b><p>${jeu.campagne.mission}</p>
+          <ol>${jeu.campagne.etoiles.map((t, i) => html`<li><span>${"★".repeat(i + 1)}</span>${t}</li>`)}</ol>
+          <small>Chaque étoile demande la précédente. Il faut aller au bout de la partie, sans redressement judiciaire.</small></div>`}`}
       <button type="button" onClick=${() => { couperTout(!coupe); setCoupe(!coupe); }}>${coupe ? "🔊 Remettre le son" : "🔇 Couper le son"}</button>
       ${!fini && (!confirmer
         ? html`<button type="button" disabled=${!jeu.seulHumain && (!!jeu.arret || !jeu.peutProposerArret)} onClick=${() => setConfirmer(true)}>${jeu.seulHumain ? "⏹ Arrêter la partie" : "🏳️ Déclarer forfait"}</button>`

@@ -481,7 +481,7 @@ function vue(etat, id, now) {
       ...(etat.annee > 0 || d.phase === "annee" ? { enseigne: o.enseigne, gamme: o.gamme, note: Math.round(o.note * 10) / 10, salaries: o.salaries } : {}),
     }; }),
   };
-  if (etat.campagne) { const n = niveauDe(etat); v.campagne = { niveau: n.n, titre: n.titre, tuto: !!n.tuto, gamme: n.gamme || null, secteurs: n.secteurs, reve: etat.reve ?? null }; }
+  if (etat.campagne) { const n = niveauDe(etat); v.campagne = { niveau: n.n, titre: n.titre, mission: n.mission, etoiles: CAMP.publicNiveau(n).etoiles, tuto: !!n.tuto, gamme: n.gamme || null, secteurs: n.secteurs, reve: etat.reve ?? null }; }
   if (d.phase === "secteur") v.secteurs = secteursPermis(etat).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min }));
   if (["local", "attribution", "enchere", "repli"].includes(d.phase)) {
     v.locaux = etat.locaux.map((l) => ({ id: l.id, case: l.case, pres: l.pres, rue: l.rue, m2: l.m2, passage: l.passage, loyerMois: l.loyerMois, pdp: l.pdp,

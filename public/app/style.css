@@ -1116,3 +1116,13 @@ html[data-theme="sombre"] .j-opt.coup-opt { background: #3A1E1A; border-color: #
 .j-parcours small { display: block; margin-top: 4px; font-size: 13px; }
 .j-parcours .pos { color: var(--vert); } .j-parcours .neg { color: var(--rouge); }
 .j-parcours .cap { background: #FFD166; color: #1E1B2E; border-radius: 10px; padding: 6px 10px; font-weight: 800; margin-bottom: 8px; }
+/* objectifs du niveau dans le menu de partie */
+.j-objectifs { padding: 10px 12px; font-size: 14px; line-height: 1.4; border-top: 1px solid var(--trait); text-align: left; }
+.j-objectifs p { margin: 4px 0 6px; }
+.j-objectifs ol { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.j-objectifs li { display: flex; gap: 8px; }
+.j-objectifs li span { color: #E09F3E; white-space: nowrap; min-width: 3.2em; }
+.j-objectifs small { color: var(--encre-2); font-size: 12px; }
+/* quand le menu de partie est ouvert, la bulle du tuto s'efface pour ne pas le cacher */
+body:has(.j-menu-liste) .tuto { display: none; }
+.j-menu-liste { max-height: calc(100svh - 120px); overflow-y: auto; }
