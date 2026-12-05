@@ -1368,3 +1368,52 @@ html[data-theme="sombre"] .b3-pil.clair { background: #F4EEE4; color: #1E1B2E; b
 html[data-theme="sombre"] .fiche-zone { color: var(--encre); }
 html[data-theme="sombre"] .b3-fid { box-shadow: 0 0 0 1.5px var(--carte), 0 0 0 3px #F2B134; }
 html[data-theme="sombre"] .b3-etapes .ici { background: #C8553D; color: #fff; border-color: #0B0916; box-shadow: 2px 2px 0 #0B0916; }
+
+/* ===== Mode rapide : l'année en une page ===== */
+.b3-replier { display: block; margin: 4px auto 0; background: transparent; border: 0; color: #C9C2DD; font-size: 13px; font-weight: 700; padding: 8px 14px; min-height: 40px; }
+.b3-ligne-info { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; background: #fff; border: 1px solid #E8DED0; border-radius: 12px; padding: 8px 11px; }
+.b3-ligne-info.imp { background: #F2ECFB; border-color: #D8CBF0; }
+.b3-mligne { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid #F3EBDD; padding: 9px 0 8px; color: inherit; font: inherit; }
+.b3-mligne:first-of-type { border-top: 0; }
+.b3-mligne-h { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.b3-mligne-h > i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.b3-mligne-h > span { color: #6E6758; font-size: 13px; }
+.b3-mligne-h > span b { color: #1E1B2E; font-size: 15px; }
+.b3-mligne-h em { font-style: normal; color: #6E6758; font-size: 12px; width: 12px; text-align: center; }
+.b3-mbarre { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; margin-top: 6px; height: 9px; }
+.b3-mbarre i { border-radius: 3px; border: 1px solid #E8DED0; }
+.b3-mdetail { display: block; margin-top: 8px; }
+.b3-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.b3-seg button { min-height: 52px; border: 2px solid #E8DED0; border-radius: 12px; background: #fff; color: #1E1B2E; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 6px 4px; }
+.b3-seg button b { font-size: 14px; }
+.b3-seg button small { font-size: 11px; color: #6E6758; }
+.b3-seg button.sel { background: #1E1B2E; border-color: #1E1B2E; color: #fff; }
+.b3-seg button.sel small { color: #C9C2DD; }
+.b3-seg button:disabled { opacity: .4; }
+.b3-seg.petit button { min-height: 46px; }
+.b3-lig { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+.b3-lig > span:first-child { min-width: 0; }
+.b3-lig b { display: block; font-size: 15px; }
+.b3-lig small { display: block; font-size: 12px; color: #6E6758; }
+.b3-pas { display: flex; align-items: center; gap: 8px; flex: none; }
+.b3-pas button { width: 40px; height: 40px; border-radius: 12px; border: 2px solid #1E1B2E; background: #fff; color: #1E1B2E; font-size: 20px; font-weight: 800; }
+.b3-pas button:disabled { opacity: .35; }
+.b3-pas b.b3-t { min-width: 26px; text-align: center; font-size: 20px; }
+.b3-satis { display: block; margin-top: 6px; font-size: 12.5px; color: #6E6758; }
+.b3-lien { background: transparent; border: 0; color: #7B4FC0; font-weight: 700; font-size: 13.5px; padding: 8px 2px; text-align: left; min-height: 40px; }
+.b3-rond { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #C9BFAF; flex: none; }
+.b3-chip { background: #fff; border: 1.5px solid #1E1B2E; border-radius: 999px; padding: 5px 11px; font-size: 12.5px; font-weight: 700; color: #1E1B2E; white-space: nowrap; }
+.b3-emp { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.b3-emp button { width: 38px; height: 38px; border-radius: 10px; border: 2px solid #1E1B2E; background: #fff; color: #1E1B2E; font-size: 18px; font-weight: 800; flex: none; }
+.b3-emp span { flex: 1; text-align: center; }
+.b3-emp b { display: block; } .b3-emp small { font-size: 11.5px; color: #6E6758; }
+html[data-theme="sombre"] :is(.b3-ligne-info, .b3-seg button, .b3-pas button, .b3-chip, .b3-emp button) { background: var(--carte); color: var(--encre); border-color: #4A4466; }
+html[data-theme="sombre"] .b3-ligne-info.imp { background: #2A2342; }
+html[data-theme="sombre"] .b3-seg button.sel { background: var(--or); border-color: var(--or); color: #1E1B2E; }
+html[data-theme="sombre"] .b3-seg button.sel small { color: #3A3018; }
+html[data-theme="sombre"] :is(.b3-seg button small, .b3-lig small, .b3-satis, .b3-mligne-h > span, .b3-mligne-h em, .b3-emp small) { color: var(--encre-2); }
+html[data-theme="sombre"] .b3-mligne-h > span b { color: var(--encre); }
+html[data-theme="sombre"] .b3-mligne { border-top-color: #3A3557; }
+html[data-theme="sombre"] .b3-mbarre i { border-color: #3A3557; }
+html[data-theme="sombre"] .b3-lien { color: #B794F0; }
+html[data-theme="sombre"] .b3-rond { border-color: #6A6386; }

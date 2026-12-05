@@ -72,13 +72,13 @@ function depenses(a, d) {
 }
 
 // ---------- l'en-tête commun aux 3 écrans ----------
-function Haut({ jeu, a, etape, voirPlan }) {
+function Haut({ jeu, a, etape, voirPlan, rapide }) {
   return html`<div class="b3-haut">
     <div class="b3-pills"><span class="b3-pil">Année ${a.an} sur ${a.annees}</span>
       ${voirPlan && html`<button type="button" class="b3-pil clair" onClick=${voirPlan}>🗺️ Plan</button>`}</div>
     <${Chrono} jeu=${jeu} /><${MenuPartie} jeu=${jeu} />
   </div>
-  <div class="b3-etapes">${["Le quartier", "Ta stratégie", "Ta gestion"].map((n, i) => html`<span class=${i + 1 < etape ? "fait" : i + 1 === etape ? "ici" : ""}>${i + 1 < etape ? "✓ " + n : i + 1 + " · " + n}</span>`)}</div>`;
+  ${!rapide && html`<div class="b3-etapes">${["Le quartier", "Ta stratégie", "Ta gestion"].map((n, i) => html`<span class=${i + 1 < etape ? "fait" : i + 1 === etape ? "ici" : ""}>${i + 1 < etape ? "✓ " + n : i + 1 + " · " + n}</span>`)}</div>`}`;
 }
 function Barre({ reste, base, sous, retour, suite, texte, occupe }) {
   const r = base > 0 ? Math.max(0, Math.min(1, reste / base)) : reste > 0 ? 1 : 0;
@@ -99,7 +99,91 @@ export function PlanZones({ jeu, local }) {
 const Legende = ({ jeu }) => html`<div class="b3-legende">${jeu.joueurs.map((j) => html`<span><i style=${"background:" + couleurJoueur(j.id)}></i>${j.id === jeu.moi.id ? "Toi" : j.nom} <em>${"★".repeat(j.niveau || 1)}</em></span>`)}</div>`;
 
 // ================= L'année =================
+// ================= L'année, en une seule page (mode rapide) =================
+// Les mêmes règles pour tous ; les détails (bonshommes, toutes les options) s'ouvrent si on touche.
 export function EcranAnnee3({ code, jeu }) {
+  const a = jeu.annee3, m = jeu.moi;
+  if (!a.rapide) return html`<${EcranAnnee3Etapes} code=${code} jeu=${jeu} />`;
+  const [plan, setPlan] = useState(false);
+  const [voirPlan, setVoirPlan] = useState(a.an === 1);
+  const [ouvert, setOuvert] = useState(null);
+  const [toutes, setToutes] = useState(false);
+  const [emp, setEmp] = useState(false);
+  const niveauDe = (p) => { const g = a.gammes[a.gammeImposee || a.actuel.gamme], b = g.bande, pos = (p - b[0]) / (b[1] - b[0]); return pos < .33 ? "bas" : pos > .67 ? "haut" : "moyen"; };
+  const [d, setD] = useState(() => ({ gamme: a.gammeImposee || a.actuel.gamme, prixNiveau: a.an === 1 ? "moyen" : niveauDe(a.actuel.prix), staffDelta: 0, emprunt: 0, coup: null }));
+  const [agir, occupe] = useAgir(code);
+  if (jeu.mesDecisions && jeu.mesDecisions.valide) return html`<div class="b3"><${Haut} jeu=${jeu} a=${a} etape=${4} rapide=${true} /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">Année validée</b><p>On attend les autres, puis on découvre qui a fait quoi.</p></div></div><${Attente} jeu=${jeu} /></div>`;
+  if (plan) return html`<div class="b3"><${PlanPlein} jeu=${jeu} fermer=${() => setPlan(false)} /></div>`;
+  const maj = (o) => setD((x) => ({ ...x, ...o }));
+  const g = a.gammes[d.gamme];
+  const prix = g.bande[0] + (g.bande[1] - g.bande[0]) * a.prixNiveaux[d.prixNiveau];
+  const dem = demandeA(g, prix).demande;
+  const auto = Math.max(1, Math.round(dem * a.equipeAuto / g.prod));
+  const staff = Math.max(1, auto + d.staffDelta);
+  const opt = d.coup ? a.toutes.find((o) => o.cle === d.coup) || a.propositions.find((o) => o.cle === d.coup) : null;
+  const pseudo = { gamme: d.gamme, prix, staff, grandir: opt && opt.o.type === "amelioration" ? [{ type: "amelioration", id: opt.o.id }] : opt && opt.o.type === "local" ? [{ type: "local" }] : [] };
+  const est = estimer(a, pseudo, m.local && m.local.m2);
+  const reste = a.treso - (opt ? opt.cout : 0) + d.emprunt;
+  const niv = a.niveau, prochain = niv.n < 3 ? niv.seuils[niv.n + 1] : null;
+  const dl = Math.round(est.demande[0]), dh = Math.round(est.demande[1]), cap = Math.round(Math.min(est.capEquipe, est.capLocal));
+  const verdict = cap < dl ? ["rouge", est.capEquipe <= est.capLocal ? "Trop de monde pour ton équipe : ajoute quelqu'un ou monte ton prix." : "Ta salle est trop petite : des clients repartent."]
+    : cap > dh * 1.3 ? ["orange", "Beaucoup de place en trop : retire quelqu'un ou baisse ton prix."] : cap < dh ? ["orange", "Juste : si plus de monde vient, ça déborde."] : ["vert", "Équilibré : tout le monde est servi."];
+  const OptCarte = ({ o }) => { const sel = d.coup === o.cle, cher = o.cout > reste + (sel ? o.cout : 0) + Math.max(0, a.emprunt.max - d.emprunt);
+    return html`<button type="button" class=${"b3-choix" + (sel ? " sel" : "")} onClick=${() => maj({ coup: sel ? null : o.cle })}>
+      <span class="b3-choix-c"><span class="b3-tags"><span class="b3-puce" style=${"background:" + (o.k ? K_FONCE[o.k] : o.cible ? couleurJoueur(o.cible) : "#1E1B2E")}>${o.tag}</span></span><b>${o.titre}</b><small>${o.texte}</small>${o.revers && html`<small class="b3-revers">${/^[−-]/.test(o.revers) ? o.revers : "− " + o.revers}</small>`}${o.risque && html`<small class="b3-revers">${o.risque}</small>`}${cher && !sel && html`<small class="b3-revers">Il faudra emprunter</small>`}</span>
+      <b class="b3-prix">${o.cout ? euros(o.cout) : "gratuit"}</b>${sel ? html`<span class="b3-ok">✓</span>` : html`<span class="b3-rond"></span>`}</button>`; };
+  return html`<div class="b3">
+    <${Haut} jeu=${jeu} a=${a} etape=${0} rapide=${true} voirPlan=${() => setPlan(true)} />
+    ${voirPlan && html`<div class="b3-ouverture"><${PlanZones} jeu=${jeu} /><${Legende} jeu=${jeu} /><button type="button" class="b3-replier" onClick=${() => setVoirPlan(false)}>Replier le plan ▴</button></div>`}
+    <div class="b3-corps">
+      ${a.annonce && html`<div class="b3-ligne-info"><span aria-hidden="true">📣</span><span>L'an prochain : ${a.annonce.texte.charAt(0).toLowerCase() + a.annonce.texte.slice(1)}, <b>${a.annonce.hausse ? "+" : "−"}${a.annonce.pct} % ${deK(a.annonce.k)}</b></span></div>`}
+      ${a.imprevuTexte && html`<div class="b3-ligne-info imp"><span aria-hidden="true">🎪</span><span>Cette année : ${a.imprevuTexte.nom.charAt(0).toLowerCase() + a.imprevuTexte.nom.slice(1)}, <b>${a.imprevuTexte.pct >= 0 ? "+" : "−"}${Math.abs(a.imprevuTexte.pct)} % ${deK(a.imprevuTexte.k)}</b></span></div>`}
+      <div class="b3-niv">
+        <div class="b3-niv-h"><span><${Etoiles} n=${niv.n} /> <b>${niv.nom}</b></span>${prochain ? html`<small>Prochain niveau : <b>${"★".repeat(niv.n + 1)} ${NIV_NOM[niv.n + 1]}</b></small>` : html`<small>Niveau maximum</small>`}</div>
+        ${prochain && html`<div class="b3-niv-c">${[["Part du quartier", niv.part, prochain.part, pc(niv.part), pc(prochain.part)], ["Satisfaction", niv.note, prochain.note, virg(niv.note, 2), virg(prochain.note, 2)]].map(([t, v, c, tv, tc]) => html`<div class=${v >= c ? "ok" : ""}><small>${t}</small><b>${tv} <i>/ ${tc}${v >= c ? " ✓" : ""}</i></b><span><u style=${"width:" + Math.max(3, Math.min(100, (t === "Satisfaction" ? (v - 2) / (c - 2) : v / c) * 100)) + "%"}></u></span></div>`)}</div>`}
+      </div>
+
+      <div class="b3-carte"><div class="b3-carte-h"><b class="b3-t">Ton marché</b><small>touche une ligne pour le détail</small></div>
+        <div class="b3-qui">${jeu.joueurs.slice().sort((x, y) => (y.id === m.id) - (x.id === m.id)).map((j) => html`<span class=${j.id === m.id ? "moi" : ""}><i style=${"background:" + couleurJoueur(j.id)}></i>${j.id === m.id ? "Toi" : j.nom}</span>`)}<span><i style="background:#D9CFC1"></i>Personne</span></div>
+        ${a.marche.map((c) => { const moi = c.gens.filter((x) => x === m.id).length; const ouv = ouvert === c.k;
+          return html`<button type="button" class="b3-mligne" onClick=${() => setOuvert(ouv ? null : c.k)} aria-expanded=${ouv}>
+            <span class="b3-mligne-h"><i style=${"background:" + K_COUL[c.k]}></i><b>${c.nom}</b><span>toi <b>${moi}</b> sur 10</span><b class="b3-etat" style=${"background:" + (c.libres <= 1 ? "#B0351F" : "#1E7A52")}>${c.etat.toUpperCase()}</b><em>${ouv ? "▴" : "▾"}</em></span>
+            <span class="b3-mbarre">${c.gens.slice().sort((x, y) => (y === m.id) - (x === m.id) || (x === null) - (y === null)).map((x) => html`<i style=${"background:" + (x === null ? "transparent" : couleurJoueur(x)) + (x !== null && x !== m.id ? ";opacity:.55" : "")}></i>`)}</span>
+            ${ouv && html`<span class="b3-mdetail"><${LigneGens} gens=${c.gens} moi=${m.id} fideles=${c.fideles} /><span class="b3-lecture">${c.lecture.map((x) => html`<span class=${x.id === m.id ? "moi" : ""}><i style=${"background:" + couleurJoueur(x.id)}></i>${nomJ(jeu, x.id)} ${x.n}</span>`)}${c.libres ? html`<span><i style="background:#D9CFC1"></i>${c.libres} sans commerce</span>` : ""}</span></span>`}
+          </button>`; })}
+        <div class="b3-aide">Le quartier te connaît à ${a.notoriete} % · chez toi, 1 bonhomme ≈ ${a.bonhomme} clients par jour</div>
+      </div>
+
+      <div class="b3-carte fort"><b class="b3-t" style="font-size:19px">Ta boutique</b>
+        <div class="b3-seg">${["entree", "milieu", "premium"].map((x) => html`<button type="button" class=${d.gamme === x ? "sel" : ""} disabled=${!!a.gammeImposee && x !== a.gammeImposee} onClick=${() => maj({ gamme: x })}><b>${G_NOM[x]}</b><small>${K_NOM[a.gammes[x].affinite[0]].toLowerCase()} surtout</small></button>`)}</div>
+        <div class="b3-lig"><span><b>Prix</b><small>plus cher : moins de clients, plus de marge</small></span></div>
+        <div class="b3-seg petit">${["bas", "moyen", "haut"].map((n) => html`<button type="button" class=${d.prixNiveau === n ? "sel" : ""} onClick=${() => maj({ prixNiveau: n })}><b>${euros(g.bande[0] + (g.bande[1] - g.bande[0]) * a.prixNiveaux[n])}</b><small>${n}</small></button>`)}</div>
+        <div class="b3-lig"><span><b>Équipe</b><small>ton gérant en prévoit ${auto} · tu peux en ajouter ou en retirer ${a.equipeEcart}</small></span>
+          <span class="b3-pas"><button type="button" disabled=${d.staffDelta <= -a.equipeEcart || staff <= 1} onClick=${() => maj({ staffDelta: d.staffDelta - 1 })} aria-label="Retirer un salarié">−</button><b class="b3-t">${staff}</b><button type="button" disabled=${d.staffDelta >= a.equipeEcart} onClick=${() => maj({ staffDelta: d.staffDelta + 1 })} aria-label="Ajouter un salarié">+</button></span></div>
+        <div class=${"b3-verdict " + verdict[0]}>Veulent venir ${dl} à ${dh} · tu peux servir ${cap}. ${verdict[1]}</div>
+        <small class="b3-satis">Satisfaction attendue : entre ${virg(est.note[0])} et ${virg(est.note[1])}${der(a)}</small>
+      </div>
+
+      <div class="b3-sec"><span>TON COUP DE L'ANNÉE</span><small>${a.an < a.generDes ? "gêner un rival : dès l'année " + a.generDes : "1 au choix, ou rien"}</small></div>
+      ${a.propositions.map((o) => html`<${OptCarte} o=${o} />`)}
+      ${!a.propositions.length && html`<div class="b3-aide">Rien de possible cette année.</div>`}
+      <button type="button" class="b3-lien" onClick=${() => setToutes(!toutes)}>${toutes ? "Masquer les autres options ▴" : "Voir toutes les options (" + a.toutes.length + ") ▾"}</button>
+      ${toutes && a.toutes.filter((o) => !a.propositions.some((p) => p.cle === o.cle)).map((o) => html`<${OptCarte} o=${o} />`)}
+      ${d.coup && html`<button type="button" class="b3-lien" onClick=${() => maj({ coup: null })}>Finalement, rien cette année</button>`}
+      ${reste < 0 && html`<div class="b3-alerte">Ta trésorerie passe sous zéro : la banque te facture un découvert à 12 %. Emprunte, ou change de coup.</div>`}
+    </div>
+    <div class="b3-barre">
+      <div class="b3-barre-l"><button type="button" class="b3-chip" onClick=${() => setEmp(!emp)}>${d.emprunt ? "Emprunt " + euros(d.emprunt) : "＋ Emprunter"}</button><b class=${"b3-reste " + (reste < 0 ? "rouge" : reste / Math.max(1, a.treso + d.emprunt) < .25 ? "orange" : "vert")}>Il te reste ${euros(reste)}</b></div>
+      ${emp && html`<div class="b3-emp"><button type="button" onClick=${() => maj({ emprunt: Math.max(0, d.emprunt - 10000) })} aria-label="Emprunter moins">−</button><span><b>${euros(d.emprunt)}</b><small>taux ${pc(a.emprunt.taux)} · sur ${a.emprunt.duree} ans${a.emprunt.max <= 0 ? " · la banque ne prête plus" : ""}</small></span><button type="button" onClick=${() => maj({ emprunt: Math.min(Math.max(0, a.emprunt.max), d.emprunt + 10000) })} aria-label="Emprunter plus">+</button></div>`}
+      <div class="b3-treso"><i class=${reste < 0 ? "rouge" : reste / Math.max(1, a.treso + d.emprunt) < .25 ? "orange" : "vert"} style=${"width:" + (reste < 0 ? 100 : Math.max(2, Math.min(100, reste / Math.max(1, a.treso + d.emprunt) * 100))) + "%"}></i></div>
+      <div class="b3-barre-b"><button type="button" class="b3-suite" disabled=${occupe} onClick=${async () => { const o = opt && opt.o; const ok = await agir("decisions", { gamme: d.gamme, prixNiveau: d.prixNiveau, staffDelta: d.staffDelta, emprunt: d.emprunt, coup: o || null, valide: true }); if (ok) jouer("caisse"); }}>Valider mon année</button></div>
+    </div>
+  </div>`;
+}
+const der = (a) => (a.dernier ? ` · l'an dernier ${virg(a.dernier.note, 2)}` : "");
+
+// Ancienne version en 3 écrans (gardée si le mode rapide est coupé côté serveur)
+function EcranAnnee3Etapes({ code, jeu }) {
   const a = jeu.annee3, m = jeu.moi;
   const [etape, setEtape] = useState(1);
   const [plan, setPlan] = useState(false);

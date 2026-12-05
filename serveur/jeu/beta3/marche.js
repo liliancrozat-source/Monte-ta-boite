@@ -36,6 +36,12 @@ const B3 = {
   redistribue: .6,            // part des clients refusés qui vont chez un rival
   impot: .25, amortissement: 5,
   tresoDepart: 30000,
+  rapide: true,
+  prixNiveaux: { bas: .15, moyen: .5, haut: .85 },   // mode rapide : 3 niveaux de prix dans la gamme
+  equipeAuto: .95,          // mode rapide : ton gérant dimensionne l'équipe sur la demande ; tu peux ajouter ou retirer 2 personnes
+  equipeEcart: 2,             // mode rapide : un seul coup par an (grandir, gêner ou l'imprévu)
+  generDes: 2,              // on peut gêner un rival à partir de l'année 2
+  loyerAnnee1: .5,          // première année : 6 mois de loyer offerts (lancement plus doux)
   notoriete: { depart: .3, gain: .22, note: .15, grandir: .04 },
   surfaceParClient: 1.15,    // taille du local de départ : de quoi servir un peu plus que la demande d'un commerce seul
   achatsGamme: { entree: -.04, milieu: 0, premium: .08 },
@@ -49,7 +55,7 @@ const B3 = {
   bruitMarche: .08,         // chaque clientèle varie un peu sans prévenir              // part de chance dans l'attrait de l'année (invisible à l'avance)
   rattrapage: .7,           // les 2 derniers paient leurs améliorations 30 % moins cher (3 joueurs et plus)
   localAttrait: 1.12,
-  secteurDemande: { restaurant: 1.3, boulangerie: 1.33, bar: .9, coiffeur: 1.1, vetements: .88, sport: 1.27, boite: .85 }, // outils/calibrer-b3.js
+  secteurDemande: { restaurant: 1.4, boulangerie: 1.25, bar: .88, coiffeur: 1.12, vetements: .8, sport: 1.33, boite: .93 }, // outils/calibrer-b3.js
   frequence: .45,            // on revient plus souvent dans un commerce pas cher : visites × (prix milieu / prix de la gamme)^frequence          // prix en haut de bande : note un peu plus basse ; en bas : un peu plus haute
   multiResultat: 2,
 };
@@ -234,7 +240,9 @@ function marche(e, decisions, ctx) {
     const demande = CLIENTELES.reduce((t, k) => t + parK[k], 0);
     const m = ctx.mods[u.j.id] || {};
     const prodMult = B3.gammeProd[dec.gamme] * (m.prod || 1);
-    const staff = u.staff == null ? Math.max(1, Math.ceil(demande * .9 / (s.prod * prodMult))) : u.staff;
+    const staff = u.staff == null ? Math.max(1, Math.ceil(demande * .9 / (s.prod * prodMult)))
+      : dec.staffAuto ? Math.max(1, Math.round(demande * B3.equipeAuto / (s.prod * prodMult)) + Math.max(-B3.equipeEcart, Math.min(B3.equipeEcart, dec.staffDelta || 0)))
+      : u.staff;
     const capLocal = u.m2 * s.dens * B3.gammeCap[dec.gamme] * (u.principale ? produit(u.j.ameliorations, "cap") : 1);
     const capEquipe = staff * s.prod * prodMult;
     const cap = Math.min(capLocal, capEquipe);
@@ -271,7 +279,7 @@ function comptes(e, j, dec, rs, ctx) {
   for (const r of rs) {
     ca += r.servi * fa * dec.prix * (ctx.mods[j.id] && ctx.mods[j.id].prixMult || 1) * (r.u.principale ? produit(j.ameliorations, "panier") : 1);
     salaires += (r.staff + (r.u.principale ? somme(j.ameliorations, "salaire") : 0)) * s.salaire;
-    if (r.u.principale) loyer += j.loyerAn;   // le local voisin est racheté : pas de loyer en plus
+    if (r.u.principale) loyer += j.loyerAn * (e.annee === 1 ? B3.loyerAnnee1 : 1);   // le local voisin est racheté : pas de loyer en plus
     else { loyer += 70 * D.LIEUX[e.lieu].loyer * 12; gerant += 42000; }
   }
   const achats = ca * (s.achats + B3.achatsGamme[dec.gamme]) * ((e.reglages || {}).couts || 1);
@@ -331,15 +339,23 @@ function resoudre(e, decisions) {
   if (e.joueurs.length >= 3 && e.annee > 1) ctx.rattrapage = classementAvant.slice(-2);
   ctx.bruitK = Object.fromEntries(CLIENTELES.map((k) => [k, Math.exp(h.normal(0, B3.bruitMarche))]));
   for (const j of e.joueurs) { const m = ctx.mods[j.id] = ctx.mods[j.id] || {}; m.chance = Math.exp(h.normal(0, B3.chance)); }
-  for (const j of e.joueurs) decisions[j.id] = { ...decisionParDefaut(j), ...(decisions[j.id] || {}) };
+  for (const j of e.joueurs) {
+    const d = decisions[j.id] = { ...decisionParDefaut(j), ...(decisions[j.id] || {}) };
+    if (e.annee < B3.generDes) d.gener = null;
+    if (B3.rapide) {   // un seul coup : grandir, sinon l'imprévu, sinon gêner
+      d.grandir = (d.grandir || []).slice(0, 1);
+      if (d.grandir.length) { d.imprevu = false; d.gener = null; } else if (d.imprevu) d.gener = null;
+    }
+  }
   // annonce de l'an dernier qui prend effet
   if (e.annonceEnCours) { e.demande[e.annonceEnCours.k] *= e.annonceEnCours.mult; e.annonceEnCours = null; }
   const rapports = {};
   for (const j of e.joueurs) {
     const d = decisions[j.id], s = D.SECTEURS[j.secteur];
     const b = s.bandes[d.gamme];
+    if (B3.rapide && B3.prixNiveaux[d.prixNiveau]) d.prix = b[0] + (b[1] - b[0]) * B3.prixNiveaux[d.prixNiveau];
     d.prix = borne(d.prix, b[0] * .85, b[1] * 1.2);
-    d.staff = borne(Math.round(d.staff), 1, 60);
+    d.staff = borne(Math.round(d.staff || 1), 1, 60);
     rapports[j.id] = { grandir: [], coup: null, subi: [], imprevu: false };
     // emprunt
     if (d.emprunt > 0) {
@@ -408,6 +424,7 @@ function resoudre(e, decisions) {
     const affiche = {};
     for (const k of CLIENTELES) affiche[k] = M.U.reduce((t, u, i) => t + (u.j === j ? M.affiche[i][k] : 0), 0);
     const part = CLIENTELES.reduce((t, k) => t + affiche[k] * B3.pop[k] * B3.poidsPart[k], 0) / CLIENTELES.reduce((t, k) => t + B3.pop[k] * B3.poidsPart[k], 0);
+    if (d.staffAuto) d.staff = rs.find((r) => r.u.principale).staff;
     const cpt = comptes(e, j, d, rs, ctx);
     // note
     const cible = noteCible(j, d, rs) + h.normal(0, B3.note.bruit);
