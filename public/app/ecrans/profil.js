@@ -105,7 +105,7 @@ function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer, avis }) {
         <a class="ligne-reglage lien" href="#/avis"><b style="flex:1">Avis reçus (admin)</b><span aria-hidden="true">›</span></a>`}
       <a class="ligne-reglage lien" href="#/regles"><b style="flex:1">Les règles du jeu</b><span aria-hidden="true">›</span></a>
       <button type="button" class="btn btn-contour btn-large deco" onClick=${deconnecter}>Se déconnecter</button>
-      <p class="aide-petite version">Version 57 · bêta 3 (test) · écran ${innerWidth} × ${innerHeight}${getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() !== "0px" ? " · corrigé de " + getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() : ""}</p>
+      <p class="aide-petite version">Version 58 · bêta 3 · écran ${innerWidth} × ${innerHeight}${getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() !== "0px" ? " · corrigé de " + getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() : ""}</p>
     </div>`;
 }
 
