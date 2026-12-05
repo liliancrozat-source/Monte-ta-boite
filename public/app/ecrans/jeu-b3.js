@@ -56,7 +56,7 @@ function estimer(a, d, m2) {
     return { remp: Math.min(1, dem / Math.max(1, cap)), note: Math.max(1, Math.min(5, nb.note * nb.memoire + c * (1 - nb.memoire))), servis: Math.min(dem, cap) };
   };
   const bas = calc(x.demande * .88), haut = calc(x.demande * 1.12);
-  return { remp: [bas.remp, haut.remp], note: [Math.min(bas.note, haut.note), Math.max(bas.note, haut.note)], servis: [bas.servis, haut.servis] };
+  return { remp: [bas.remp, haut.remp], note: [Math.min(bas.note, haut.note), Math.max(bas.note, haut.note)], servis: [bas.servis, haut.servis], demande: [x.demande * .88, x.demande * 1.12], capEquipe, capLocal };
 }
 
 function depenses(a, d) {
@@ -196,15 +196,20 @@ export function EcranAnnee3({ code, jeu }) {
     <div class="b3-jauge-b"><i style=${`left:${Math.min(lo, .96) * 100}%;width:${Math.max(4, (Math.max(hi, Math.min(lo, .96) + .04) - Math.min(lo, .96)) * 100)}%;--c:${col}`}></i></div><small>${txt}</small></div>`;
   return html`<div class="b3"><${Haut} jeu=${jeu} a=${a} etape=${3} voirPlan=${() => setPlan(true)} />
     <div class="b3-corps">
-      <div class="b3-carte fort"><div class="b3-carte-h"><b class="b3-t">Ta boutique</b><small>estimation, pas promesse</small></div>
-        <${Jauge} titre="Remplissage" avant=${der ? pc(der.remplissage) : null} lo=${est.remp[0]} hi=${est.remp[1]} col="#E09F3E" txt=${html`Cette année : <b>entre ${pc(est.remp[0])} et ${pc(est.remp[1])}</b>. Ça dépend de ce que font tes rivaux.`} />
-        <${Jauge} titre="Satisfaction" avant=${der ? virg(der.note) : null} lo=${(est.note[0] - 1) / 4} hi=${(est.note[1] - 1) / 4} col="#1E7A52" txt=${html`Cette année : <b>entre ${virg(est.note[0])} et ${virg(est.note[1])}</b>${est.remp[1] >= .99 ? ". Salle pleine : des clients repartent." : est.remp[0] < .6 ? ". Beaucoup de place vide." : "."}`} />
-        <div class="b3-tuiles"><div><small>CLIENTS / JOUR</small><b>${der ? der.servi + " → " : ""}${Math.round(est.servis[0])} à ${Math.round(est.servis[1])}</b></div><div><small>PRIX ${(a.unite || "").toUpperCase()}</small><b>${euros(d.prix)}</b></div></div>
+      <div class="b3-carte fort"><div class="b3-carte-h"><b class="b3-t">Ta boutique cette année</b><small>estimation</small></div>
+        ${(() => { const dl = Math.round(est.demande[0]), dh = Math.round(est.demande[1]), ce = Math.round(est.capEquipe), cl = Math.round(est.capLocal), cap = Math.min(ce, cl);
+          const verdict = cap < dl ? ["rouge", ce <= cl ? "Ton équipe est trop petite : des clients repartent et attendent, ta satisfaction baisse." : "Ta salle est trop petite : des clients repartent."]
+            : cap > dh * 1.3 ? ["orange", "Beaucoup de place en trop : tu paies du personnel pour rien."] : cap < dh ? ["orange", "Juste : si plus de monde vient, ça va déborder."] : ["vert", "Équilibré : tout le monde est servi."];
+          return html`<div class="b3-cap">
+            <div><small>Veulent venir</small><b>${dl} à ${dh}</b><i>clients / jour · selon ton prix et tes rivaux</i></div>
+            <div><small>Tu peux servir</small><b>${cap}</b><i>${ce <= cl ? "limité par ton équipe (" + d.staff + ")" : "limité par ta salle"}</i></div>
+          </div><div class=${"b3-verdict " + verdict[0]}>${verdict[1]}</div>`; })()}
+        <${Jauge} titre="Satisfaction" avant=${der ? virg(der.note, 2) : null} lo=${(est.note[0] - 1) / 4} hi=${(est.note[1] - 1) / 4} col="#1E7A52" txt=${html`Cette année : <b>entre ${virg(est.note[0])} et ${virg(est.note[1])}</b>. Monte si tu sers bien et pas trop cher.`} />
       </div>
       <${Reglage} nom="Prix" val=${euros(d.prix)} moins=${() => maj({ prix: r(Math.max(g.min, d.prix - pasPrix)) })} plus=${() => maj({ prix: r(Math.min(g.max, d.prix + pasPrix)) })}
-        aide=${`${G_NOM[d.gamme]} : ${euros(g.bande[0])} à ${euros(g.bande[1])}. Plus cher : plus de marge, des clients un peu moins contents.${d.prix > g.bande[1] ? " Au-dessus de ta gamme, la note baisse vite." : ""}`} />
+        aide=${`${G_NOM[d.gamme]} : ${euros(g.bande[0])} à ${euros(g.bande[1])}. Plus cher : moins de clients veulent venir, mais chacun rapporte plus.${d.prix > g.bande[1] ? " Au-dessus de ta gamme, la note baisse vite." : ""}`} />
       <${Reglage} nom="Équipe" val=${d.staff} moins=${() => maj({ staff: Math.max(1, d.staff - 1) })} plus=${() => maj({ staff: Math.min(60, d.staff + 1) })}
-        aide=${`${euros(a.salaire)} par salarié et par an. Regarde le remplissage et la satisfaction bouger.`} />
+        aide=${`Chaque salarié sert environ ${Math.round(g.prod)} clients par jour et coûte ${euros(a.salaire)} par an.`} />
       <${Reglage} nom="Emprunt" val=${euros(d.emprunt)} moins=${() => maj({ emprunt: Math.max(0, d.emprunt - 10000) })} plus=${() => maj({ emprunt: Math.min(Math.max(0, a.emprunt.max), d.emprunt + 10000) })}
         aide=${`Taux ${pc(a.emprunt.taux)} (${NIV_NOM[a.niveau.n]}) · remboursé sur ${a.emprunt.duree} ans${a.emprunt.max <= 0 ? " · la banque ne te prête plus" : ""}.`} />
       <div class="b3-bref"><b class="b3-t">Ton année en bref</b>
