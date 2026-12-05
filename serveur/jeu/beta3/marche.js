@@ -29,7 +29,7 @@ const B3 = {
   echelle: 1.95,               // visites totales = base du secteur × affluence × échelle
   zone: { chez: 1.3, voisin: 1, loin: .8 },
   note: { depart: 3.5, effet: .8, memoire: .5, attente: 1.8, refus: 1.3, prixHaut: 3, amelioration: .05, bruit: .08, attentionne: .12 },
-  niveaux: { 2: { part: .75, note: 3.65 }, 3: { part: 1.0, note: 3.85 } }, // part × (1 / nb de joueurs)
+  niveaux: { 2: { part: .75, note: 3.45 }, 3: { part: 1.0, note: 3.7 } }, // part × (1 / nb de joueurs)
   bonusNiveau: { 1: 1, 2: 1.06, 3: 1.12 },
   taux: { 1: .07, 2: .05, 3: .03 }, decouvert: .12, dureeEmprunt: 5,
   fidele: { gain: .14, perte: .6, max: .6 },
@@ -148,8 +148,8 @@ function creerPartie({ graine, lieu = "marais", joueurs, annees = 5 }) {
 }
 
 // Partie créée depuis le jeu en ligne : les joueurs ont déjà leur local (surface, loyer, zone du plan) et leur trésorerie.
-function creerDepuis({ graine, lieu, annees, joueurs, demande }) {
-  const e = { graine, lieu, annees, annee: 1, demande: { ...(demande || profilClienteles(graine)) }, historique: [] };
+function creerDepuis({ graine, lieu, annees, joueurs, demande, reglages }) {
+  const e = { graine, lieu, annees, annee: 1, demande: { ...(demande || profilClienteles(graine)) }, historique: [], reglages: reglages || {} };
   e.joueurs = joueurs.map((p) => {
     const s = D.SECTEURS[p.secteur];
     const j = {
@@ -274,13 +274,14 @@ function comptes(e, j, dec, rs, ctx) {
     if (r.u.principale) loyer += j.loyerAn;   // le local voisin est racheté : pas de loyer en plus
     else { loyer += 70 * D.LIEUX[e.lieu].loyer * 12; gerant += 42000; }
   }
-  const achats = ca * (s.achats + B3.achatsGamme[dec.gamme]);
+  const achats = ca * (s.achats + B3.achatsGamme[dec.gamme]) * ((e.reglages || {}).couts || 1);
   const fixe = s.fixe * (j.boutique2 ? 1.6 : 1);
   const amort = j.ameliorations.reduce((a, x) => a + (e.annee - x.an < B3.amortissement ? x.cout / B3.amortissement : 0), 0);
   const interets = j.dettes.reduce((a, d) => a + d.reste * d.taux, 0) + (j.treso < 0 ? -j.treso * B3.decouvert : 0);
   const coutsCoups = (ctx.depenses && ctx.depenses[j.id]) || 0;
   const avantImpot = ca - achats - salaires - loyer - gerant - fixe - amort - interets - coutsCoups;
-  const impot = avantImpot > 0 ? avantImpot * B3.impot : 0;
+  const rg = e.reglages || {};
+  const impot = avantImpot > 0 && !(rg.sansImpot && e.annee <= rg.sansImpot) ? avantImpot * B3.impot : 0;
   return { ca, achats, salaires, loyer: loyer + gerant, fixe, amort, interets, coutsCoups, resultat: avantImpot - impot, impot };
 }
 
@@ -342,10 +343,10 @@ function resoudre(e, decisions) {
     rapports[j.id] = { grandir: [], coup: null, subi: [], imprevu: false };
     // emprunt
     if (d.emprunt > 0) {
-      const max = Math.max(60000 * echelleSecteur(j.secteur), 3 * Math.max(0, j.dernier ? j.dernier.resultat + j.dernier.amort : 0));
+      const max = Math.max(60000 * echelleSecteur(j.secteur), 3 * Math.max(0, j.dernier ? j.dernier.resultat + j.dernier.amort : 0)) * ((e.reglages || {}).emprunt || 1);
       const deja = j.dettes.reduce((a, x) => a + x.reste, 0);
       const montant = Math.max(0, Math.min(d.emprunt, max - deja));
-      if (montant > 0) { j.dettes.push({ reste: montant, annuite: montant / B3.dureeEmprunt, taux: B3.taux[j.niveau] }); j.treso += montant; rapports[j.id].emprunt = montant; }
+      if (montant > 0) { j.dettes.push({ reste: montant, annuite: montant / B3.dureeEmprunt, taux: B3.taux[j.niveau] * ((e.reglages || {}).taux || 1) }); j.treso += montant; rapports[j.id].emprunt = montant; }
     }
     rapports[j.id].grandir = appliquerGrandir(e, j, d.grandir, ctx, h);
     if (d.imprevu && P.imprevu && P.imprevu.option) {

@@ -2,7 +2,7 @@
 // banque, budget), un ou plusieurs secteurs au choix, des bots avec leur style, une durée, et UNE mission en 3 paliers.
 // ★1 = la mission (c'est elle qui ouvre le niveau suivant), ★2 et ★3 = la même mission, en plus dur.
 // Une faillite ne rapporte rien. Les étoiles gagnées restent acquises d'une tentative à l'autre.
-// Seuils calibrés avec outils/campagne.js (bêta 2, décembre 2026) : ★1 réussie ~85 % au début, ~35 à 50 % sur la fin.
+// Seuils calibrés avec outils/campagne-b3.js (bêta 3, décembre 2026), joueur simulé moyen ou bon en alternance.
 
 const M = require("./moteur");
 
@@ -23,40 +23,42 @@ const sansDette = (e, id) => e.joueurs[id].dette < 1;
 // Bêta 2 : la campagne apprend une notion par niveau, et se joue comme les parties entre amis (valeur d'entreprise,
 // plan du quartier, niveaux d'enseigne, améliorations, marché qui bouge, 2es boutiques, repreneur la dernière année).
 const B2 = require("./beta2");
-const valeur = (e, id) => B2.valeurEntreprise(e.joueurs[id]);
+// bêta 3 : la valeur vient du moteur de marché (trésorerie − dettes + 2 × dernier résultat + investissements)
+const M3 = require("./beta3/marche");
+const valeur = (e, id) => e.b3 ? M3.valeur(e.b3.joueurs.find((x) => x.id === id)) : B2.valeurEntreprise(e.joueurs[id]);
 const anNiveau = (e, id, n) => { const k = e.historique.findIndex((h) => h.bilans[id] && h.bilans[id].niveau >= n); return k < 0 ? null : k + 1; };
 
 const NIVEAUX = [
   {
     n: 1, titre: "Le premier comptoir", tuto: true,
-    histoire: "Ton premier commerce : un bar dans le Marais. Un seul voisin, un coiffeur. Prends tes marques, on t'explique tout en route.",
+    histoire: "Ton premier commerce : un bar dans le Marais. Un seul voisin, un coiffeur. Choisis ton local sur le plan, puis vise une clientèle : on t'explique tout en route.",
     secteurs: ["bar"], duree: 3, difficulte: "facile", profil: "enfant",
     contexte: { regle: "pietonne", climat: "croissance", banque: "normale", budget: 100000, victoire: "valeur" },
     bots: [{ secteur: "coiffeur", style: "prudent" }],
-    mission: "Fais grandir ta boîte", mesure: valeur, unite: "€", seuils: [600000, 1200000, 1900000],
+    mission: "Fais grandir ta boîte", mesure: valeur, unite: "€", seuils: [100000, 450000, 750000],
     palier: (x) => "Finir avec une boîte qui vaut " + kE(x),
   },
   {
     n: 2, titre: "La boulangerie du coin",
-    histoire: "Une boulangerie vient de fermer rue des Archives. Les touristes remplissent le quartier l'été et le désertent l'hiver : règle ton équipe pour ne laisser personne repartir les mains vides, sans payer des bras pour rien.",
+    histoire: "Une boulangerie vient de fermer rue des Archives. Le quartier grouille de touristes et de familles : règle ton équipe pour ne refuser personne, sans payer des bras pour rien. Regarde la jauge de remplissage.",
     secteurs: ["boulangerie"], duree: 3, difficulte: "facile",
     contexte: { regle: "marche", climat: "touristes", banque: "normale", budget: 100000, victoire: "valeur" },
     bots: [{ secteur: "bar" }, { secteur: "vetements" }],
-    mission: "Sers tout le quartier", mesure: (e, id) => bilan(e, id).clients, unite: "clients/jour", seuils: [140, 210, 290],
+    mission: "Sers tout le quartier", mesure: (e, id) => bilan(e, id).clients, unite: "clients/jour", seuils: [140, 210, 360],
     palier: (x) => "Servir " + x + " clients par jour la dernière année",
   },
   {
     n: 3, titre: "À toi de choisir",
-    histoire: "Petit budget, prix qui flambent et clients étudiants qui comptent chaque euro. Choisis ton commerce, ta gamme et ton prix : regarde le résultat estimé avant de valider.",
+    histoire: "Petit budget, coûts qui flambent, et un quartier plein d'étudiants qui comptent chaque euro. Choisis ton commerce et qui tu vises : les étudiants nombreux, ou les autres, moins disputés ?",
     secteurs: ["bar", "restaurant", "boulangerie"], duree: 3, difficulte: "normal",
     contexte: { regle: "etudiant", climat: "inflation", banque: "normale", budget: 60000, victoire: "valeur" },
     bots: [{}, {}],
-    mission: "Fais fructifier un petit budget", mesure: valeur, unite: "€", seuils: [450000, 900000, 1450000],
+    mission: "Fais fructifier un petit budget", mesure: valeur, unite: "€", seuils: [150000, 550000, 800000],
     palier: (x) => "Finir avec une boîte qui vaut " + kE(x),
   },
   {
     n: 4, titre: "La guerre des restos",
-    histoire: "Trois restaurants dans la même rue, il y en a un de trop. Les voisins du même secteur se prennent des clients : fais en sorte que ce ne soit pas toi qui trinques.",
+    histoire: "Trois restaurants dans la même rue, il y en a un de trop. Un concurrent de ton secteur te prend plus de clients que les autres. Démarque-toi par ta clientèle, et si besoin gêne un rival.",
     secteurs: ["restaurant"], duree: 3, difficulte: "facile",
     contexte: { regle: "marche", climat: "croissance", banque: "normale", budget: 100000, victoire: "valeur" },
     bots: [{ secteur: "restaurant", style: "opportuniste" }, { secteur: "restaurant", style: "prudent" }, { secteur: "vetements" }],
@@ -73,7 +75,7 @@ const NIVEAUX = [
     secteurs: ["bar", "restaurant", "vetements"], duree: 3, difficulte: "normal",
     contexte: { regle: "pietonne", climat: "touristes", banque: "genereuse", budget: 150000, victoire: "valeur" },
     bots: [{ style: "ambitieux", intensite: .5 }, { style: "ambitieux", intensite: .5 }, { style: "ambitieux", intensite: .5 }],
-    mission: "Décroche le local de rêve et rentabilise-le", mesure: (e, id) => bilan(e, id).resultat, unite: "€", seuils: [100000, 230000, 340000],
+    mission: "Décroche le local de rêve et rentabilise-le", mesure: (e, id) => bilan(e, id).resultat, unite: "€", seuils: [10000, 120000, 200000],
     condition: (e, id) => e.joueurs[id].local && e.joueurs[id].local.id === e.reve,
     palier: (x, k) => k === 0 ? "Décrocher le local de rêve et y faire " + kE(x) + " de bénéfice la dernière année" : "Dans le local de rêve, " + kE(x) + " de bénéfice la dernière année",
   },
@@ -86,23 +88,23 @@ const NIVEAUX = [
     mission: "Deviens une adresse qui compte",
     paliers: [
       { txt: "Devenir une Bonne adresse", test: (e, id) => anNiveau(e, id, 2) !== null },
-      { txt: "Devenir une Bonne adresse dès l'année 2", test: (e, id) => (anNiveau(e, id, 2) || 99) <= 2 },
-      { txt: "Bonne adresse dès l'année 2, et finir 1er du quartier", test: (e, id) => (anNiveau(e, id, 2) || 99) <= 2 && rang(e, id) === 1 },
+      { txt: "Devenir une Bonne adresse dès l'année 3", test: (e, id) => (anNiveau(e, id, 2) || 99) <= 3 },
+      { txt: "Bonne adresse dès l'année 3, et finir 1er du quartier", test: (e, id) => (anNiveau(e, id, 2) || 99) <= 3 && rang(e, id) === 1 },
     ],
   },
   {
     n: 7, titre: "La crise",
-    histoire: "Les clients comptent chaque euro, la banque ne prête presque plus, et le marché bouge chaque année. Lis les annonces, adapte ton équipe, et tiens cinq ans sans jamais passer dans le rouge.",
+    histoire: "Les aisés se serrent la ceinture, la banque ne prête presque plus, et le quartier bouge chaque année. Lis les annonces, garde de la trésorerie, et tiens cinq ans sans jamais passer dans le rouge.",
     secteurs: ["boulangerie", "coiffeur", "restaurant", "bar"], duree: 5, difficulte: "normal",
     contexte: { regle: "logement", climat: "crise", banque: "frileuse", budget: 60000, victoire: "valeur" },
     bots: [{}, {}, {}],
-    mission: "Traverse la crise sans jamais être dans le rouge", mesure: valeur, unite: "€", seuils: [450000, 750000, 1200000], condition: jamaisRouge,
+    mission: "Traverse la crise sans jamais être dans le rouge", mesure: valeur, unite: "€", seuils: [150000, 450000, 800000], condition: jamaisRouge,
     palier: (x, k) => k === 0 ? "Jamais sous 0 € et une boîte qui vaut " + kE(x) : "Jamais sous 0 € et " + kE(x) + " de valeur",
   },
   {
     n: 8, titre: "Coups bas", coups: true,
-    histoire: "Tes quatre voisins ne reculent devant rien : faux avis, contrôles, débauchages. Défends-toi avec un avocat, et rends-leur la monnaie si tu l'oses : un coup contre le 1er frappe plus fort.",
-    secteurs: null, duree: 5, difficulte: "difficile",
+    histoire: "Tes quatre voisins ne reculent devant rien : débauchages, rumeurs, prix cassés. Tes clients fidèles te protègent des rumeurs. Rends-leur la monnaie si tu l'oses, sans te faire prendre.",
+    secteurs: null, duree: 5, difficulte: "normal",
     contexte: { regle: "mode", climat: "croissance", banque: "normale", budget: 100000, victoire: "valeur" },
     bots: [{ style: "fourbe" }, { style: "fourbe" }, { style: "fourbe" }, { style: "fourbe" }],
     mission: "Survis aux coups bas et passe devant",
@@ -113,13 +115,18 @@ const NIVEAUX = [
     ],
   },
   {
-    n: 9, titre: "La deuxième boutique",
-    histoire: "Une banque très généreuse et pas d'impôt les deux premières années : c'est le moment de grandir. Ouvre une deuxième boutique tenue par un gérant, et fais monter la valeur de ton affaire.",
+    n: 9, titre: "L'institution",
+    histoire: "Une banque très généreuse et pas d'impôt les deux premières années : c'est le moment de grandir. Prends ta part du quartier, soigne ta note, et deviens une institution qui ouvre une 2e boutique.",
     secteurs: null, duree: 5, difficulte: "normal",
     contexte: { regle: "franche", climat: "croissance", banque: "genereuse", budget: 100000, victoire: "valeur" },
     bots: [{}, {}, {}],
-    mission: "Ouvre une 2e boutique et fais grimper ta valeur", mesure: valeur, unite: "€", seuils: [1000000, 2000000, 3000000], condition: (e, id) => (e.joueurs[id].boutiques || []).length >= 1,
-    palier: (x, k) => k === 0 ? "Ouvrir une 2e boutique et finir avec une boîte qui vaut " + kE(x) : "Une 2e boutique et " + kE(x) + " de valeur",
+    mission: "Deviens une institution du quartier",
+    paliers: [
+      { txt: "Devenir une Bonne adresse", test: (e, id) => anNiveau(e, id, 2) !== null },
+      { txt: "Devenir une Institution", test: (e, id) => anNiveau(e, id, 3) !== null },
+      { txt: "Devenir une Institution et ouvrir une 2e boutique", test: (e, id) => anNiveau(e, id, 3) !== null && (e.joueurs[id].boutiques || []).length >= 1 },
+    ],
+    mesure: valeur, unite: "€",
   },
   {
     n: 10, titre: "Le grand final", boss: true,
@@ -131,7 +138,7 @@ const NIVEAUX = [
     paliers: [
       { txt: "Finir dans les 2 premiers", test: (e, id) => rang(e, id) <= 2 },
       { txt: "Finir 1er", test: (e, id) => rang(e, id) === 1 },
-      { txt: "Finir 1er avec une boîte qui vaut au moins 1,5 M€", test: (e, id) => rang(e, id) === 1 && valeur(e, id) >= 1500000 },
+      { txt: "Finir 1er avec une boîte qui vaut au moins 900 000 €", test: (e, id) => rang(e, id) === 1 && valeur(e, id) >= 900000 },
     ],
     mesure: valeur, unite: "€",
   },

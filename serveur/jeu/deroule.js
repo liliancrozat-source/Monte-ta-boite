@@ -37,7 +37,8 @@ function demarrer(graine, participants, reglages, now) {
     : { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris", classe: !!reglages.classe };
   const etat = M.creerPartie(graine, participants, options);
   etat.difficulte = niv ? niv.difficulte : reglages.difficulte || "normal";
-  if (!niv && reglages.version !== 2) etat.version = 3;   // serveur de test : les parties hors campagne se jouent en bêta 3
+  if (reglages.version !== 2) etat.version = 3;   // toutes les nouvelles parties se jouent en bêta 3, campagne comprise
+  if (niv && niv.gamme) etat.gammeImposee = niv.gamme;
   etat.deroule = { phase: "secteur", fin: now + DUREES.lancement, prets: {}, choix: {}, attribution: {}, file: [], perdants: [], creations: {}, decisions: {}, tour: 0 };
   if (niv) {
     etat.campagne = niv.n;
@@ -517,7 +518,7 @@ function vue(etat, id, now) {
     if (!revele) for (const k of v.quartier.cases) if (k.joueur !== undefined && k.joueur !== id) k.secteur = null;
     v.bonusNiveau = B2.B2.bonusNiveau;
   }
-  if (etat.version >= 2) { v.moi.niveau = B2.niveauDe(j); v.moi.nbAmeliorations = j.nbAmeliorations || 0; v.moi.ameliorations = j.ameliorations || []; v.moi.valeur = B2.valeurEntreprise(j); }
+  if (etat.version >= 2) { v.moi.niveau = B2.niveauDe(j); v.moi.nbAmeliorations = j.nbAmeliorations || 0; v.moi.ameliorations = j.ameliorations || []; v.moi.valeur = etat.version === 3 && etat.b3 ? Math.round(require("./beta3/marche").valeur(etat.b3.joueurs.find((x) => x.id === id))) : B2.valeurEntreprise(j); }
   if (etat.version === 3 && etat.b3) {
     v.b3 = true;
     v.zones = D3.zonesVue(etat);
@@ -525,7 +526,7 @@ function vue(etat, id, now) {
     v.moi.niveau = (etat.b3.joueurs.find((y) => y.id === id) || {}).niveau || 1;
     if (d.phase === "annee") { v.annee3 = D3.vueAnnee(etat, id); v.mesDecisions = d.decisions[id] || null; }
     if (d.phase === "bilan" || d.phase === "fin") { v.bilan3 = D3.vueBilan(etat, id); v.bilan = vueBilan(etat, id); }
-    if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
+    if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.campagneRes) v.fin.campagne = etat.campagneRes; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
     return v;
   }
   if (d.phase === "creation" || d.phase === "annee") v.estimations = estimations(etat, j);

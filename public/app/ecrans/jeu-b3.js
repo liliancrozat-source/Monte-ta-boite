@@ -103,7 +103,7 @@ export function EcranAnnee3({ code, jeu }) {
   const a = jeu.annee3, m = jeu.moi;
   const [etape, setEtape] = useState(1);
   const [plan, setPlan] = useState(false);
-  const [d, setD] = useState(() => ({ gamme: a.actuel.gamme, prix: a.actuel.prix, staff: a.actuel.staff, emprunt: 0, grandir: [], gener: null, imprevu: false }));
+  const [d, setD] = useState(() => ({ gamme: a.gammeImposee || a.actuel.gamme, prix: a.gammeImposee && a.gammeImposee !== a.actuel.gamme ? Math.round((a.gammes[a.gammeImposee].bande[0] + a.gammes[a.gammeImposee].bande[1]) / 2) : a.actuel.prix, staff: a.actuel.staff, emprunt: 0, grandir: [], gener: null, imprevu: false }));
   const [coup, setCoup] = useState(null);
   const [agir, occupe] = useAgir(code);
   const valide = jeu.mesDecisions && jeu.mesDecisions.valide;
@@ -152,8 +152,8 @@ export function EcranAnnee3({ code, jeu }) {
     const cibleCoup = coup || (d.gener && d.gener.type);
     return html`<div class="b3"><${Haut} jeu=${jeu} a=${a} etape=${2} voirPlan=${() => setPlan(true)} />
       <div class="b3-corps">
-        <div class="b3-sec"><span>QUI TU VISES</span><small>en gras : ta clientèle principale</small></div>
-        <div class="b3-gammes">${["entree", "milieu", "premium"].map((g) => html`<button type="button" class=${d.gamme === g ? "sel" : ""} onClick=${() => maj({ gamme: g, prix: d.gamme === g ? d.prix : Math.round((a.gammes[g].bande[0] + a.gammes[g].bande[1]) / 2 * 2) / 2 })}>
+        <div class="b3-sec"><span>QUI TU VISES</span><small>${a.gammeImposee ? "gamme imposée dans ce niveau" : "en gras : ta clientèle principale"}</small></div>
+        <div class="b3-gammes">${["entree", "milieu", "premium"].map((g) => html`<button type="button" class=${d.gamme === g ? "sel" : ""} disabled=${!!a.gammeImposee && g !== a.gammeImposee} onClick=${() => maj({ gamme: g, prix: d.gamme === g ? d.prix : Math.round((a.gammes[g].bande[0] + a.gammes[g].bande[1]) / 2 * 2) / 2 })}>
           <b>${G_NOM[g]}</b><small>${a.gammes[g].affinite.slice(0, 3).map((k, i) => i ? K_NOM[k].toLowerCase() : html`<strong>${K_NOM[k].toLowerCase()}</strong>`).reduce((acc, x, i) => i ? [...acc, ", ", x] : [x], [])}</small></button>`)}</div>
 
         <div class="b3-sec"><span>GRANDIR</span><small>${nbG} choisi${nbG > 1 ? "s" : ""} sur 2 · améliorations ${nbAmel}/${a.maxAmeliorations}</small></div>

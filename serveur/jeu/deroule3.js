@@ -31,8 +31,18 @@ function zonesQuartier(q) {
   const zone = { [sq.id]: "aises", [me.id]: "etudiants", [reste[0].id]: "familles", [reste[1].id]: "touristes" };
   return { zone, rects: ilots.map((il) => ({ ...il, k: zone[il.id] })) };
 }
-// combien il y a de chaque clientèle dans ce quartier (tiré à la création de la partie)
-const profil = (etat) => M3.profilClienteles(etat.graine + ":b3");
+// combien il y a de chaque clientèle dans ce quartier (tiré à la création de la partie),
+// corrigé par la règle et le climat imposés (campagne) : crise, quartier étudiant, embourgeoisement…
+const CLIMAT_K = { crise: { aises: .85, familles: .95, etudiants: 1.05 }, croissance: { aises: 1.1, touristes: 1.05 }, touristes: { touristes: 1.25 }, morosite: { aises: .95, familles: .95, etudiants: .95, touristes: .95 } };
+const REGLE_K = { etudiant: { etudiants: 1.3 }, embourgeoise: { aises: 1.2, etudiants: .9 }, marche: { familles: 1.1 }, pietonne: { touristes: 1.15, familles: 1.05 }, travaux: { aises: .9, familles: .9, etudiants: .9, touristes: .9 }, vieillissant: { familles: 1.1, etudiants: .8 } };
+const BANQUE = { genereuse: { taux: .7, emprunt: 1.5 }, normale: { taux: 1, emprunt: 1 }, frileuse: { taux: 1.4, emprunt: .6 } };
+function contexteB3(etat) {
+  const ctx = etat.contexte, demande = { ...M3.profilClienteles(etat.graine + ":b3") };
+  if (etat.campagne) for (const m of [CLIMAT_K[ctx.climat], REGLE_K[ctx.regle]]) if (m) for (const [k, v] of Object.entries(m)) demande[k] = +(demande[k] * v).toFixed(3);
+  const reglages = etat.campagne ? { ...(BANQUE[ctx.banque] || {}), sansImpot: ctx.regle === "franche" ? 2 : 0, couts: ctx.climat === "inflation" ? 1.08 : 1 } : {};
+  return { demande, reglages };
+}
+const profil = (etat) => contexteB3(etat).demande;
 const tailleK = (m) => (m >= 1.25 ? "beaucoup" : m <= .8 ? "peu" : null);
 function zonesVue(etat) {
   if (!etat.quartier) return null;
@@ -57,7 +67,10 @@ function init(etat) {
     return { id, nom: j.nom, secteur: j.secteur, zone: zoneDe(etat, j), m2: (j.local && j.local.m2) || 70, loyerAn: (j.local ? j.local.loyerMois : 4000) * 12,
       treso: Math.round(j.treso), dette: Math.round(j.dette || 0), passage: (j.local && j.local.passageMult) || 1 };
   });
-  etat.b3 = M3.creerDepuis({ graine: etat.graine + ":b3", lieu: etat.contexte.lieu, annees: etat.duree, joueurs, demande: profil(etat) });
+  const c = contexteB3(etat);
+  etat.b3 = M3.creerDepuis({ graine: etat.graine + ":b3", lieu: etat.contexte.lieu, annees: etat.duree, joueurs, demande: c.demande, reglages: c.reglages });
+  etat.b3.sansCoups = !!etat.campagne && !etat.options.coups && etat.campagne < 4;
+  etat.b3.gammeImposee = etat.gammeImposee || null;
   etat.contexte.victoire = "valeur";
   synchroniser(etat);
 }
@@ -66,7 +79,7 @@ const jb = (etat, id) => etat.b3.joueurs.find((x) => x.id === id);
 // ---------- décisions ----------
 function nettoyer(etat, id, x = {}) {
   const j = jb(etat, id), s = D.SECTEURS[j.secteur];
-  const gamme = s.bandes[x.gamme] ? x.gamme : j.gamme;
+  const gamme = etat.b3.gammeImposee || (s.bandes[x.gamme] ? x.gamme : j.gamme);
   const b = s.bandes[gamme];
   const prix = Math.max(b[0] * .85, Math.min(b[1] * 1.2, +x.prix || j.prix));
   const staff = Math.max(1, Math.min(60, Math.round(+x.staff || j.staff)));
@@ -77,12 +90,24 @@ function nettoyer(etat, id, x = {}) {
     else if (g && g.type === "local") grandir.push({ type: "local" });
     else if (g && g.type === "boutique2" && CLIENTELES.includes(g.zone)) grandir.push({ type: "boutique2", zone: g.zone });
   }
-  const gener = x.gener && M3.COUPS[x.gener.type] && etat.joueurs[x.gener.cible] && x.gener.cible !== id ? { type: x.gener.type, cible: String(x.gener.cible) } : null;
+  const gener = !etat.b3.sansCoups && x.gener && M3.COUPS[x.gener.type] && etat.joueurs[x.gener.cible] && x.gener.cible !== id ? { type: x.gener.type, cible: String(x.gener.cible) } : null;
   return { gamme, prix, staff, emprunt, grandir, gener, imprevu: !!x.imprevu, valide: x.valide !== false };
 }
+// en campagne, le style du bot (prudent, ambitieux…) devient une façon de jouer la bêta 3
 function decisionsBots(etat) {
   const strat = STRATEGIE[etat.difficulte] || "bon", res = {};
-  for (const id of ids(etat)) if (etat.joueurs[id].bot) res[id] = BOTS3.decider(etat.b3, jb(etat, id), strat);
+  for (const id of ids(etat)) if (etat.joueurs[id].bot) {
+    const o = etat.joueurs[id];
+    // campagne : des adversaires à la portée d'un joueur qui découvre (moyens, bons en difficile) ; le style « fourbe » gêne chaque année
+    const st = etat.campagne ? (etat.difficulte === "difficile" ? "bon" : "normal") : strat;
+    const d = BOTS3.decider(etat.b3, jb(etat, id), st);
+    if (etat.campagne && o.perso && o.perso.style === "fourbe" && !etat.b3.sansCoups) {
+      const cl = M3.classement(etat.b3).filter((x) => x !== id);
+      if (cl.length) d.gener = { type: ["debaucher", "rumeur", "prix"][(etat.b3.annee + +id) % 3], cible: cl[0] };
+    }
+    if (etat.b3.sansCoups) d.gener = null;
+    res[id] = d;
+  }
   return res;
 }
 
@@ -130,7 +155,7 @@ function synchroniser(etat) {
     o.note = j.note; o.salaries = j.staff; o.gamme = j.gamme; o.prix = j.prix; o.niveauB3 = j.niveau;
     o.resultats = j.historique.map((x) => x.resultat); o.caCumule = j.historique.reduce((a, x) => a + x.ca, 0);
     o.innovations = o.innovations || []; o.faillites = j.redressements;
-    o.boutiques = j.boutique2 ? [j.boutique2] : [];
+    o.boutiques = j.boutique2 ? [{ local: { paye: j.boutique2.cout }, b3: true }] : [];
   }
   // les coups de l'année, comptés une seule fois (titres de fin et succès)
   const h = etat.historique.at(-1);
@@ -224,7 +249,8 @@ function vueAnnee(etat, id) {
     synergie: Math.round((M3.SYNERGIE - 1) * 100), notoriete: Math.round((j.notoriete ?? 1) * 100),
     boutique2: { possede: !!j.boutique2, permis: j.niveau >= 3, cout: M3.coutA(j, 58000) },
     coups: Object.entries(M3.COUPS).map(([type, c]) => ({ type, nom: NOMS_COUPS[type], cout: M3.coutA(j, c.cout), detection: c.detection })),
-    cibles: rivaux.map((x) => ({ id: x.id, nom: etat.joueurs[x.id].nom, info: x.boutique2 ? "2 boutiques" : x.staff <= 4 ? "petite équipe" : x.staff <= 8 ? "équipe moyenne" : "grosse équipe", staff: x.staff })),
+    gammeImposee: e.gammeImposee || null,
+    cibles: e.sansCoups ? [] : rivaux.map((x) => ({ id: x.id, nom: etat.joueurs[x.id].nom, info: x.boutique2 ? "2 boutiques" : x.staff <= 4 ? "petite équipe" : x.staff <= 8 ? "équipe moyenne" : "grosse équipe", staff: x.staff })),
     emprunt: { taux: B3.taux[j.niveau], duree: B3.dureeEmprunt, max: Math.round(Math.max(60000 * M3.echelleSecteur(j.secteur), 3 * Math.max(0, j.dernier ? j.dernier.resultat + j.dernier.amort : 0)) - j.dettes.reduce((a, d) => a + d.reste, 0)) },
   };
 }

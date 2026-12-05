@@ -116,13 +116,12 @@ export function Jeu({ code, partie, joueur }) {
 
 // ---------------- Tutoriel du niveau 1 de campagne : une bulle par étape, une seule fois ----------------
 const TUTO = {
-  secteur: ["Bienvenue dans le Marais", "Voici les cartes de ta partie : le quartier, sa règle, le climat, ton profil et ton budget. Ici ton commerce est imposé : un bar. Le but : que ta boîte vaille le plus cher à la fin (ta trésorerie, plus 3 fois ton dernier résultat, plus tes locaux)."],
-  local: ["Choisis ton local", "Touche les locaux sur le plan. Plus tu es près du métro et du square, plus il passe de monde. Le pas-de-porte se paie une fois, le loyer chaque mois. En vert : tu peux payer cash ; en orange : il faudra emprunter."],
+  secteur: ["Bienvenue dans le Marais", "Voici les cartes de ta partie : le quartier, sa règle, le climat, ton profil et ton budget. Ici ton commerce est imposé : un bar. Le but : que ta boîte vaille le plus cher à la fin (ta trésorerie, moins tes dettes, plus 2 fois ton dernier résultat, plus ce que tu as investi)."],
+  local: ["Choisis ton local", "Chaque îlot du plan a sa clientèle : aisés autour du square, étudiants près du métro, familles et touristes ailleurs. Dans ta zone, tu attires 30 % de plus cette clientèle. Le pas-de-porte se paie une fois, le loyer chaque mois."],
   enchere: ["Une enchère", "Quelqu'un veut le même local. Monte tant que le prix te paraît raisonnable : celui qui mène quand le temps est écoulé l'emporte. Le perdant se replie sur un autre local."],
-  revelation: ["Qui a ouvert quoi", "Le quartier se dévoile. Ton voisin coiffeur ne te prend pas de clients : seul un commerce du même secteur, tout près, t'en prendrait."],
-  creation: ["Règle ton bar", "La gamme fixe ta fourchette de prix, les salariés ta capacité. L'équipe proposée sert la demande estimée. Regarde le résultat estimé en bas : s'il passe au rouge, change un réglage avant d'ouvrir."],
-  annee: ["Ton année", "Lis d'abord ce qui bouge : ton marché, les locaux à vendre. Puis jusqu'à 2 décisions (une amélioration, un local, une action) et tes réglages. Attention : une année sans rien de neuf, tes clients se lassent."],
-  bilan: ["Le bilan", "Ton résultat s'ajoute à ta trésorerie, et ta note explique pourquoi tes clients sont contents ou non. Avec une bonne note et une salle remplie, tu deviens une Bonne adresse : plus de passants, et tu t'étends sans frais."],
+  revelation: ["Qui a ouvert quoi", "Le quartier se dévoile. Tous les commerces se partagent les mêmes clients, mais un concurrent de ton secteur t'en prend plus que les autres."],
+  annee: ["Ton année en 3 écrans", "1. Le quartier : lis l'annonce, l'imprévu et ton marché (les bonshommes gris ne vont encore chez personne). 2. Ta stratégie : qui tu vises, et jusqu'à 2 choses pour grandir. 3. Ta gestion : prix et équipe, en regardant les jauges. La barre du bas montre l'argent qu'il te reste."],
+  bilan: ["Le bilan", "D'abord ce qui s'est passé dans le quartier, puis ton bilan : tes clients gagnés ou perdus, ta part du quartier, et ce qui te manque pour devenir une Bonne adresse."],
 };
 const lireTuto = () => { try { return JSON.parse(localStorage.getItem("mtb-tuto") || "[]"); } catch (e) { return []; } };
 function Tuto({ phase }) {
