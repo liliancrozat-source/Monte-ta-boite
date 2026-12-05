@@ -79,8 +79,11 @@ function Haut({ jeu, a, etape, voirPlan }) {
   </div>
   <div class="b3-etapes">${["Le quartier", "Ta stratégie", "Ta gestion"].map((n, i) => html`<span class=${i + 1 < etape ? "fait" : i + 1 === etape ? "ici" : ""}>${i + 1 < etape ? "✓ " + n : i + 1 + " · " + n}</span>`)}</div>`;
 }
-function Barre({ reste, sous, retour, suite, texte, occupe }) {
-  return html`<div class="b3-barre"><div class="b3-barre-l"><span>${sous}</span><b class=${reste < 0 ? "neg" : ""}>Il te reste ${euros(reste)}</b></div>
+function Barre({ reste, base, sous, retour, suite, texte, occupe }) {
+  const r = base > 0 ? Math.max(0, Math.min(1, reste / base)) : reste > 0 ? 1 : 0;
+  const etat = reste < 0 ? "rouge" : r < .25 ? "orange" : "vert";
+  return html`<div class="b3-barre"><div class="b3-barre-l"><span>${sous}</span><b class=${"b3-reste " + etat}>Il te reste ${euros(reste)}</b></div>
+    ${base !== undefined && html`<div class="b3-treso" role="img" aria-label=${"Trésorerie restante : " + euros(reste)}><i class=${etat} style=${"width:" + (reste < 0 ? 100 : Math.max(2, r * 100)) + "%"}></i></div>`}
     <div class="b3-barre-b">${retour && html`<button type="button" class="b3-retour" onClick=${retour} aria-label="Écran précédent">←</button>`}
       <button type="button" class="b3-suite" disabled=${occupe} onClick=${suite}>${texte}</button></div></div>`;
 }
@@ -134,7 +137,7 @@ export function EcranAnnee3({ code, jeu }) {
             <small>${c.lecture.length ? c.lecture.map((x) => nomJ(jeu, x.id) + " " + x.n).join(" · ") : "Personne ne les a encore"}${c.libres ? " · " + c.libres + " sans commerce" : ""}</small></div>`)}
         </div>
       </div>
-      <${Barre} reste=${reste} sous=${d.imprevu && a.imprevu && a.imprevu.option ? a.imprevu.option.nom + " −" + euros(a.imprevu.option.cout) : "Tes choix arrivent à l'étape 2"} suite=${() => aller(2)} texte="Ta stratégie →" />
+      <${Barre} reste=${reste} base=${a.treso + d.emprunt} sous=${d.imprevu && a.imprevu && a.imprevu.option ? a.imprevu.option.nom + " −" + euros(a.imprevu.option.cout) : "Tes choix arrivent à l'étape 2"} suite=${() => aller(2)} texte="Ta stratégie →" />
     </div>`;
   }
 
@@ -174,7 +177,7 @@ export function EcranAnnee3({ code, jeu }) {
           <div class="b3-effet"><span>Effet : <b>${{ debaucher: "−8 à −20 % de capacité, selon son équipe", prix: "tu lui prends des clients, ta marge baisse un peu", rumeur: "sa note baisse, moins s'il a des fidèles" }[c.type]}</b></span><b>${c.cout ? euros(c.cout) : "gratuit"}</b></div>
           <div class="b3-risque">${c.detection >= 1 ? "Il saura forcément que c'est toi." : `1 chance sur ${Math.round(1 / c.detection)} qu'il apprenne que c'est toi.`}</div></div>`; })()}
       </div>
-      <${Barre} reste=${reste} sous=${dep.lignes.length ? dep.lignes.map((l) => l[0]).join(" + ") : "Rien de dépensé"} retour=${() => aller(1)} suite=${() => aller(3)} texte="Ta gestion →" />
+      <${Barre} reste=${reste} base=${a.treso + d.emprunt} sous=${dep.lignes.length ? dep.lignes.map((l) => l[0]).join(" + ") : "Rien de dépensé"} retour=${() => aller(1)} suite=${() => aller(3)} texte="Ta gestion →" />
     </div>`;
   }
 
@@ -206,7 +209,7 @@ export function EcranAnnee3({ code, jeu }) {
       </div>
       ${reste < 0 && html`<div class="b3-alerte">Ta trésorerie passe sous zéro : la banque te facture un découvert à 12 %. Emprunte, ou renonce à une dépense.</div>`}
     </div>
-    <${Barre} reste=${reste} sous=${dep.lignes.length ? "Après " + dep.lignes.map((l) => l[0].toLowerCase()).join(" et ") : "Aucune dépense"} retour=${() => aller(2)} occupe=${occupe}
+    <${Barre} reste=${reste} base=${a.treso + d.emprunt} sous=${dep.lignes.length ? "Après " + dep.lignes.map((l) => l[0].toLowerCase()).join(" et ") : "Aucune dépense"} retour=${() => aller(2)} occupe=${occupe}
       suite=${async () => { const ok = await agir("decisions", { ...d, valide: true }); if (ok) jouer("caisse"); }} texte="Valider mon année" />
   </div>`;
 }
