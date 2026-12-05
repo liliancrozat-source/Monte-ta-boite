@@ -31,6 +31,18 @@ function zonesQuartier(q) {
   const zone = { [sq.id]: "aises", [me.id]: "etudiants", [reste[0].id]: "familles", [reste[1].id]: "touristes" };
   return { zone, rects: ilots.map((il) => ({ ...il, k: zone[il.id] })) };
 }
+// combien il y a de chaque clientèle dans ce quartier (tiré à la création de la partie)
+const profil = (etat) => M3.profilClienteles(etat.graine + ":b3");
+const tailleK = (m) => (m >= 1.25 ? "beaucoup" : m <= .8 ? "peu" : null);
+function zonesVue(etat) {
+  if (!etat.quartier) return null;
+  const p = etat.b3 ? etat.b3.demande : profil(etat);
+  return zonesQuartier(etat.quartier).rects.map((r) => ({ ...r, taille: tailleK(p[r.k]) }));
+}
+function zoneDeCase(etat, caseId) {
+  const k = etat.quartier && etat.quartier.cases.find((c) => c.id === caseId);
+  return k ? zonesQuartier(etat.quartier).zone[k.ilot] : null;
+}
 function zoneDe(etat, j) {
   const q = etat.quartier, k = j.local && q && q.cases.find((c) => c.id === j.local.case);
   if (!k) return "familles";
@@ -43,9 +55,9 @@ function init(etat) {
     const j = etat.joueurs[id];
     j.enseigne = j.enseigne || D.SECTEURS[j.secteur].nom;
     return { id, nom: j.nom, secteur: j.secteur, zone: zoneDe(etat, j), m2: (j.local && j.local.m2) || 70, loyerAn: (j.local ? j.local.loyerMois : 4000) * 12,
-      treso: Math.round(j.treso), dette: Math.round(j.dette || 0) };
+      treso: Math.round(j.treso), dette: Math.round(j.dette || 0), passage: (j.local && j.local.passageMult) || 1 };
   });
-  etat.b3 = M3.creerDepuis({ graine: etat.graine + ":b3", lieu: etat.contexte.lieu, annees: etat.duree, joueurs });
+  etat.b3 = M3.creerDepuis({ graine: etat.graine + ":b3", lieu: etat.contexte.lieu, annees: etat.duree, joueurs, demande: profil(etat) });
   etat.contexte.victoire = "valeur";
   synchroniser(etat);
 }
@@ -203,12 +215,13 @@ function vueAnnee(etat, id) {
     zone: j.zone, secteur: j.secteur, unite: s.unite, salaire: s.salaire,
     actuel: { gamme: j.gamme, prix: Math.round(j.prix * 100) / 100, staff: j.staff },
     gammes,
-    noteBase: { note: j.note, amelios: j.ameliorations.length, niveau: j.niveau, locaux: j.locaux.length, seuilAttente: B3.seuilAttente, attente: B3.note.attente, attentionne: B3.note.attentionne, refus: B3.note.refus, qualitePrix: B3.qualitePrix, prixHaut: B3.note.prixHaut, memoire: B3.note.memoire },
+    noteBase: { note: j.note, amelios: j.ameliorations.length, noteAmel: M3.somme(j.ameliorations, "note"), capAmel: M3.produit(j.ameliorations, "cap"), prixHautAmel: M3.produit(j.ameliorations, "prixHaut"), niveau: j.niveau, locaux: j.locaux.length, seuilAttente: B3.seuilAttente, attente: B3.note.attente, attentionne: B3.note.attentionne, refus: B3.note.refus, qualitePrix: B3.qualitePrix, prixHaut: B3.note.prixHaut, memoire: B3.note.memoire },
     dernier: j.dernier ? { remplissage: j.dernier.remplissage, note: Math.round(j.dernier.note * 100) / 100, servi: Math.round(j.dernier.servi), refus: j.dernier.refus, staff: j.dernier.staff, prix: j.dernier.prix, gamme: j.dernier.gamme } : null,
     ameliorations: AMELIORATIONS.map((a) => ({ id: a.id, k: a.k, nom: a.nom, cout: Math.round(M3.coutAmelio(j, a) * (rattrapage ? B3.rattrapage : 1)), possede: possede(a.id),
-      synergie: !possede(a.id) && j.ameliorations.some((x) => AMELIORATIONS.find((y) => y.id === x.id).k === a.k) })),
+      effet: a.effet, revers: a.revers, note: a.note || 0, cap: a.cap || 1, prixHaut: a.prixHaut || 1, panier: a.panier || 1,
+      synergie: !!a.k && !possede(a.id) && j.ameliorations.some((x) => (AMELIORATIONS.find((y) => y.id === x.id) || {}).k === a.k) })),
     maxAmeliorations: B3.maxAmeliorations, rattrapage,
-    effetAmelio: { premiere: Math.round((M3.EFFET_AMELIO.premiere - 1) * 100), seconde: Math.round((M3.EFFET_AMELIO.premiere * M3.EFFET_AMELIO.seconde - 1) * 100) },
+    synergie: Math.round((M3.SYNERGIE - 1) * 100), notoriete: Math.round((j.notoriete ?? 1) * 100),
     boutique2: { possede: !!j.boutique2, permis: j.niveau >= 3, cout: M3.coutA(j, 58000) },
     coups: Object.entries(M3.COUPS).map(([type, c]) => ({ type, nom: NOMS_COUPS[type], cout: M3.coutA(j, c.cout), detection: c.detection })),
     cibles: rivaux.map((x) => ({ id: x.id, nom: etat.joueurs[x.id].nom, info: x.boutique2 ? "2 boutiques" : x.staff <= 4 ? "petite équipe" : x.staff <= 8 ? "équipe moyenne" : "grosse équipe", staff: x.staff })),
@@ -273,4 +286,4 @@ function vueBilan(etat, id) {
   };
 }
 
-module.exports = { init, nettoyer, resoudre, vueAnnee, vueBilan, zonesQuartier, NOMS_NIVEAUX };
+module.exports = { init, nettoyer, resoudre, vueAnnee, vueBilan, zonesQuartier, zonesVue, zoneDeCase, NOMS_NIVEAUX };

@@ -88,7 +88,7 @@ const STRATEGIES = {
     if (j.dernier && j.dernier.note < 3.3) u += .08;   // « ils attendent trop », il embauche
     const dec = { gamme: g, prix, staff: Math.max(1, Math.round(dem * u / prod)), grandir: [], gener: null, imprevu: false, emprunt: 0 };
     const cibles = Object.entries(B3.affinite[g]).sort((x, y) => y[1] - x[1]).slice(0, 2).map((x) => x[0]);
-    const dispo = j.ameliorations.length >= B3.maxAmeliorations ? [] : AMELIORATIONS.filter((a) => !j.ameliorations.some((x) => x.id === a.id) && cibles.includes(a.k));
+    const dispo = j.ameliorations.length >= B3.maxAmeliorations ? [] : AMELIORATIONS.filter((a) => !j.ameliorations.some((x) => x.id === a.id) && Object.entries(a.attrait).some(([k, v]) => cibles.includes(k) && v > 1.05));
     if (dispo.length && h.proba(.6)) { const a = h.choisir(dispo); if (j.treso > 2.5 * M.coutAmelio(j, a)) dec.grandir.push({ type: "amelioration", id: a.id }); }
     if (e.prochain.local && j.niveau >= 2 && j.treso > 2 * M.coutA(j, e.prochain.local.prix)) dec.grandir.push({ type: "local" });
     if (j.niveau >= 3 && !j.boutique2 && j.treso > 1.5 * M.coutA(j, 58000)) dec.grandir.push({ type: "boutique2", zone: cibles[0] });

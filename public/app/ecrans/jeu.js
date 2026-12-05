@@ -240,7 +240,7 @@ function ChoixLocal({ jeu, locaux, choix, setChoix }) {
   const choisi = locaux.find((l) => l.id === choix);
   const dessin = jeu.quartier && locaux.some((l) => l.case !== undefined)
     ? html`<div class="plan-cadre"><div class="plan-legende"><span style="color:#1E7A52">┅ dans ton budget</span><span style="color:#C27C0E">┅ avec un emprunt</span><span style="color:#9C9384">┅ trop cher</span></div>
-        <${Plan} q=${jeu.quartier} moi=${jeu.moi.id} joueurs=${jeu.joueurs} couleur=${couleurJoueur} libres=${libres} selection=${choisi ? choisi.case : null} bulle="TON CHOIX" onTouche=${(c) => { const l = locaux.find((x) => x.case === c); if (l) aller(l.id); }} /></div>`
+        <${Plan} q=${jeu.quartier} moi=${jeu.moi.id} joueurs=${jeu.joueurs} couleur=${couleurJoueur} libres=${libres} zones=${jeu.zones} selection=${choisi ? choisi.case : null} bulle="TON CHOIX" onTouche=${(c) => { const l = locaux.find((x) => x.case === c); if (l) aller(l.id); }} /></div>`
     : html`<${RueLocaux} locaux=${locaux} choix=${choix} couleur=${couleur} onChoisir=${aller} />`;
   return html`${dessin}
     <div class="fiches" ref=${ref} onScroll=${surDefile}>${locaux.map((l) => { const c = couleur(l), emprunt = l.pdp > jeu.moi.treso && c === "orange";
@@ -248,11 +248,14 @@ function ChoixLocal({ jeu, locaux, choix, setChoix }) {
         <div class="h"><b>${l.rue}</b><span style="font-weight:700">${l.m2} m²</span></div>
         <div class="trois"><div><small>Pas-de-porte</small><b>${euros(l.pdp)}</b></div><div><small>Loyer</small><b>${euros(l.loyerMois)}/mois</b></div>
           <div><small>Passage</small><b class="passage">${"●".repeat(l.passage)}${"○".repeat(3 - l.passage)}</b></div></div>
+        ${l.zone && html`<div class="fiche-zone" style=${"--z:" + ZONE_COUL[l.zone]}><b>Zone ${ZONE_NOM[l.zone]}</b> · +30 % d'attrait chez les ${ZONE_NOM[l.zone]}${(() => { const z = (jeu.zones || []).find((x) => x.k === l.zone); return z && z.taille ? (z.taille === "beaucoup" ? ", nombreux dans ce quartier" : ", rares dans ce quartier") : ""; })()}</div>`}
         ${(l.atout || l.defaut || emprunt || l.reve || c === "gris") && html`<div class="j-tags">${!l.compatible ? html`<span class="tag moins">Ne convient pas à ton secteur</span>` : l.pris ? html`<span class="tag moins">Déjà pris</span>` : c === "gris" ? html`<span class="tag moins">Au-dessus de ton budget</span>` : null}
           ${emprunt && html`<span class="tag emp">Emprunt nécessaire</span>`}${l.reve && html`<span class="tag reve">★ Le local de rêve</span>`}${l.atout && html`<span class="tag plus">+ ${l.atout}</span>`}${l.defaut && html`<span class="tag moins">− ${l.defaut}</span>`}</div>`}
       </div>`; })}</div>
     <div class="points-nav" role="img" aria-label=${"Local " + (index + 1) + " sur " + locaux.length}>${locaux.map((l, i) => html`<i class=${i === index ? "on" : ""}></i>`)}</div>`;
 }
+const ZONE_NOM = { aises: "aisés", familles: "familles", etudiants: "étudiants", touristes: "touristes" };
+const ZONE_COUL = { aises: "#C98A00", familles: "#1E7A52", etudiants: "#3D7BD9", touristes: "#D4568C" };
 const triParPrix = (locaux) => locaux.slice().sort((a, b) => b.pdp - a.pdp);
 function Locaux({ code, jeu }) {
   const [choix, setChoix] = useState(null);

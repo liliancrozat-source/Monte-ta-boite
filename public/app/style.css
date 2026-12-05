@@ -1281,3 +1281,6 @@ button.b3-pil { cursor: pointer; }
 .b3-barre-niv { height: 8px; background: #3E3856; border-radius: 99px; margin: 6px 0; overflow: hidden; }
 .b3-barre-niv i { display: block; height: 100%; background: #B794F0; }
 .b3-part > small:last-child { display: block; color: #E8E2F2; font-size: 13px; }
+.b3-choix-c small.b3-revers { color: #B0351F; font-weight: 600; font-size: 12px; margin-top: 1px; }
+.fiche-zone { margin-top: 8px; font-size: 13px; border-left: 4px solid var(--z); padding: 4px 8px; background: color-mix(in srgb, var(--z) 10%, transparent); border-radius: 4px; }
+.fiche-zone b { color: var(--z); }

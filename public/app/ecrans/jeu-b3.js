@@ -37,7 +37,9 @@ function demandeA(g, prix) {
 function estimer(a, d, m2) {
   const g = a.gammes[d.gamme], nb = a.noteBase;
   const x = demandeA(g, d.prix);
-  const capLocal = x.capLocal * (d.grandir.some((y) => y.type === "local") && a.local ? 1 + a.local.m2 / (m2 || 80) : 1);
+  const choisies = d.grandir.filter((y) => y.type === "amelioration").map((y) => a.ameliorations.find((z) => z.id === y.id)).filter(Boolean);
+  const prod = (f) => choisies.reduce((p, z) => p * (z[f] || 1), 1);
+  const capLocal = x.capLocal * prod("cap") * (d.grandir.some((y) => y.type === "local") && a.local ? 1 + a.local.m2 / (m2 || 80) : 1);
   const capEquipe = d.staff * g.prod;
   const cap = Math.min(capLocal, capEquipe);
   const calc = (dem) => {
@@ -46,10 +48,10 @@ function estimer(a, d, m2) {
     if (u > nb.seuilAttente) c -= Math.min(.8, (u - nb.seuilAttente) * nb.attente * (d.gamme === "premium" ? 1.4 : 1));
     if (u < .7) c += nb.attentionne;
     c -= Math.max(0, dem - cap) / Math.max(1, dem) * nb.refus;
-    const [bas, haut] = g.bande;
+    const bas = g.bande[0], haut = g.bande[1] * nb.prixHautAmel * prod("prixHaut");
     if (d.prix > haut) c -= (d.prix / haut - 1) * nb.prixHaut;
     c -= nb.qualitePrix * ((Math.min(d.prix, haut) - bas) / (haut - bas) - .5);
-    c += Math.min(.3, (nb.amelios + d.grandir.filter((y) => y.type === "amelioration").length) * .05) + (nb.niveau - 1) * .1 + nb.locaux * .08;
+    c += nb.noteAmel + choisies.reduce((t, z) => t + (z.note || 0), 0) + (nb.niveau - 1) * .1 + nb.locaux * .08;
     return { remp: Math.min(1, dem / Math.max(1, cap)), note: Math.max(1, Math.min(5, nb.note * nb.memoire + c * (1 - nb.memoire))), servis: Math.min(dem, cap) };
   };
   const bas = calc(x.demande * .88), haut = calc(x.demande * 1.12);
@@ -115,7 +117,7 @@ export function EcranAnnee3({ code, jeu }) {
       <div class="b3-ouverture"><${Haut} jeu=${jeu} a=${a} etape=${1} />
         <${PlanZones} jeu=${jeu} /><${Legende} jeu=${jeu} /></div>
       <div class="b3-corps">
-        <div class="b3-niv-ligne"><${Etoiles} n=${niv.n} /><span><b>${niv.nom}</b>${prochain ? html` · ${NIV_NOM[niv.n + 1]} : part ${pc(niv.part)}/${pc(prochain.part)}, note ${virg(niv.note)}/${virg(prochain.note)}` : " · le plus haut niveau"}</span></div>
+        <div class="b3-niv-ligne"><${Etoiles} n=${niv.n} /><span><b>${niv.nom}</b> · on te connaît à ${a.notoriete} %${prochain ? html` · ${NIV_NOM[niv.n + 1]} : part ${pc(niv.part)}/${pc(prochain.part)}, note ${virg(niv.note)}/${virg(prochain.note)}` : " · le plus haut niveau"}</span></div>
         ${a.annonce && html`<div class="b3-annonce"><span aria-hidden="true">📣</span><div><b>L'an prochain : ${a.annonce.texte.charAt(0).toLowerCase() + a.annonce.texte.slice(1)}.</b><small>${a.annonce.hausse ? "+" : "−"}${a.annonce.pct} % ${deK(a.annonce.k)} dans le quartier.</small></div></div>`}
         ${a.imprevu && html`<div class="b3-imprevu" style=${"--k:" + K_FONCE[a.imprevu.k]}>
           <div class="b3-imprevu-h"><span>IMPRÉVU DE L'ANNÉE</span><span>${K_NOM[a.imprevu.k].toUpperCase()}</span></div>
@@ -126,7 +128,7 @@ export function EcranAnnee3({ code, jeu }) {
               <button type="button" class=${"b3-opt" + (!d.imprevu ? " sel" : "")} onClick=${() => maj({ imprevu: false })}><span><b>Laisser passer</b><small>Un autre peut en profiter</small></span><b>0 €</b></button></div>`}
           </div></div>`}
         <div class="b3-carte"><div class="b3-carte-h"><b class="b3-t">Ton marché</b><small>sur 10 de chaque type</small></div>
-          <div class="b3-aide">Chez toi, 1 bonhomme ≈ ${a.bonhomme} clients par jour · <span class="b3-fid"></span> fidèle : dur à te prendre</div>
+          <div class="b3-aide">Chez toi, 1 bonhomme ≈ ${a.bonhomme} clients par jour · gris : ne va encore chez personne, à prendre · <span class="b3-fid"></span> fidèle : dur à te prendre</div>
           ${a.marche.map((c) => html`<div class="b3-k"><div class="b3-k-h"><i style=${"background:" + K_COUL[c.k]}></i><b>${c.nom}</b><b class="b3-etat" style=${"background:" + (c.libres <= 1 ? "#B0351F" : "#1E7A52")}>${c.etat.toUpperCase()}</b></div>
             <${LigneGens} gens=${c.gens} moi=${m.id} fideles=${c.fideles} />
             <small>${c.lecture.length ? c.lecture.map((x) => nomJ(jeu, x.id) + " " + x.n).join(" · ") : "Personne ne les a encore"}${c.libres ? " · " + c.libres + " sans commerce" : ""}</small></div>`)}
@@ -152,10 +154,10 @@ export function EcranAnnee3({ code, jeu }) {
         <div class="b3-sec"><span>GRANDIR</span><small>${nbG} choisi${nbG > 1 ? "s" : ""} sur 2 · améliorations ${nbAmel}/${a.maxAmeliorations}</small></div>
         ${a.local && html`<${Choix} sel=${aG({ type: "local" })} lock=${!a.local.permis ? "★★ Bonne adresse" : null} onClick=${() => a.local.permis && basculer({ type: "local" })}
           tags=${html`<span class="b3-puce" style="background:#1E1B2E;color:#F2B134">LOCAL À VENDRE</span>`} titre="Racheter le local voisin" txt=${`+${a.local.m2} m², plus de monde en salle · le moins bien classé l'emporte en cas de conflit`} prix=${a.local.prix} />`}
-        ${a.ameliorations.filter((x) => !x.possede).sort((x, y) => (a.gammes[d.gamme].affinite.indexOf(x.k) + 9) % 13 - (a.gammes[d.gamme].affinite.indexOf(y.k) + 9) % 13).map((x) => html`<${Choix} sel=${aG({ type: "amelioration", id: x.id })}
+        ${a.ameliorations.filter((x) => !x.possede).sort((x, y) => { const r = (z) => { const i = a.gammes[d.gamme].affinite.indexOf(z.k); return i < 0 ? 5 : i; }; return r(x) - r(y); }).map((x) => html`<${Choix} sel=${aG({ type: "amelioration", id: x.id })}
           lock=${nbAmel >= a.maxAmeliorations && !aG({ type: "amelioration", id: x.id }) ? "4 améliorations max" : null}
-          onClick=${() => basculer({ type: "amelioration", id: x.id })} tags=${html`<${Puce} k=${x.k} />`} titre=${x.nom}
-          txt=${`${K_NOM[x.k]} : +${a.effetAmelio.premiere} % d'attrait`} note=${x.synergie ? `Avec ton autre amélioration ${K_NOM[x.k].toLowerCase()} : +${a.effetAmelio.seconde} % au total` : null} prix=${x.cout} />`)}
+          onClick=${() => basculer({ type: "amelioration", id: x.id })} tags=${x.k ? html`<${Puce} k=${x.k} />` : html`<span class="b3-puce" style="background:#5A5470">TOUS</span>`} titre=${x.nom}
+          txt=${x.effet} revers=${x.revers} note=${x.synergie ? `Avec ton autre amélioration ${K_NOM[x.k].toLowerCase()} : encore +${a.synergie} %` : null} prix=${x.cout} />`)}
         ${a.ameliorations.some((x) => x.possede) && html`<div class="b3-aide">Déjà chez toi : ${a.ameliorations.filter((x) => x.possede).map((x) => x.nom).join(", ")}.</div>`}
         ${!a.boutique2.possede && html`<${Choix} sel=${d.grandir.some((x) => x.type === "boutique2")} lock=${!a.boutique2.permis ? "★★★ Institution" : null}
           onClick=${() => a.boutique2.permis && maj({ grandir: d.grandir.some((x) => x.type === "boutique2") ? d.grandir.filter((x) => x.type !== "boutique2") : nbG >= 2 ? d.grandir : d.grandir.concat({ type: "boutique2", zone: a.gammes[d.gamme].affinite[0] }) })}
@@ -209,9 +211,9 @@ export function EcranAnnee3({ code, jeu }) {
   </div>`;
 }
 
-function Choix({ sel, lock, onClick, tags, titre, txt, note, prix }) {
+function Choix({ sel, lock, onClick, tags, titre, txt, note, revers, prix }) {
   return html`<button type="button" class=${"b3-choix" + (sel ? " sel" : "") + (lock ? " lock" : "")} disabled=${!!lock && !sel} onClick=${onClick}>
-    <span class="b3-choix-c"><span class="b3-tags">${tags}${lock && html`<span class="b3-puce lockp">🔒 ${lock}</span>`}</span><b>${titre}</b><small>${txt}</small>${note && html`<em>${note}</em>`}</span>
+    <span class="b3-choix-c"><span class="b3-tags">${tags}${lock && html`<span class="b3-puce lockp">🔒 ${lock}</span>`}</span><b>${titre}</b><small>${txt}</small>${revers && html`<small class="b3-revers">− ${revers}</small>`}${note && html`<em>${note}</em>`}</span>
     <b class="b3-prix">${euros(prix)}</b>${sel && html`<span class="b3-ok">✓</span>`}</button>`;
 }
 const Reglage = ({ nom, val, moins, plus, aide }) => html`<div class="b3-reglage"><div class="b3-reglage-h"><b>${nom}</b><span><button type="button" onClick=${moins} aria-label=${nom + " moins"}>−</button><b class="b3-t">${val}</b><button type="button" onClick=${plus} aria-label=${nom + " plus"}>+</button></span></div><small>${aide}</small></div>`;

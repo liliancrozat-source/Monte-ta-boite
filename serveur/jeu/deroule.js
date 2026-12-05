@@ -508,6 +508,7 @@ function vue(etat, id, now) {
     v.monChoix = d.choix[id];
     v.secteurMin = j.secteur ? D.SECTEURS[j.secteur].min : null;
     v.file = d.file; v.perdants = d.perdants; v.auto = (d.auto || []).includes(id);
+    if (etat.version === 3) { v.zones = D3.zonesVue(etat); for (const l of v.locaux) l.zone = D3.zoneDeCase(etat, l.case); }
   }
   if (d.enchere || d.derniereEnchere) { const e = d.enchere || d.derniereEnchere; v.enchere = { annee: !!e.annee, fiche: e.fiche || null, local: e.local, part: e.part, actifs: e.actifs, prix: e.prix, pas: e.pas, leader: e.leader, fin: e.fin, journal: e.journal.slice(-6), finie: !d.enchere, plafond: Math.round(j.treso + j.pretMax), treso: Math.round(j.treso) }; }
   if (etat.quartier && d.phase !== "secteur") {
@@ -519,7 +520,7 @@ function vue(etat, id, now) {
   if (etat.version >= 2) { v.moi.niveau = B2.niveauDe(j); v.moi.nbAmeliorations = j.nbAmeliorations || 0; v.moi.ameliorations = j.ameliorations || []; v.moi.valeur = B2.valeurEntreprise(j); }
   if (etat.version === 3 && etat.b3) {
     v.b3 = true;
-    v.zones = etat.quartier ? D3.zonesQuartier(etat.quartier).rects : null;
+    v.zones = D3.zonesVue(etat);
     for (const o of v.joueurs) { const x = etat.b3.joueurs.find((y) => y.id === o.id); if (x) { o.niveau = x.niveau; o.zone = x.zone; } }
     v.moi.niveau = (etat.b3.joueurs.find((y) => y.id === id) || {}).niveau || 1;
     if (d.phase === "annee") { v.annee3 = D3.vueAnnee(etat, id); v.mesDecisions = d.decisions[id] || null; }

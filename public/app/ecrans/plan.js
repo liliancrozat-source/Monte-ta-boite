@@ -59,7 +59,7 @@ function Passants({ q }) {
 // selection (case), bulle (texte au-dessus de la sélection), puces { [case]: numéro }, onTouche(case), hauteur
 const ZONE_C = { aises: ["#C98A00", "AISÉS"], familles: ["#1E7A52", "FAMILLES"], etudiants: ["#3D7BD9", "ÉTUDIANTS"], touristes: ["#D4568C", "TOURISTES"] };
 // Bêta 3 : chaque îlot du plan est la zone d'une clientèle
-const Zones = ({ zones }) => html`<g pointer-events="none">${zones.map((z) => { const [c, nom] = ZONE_C[z.k] || ["#999", ""]; const w = nom.length * 5.6 + 14;
+const Zones = ({ zones }) => html`<g pointer-events="none">${zones.map((z) => { const [c, n0] = ZONE_C[z.k] || ["#999", ""]; const nom = n0 + (z.taille ? " · " + z.taille.toUpperCase() : ""); const w = nom.length * 5.4 + 14;
   return html`<g><rect x=${z.x + 3} y=${z.y + 3} width=${z.w - 6} height=${z.h - 6} rx="10" fill=${c} fill-opacity=".1" stroke=${c} stroke-width="1.5" stroke-dasharray="5 4" />
     <rect x=${z.x + 7} y=${z.y + 6} width=${w} height="14" rx="7" fill=${c} /><text x=${z.x + 7 + w / 2} y=${z.y + 16} text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff" font-family="Inter, sans-serif">${nom}</text></g>`; })}</g>`;
 export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, selection = null, bulle = null, puces = {}, onTouche, hauteur, zones = null, etoiles = false }) {
