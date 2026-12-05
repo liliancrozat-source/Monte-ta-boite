@@ -1288,3 +1288,9 @@ button.b3-pil { cursor: pointer; }
 .b3-treso i { display: block; height: 100%; border-radius: 99px; transition: width .3s, background .3s; }
 .b3-treso i.vert { background: #1E7A52; } .b3-treso i.orange { background: #E09F3E; } .b3-treso i.rouge { background: #B0351F; }
 .b3-barre-l b.b3-reste { font-size: 14px; } .b3-reste.orange { color: #C27C0E; } .b3-reste.rouge { color: #B0351F; }
+.b3-qui { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.b3-qui span, .b3-lecture span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; background: #F3EBDD; border-radius: 99px; padding: 3px 9px 3px 6px; }
+.b3-qui span.moi, .b3-lecture span.moi { background: #1E1B2E; color: #FFF8EE; }
+.b3-qui i, .b3-lecture i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.b3-lecture { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.b3-lecture span { font-size: 11.5px; padding: 2px 8px 2px 5px; background: transparent; border: 1px solid #E8DED0; }

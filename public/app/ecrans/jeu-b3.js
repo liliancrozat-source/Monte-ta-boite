@@ -22,8 +22,9 @@ const nomJ = (jeu, id) => (id === jeu.moi.id ? "Toi" : (jeu.joueurs.find((j) => 
 
 // Un bonhomme : tête + corps, à la couleur du joueur (gris = pas encore client de personne)
 const Gens = ({ id, fidele }) => html`<span class="b3-pers" style=${id === null ? "opacity:.5" : ""}><i style=${`background:${id === null ? "#D9CFC1" : couleurJoueur(id)}${fidele ? ";box-shadow:0 0 0 2px #FFF8EE,0 0 0 4px #F2B134" : ""}`}></i><b style=${`background:${id === null ? "#D9CFC1" : couleurJoueur(id)}`}></b></span>`;
-function LigneGens({ gens, moi, fideles = 0 }) {
+function LigneGens({ gens: g0, moi, fideles = 0 }) {
   let f = fideles;
+  const gens = g0.slice().sort((x, y) => (y === moi) - (x === moi));
   return html`<div class="b3-gens">${gens.map((g) => { const fid = g === moi && f > 0; if (fid) f--; return html`<${Gens} id=${g} fidele=${fid} />`; })}</div>`;
 }
 
@@ -131,10 +132,11 @@ export function EcranAnnee3({ code, jeu }) {
               <button type="button" class=${"b3-opt" + (!d.imprevu ? " sel" : "")} onClick=${() => maj({ imprevu: false })}><span><b>Laisser passer</b><small>Un autre peut en profiter</small></span><b>0 €</b></button></div>`}
           </div></div>`}
         <div class="b3-carte"><div class="b3-carte-h"><b class="b3-t">Ton marché</b><small>sur 10 de chaque type</small></div>
-          <div class="b3-aide">Chez toi, 1 bonhomme ≈ ${a.bonhomme} clients par jour · gris : ne va encore chez personne, à prendre · <span class="b3-fid"></span> fidèle : dur à te prendre</div>
+          <div class="b3-qui">${jeu.joueurs.slice().sort((x, y) => (y.id === m.id) - (x.id === m.id)).map((j) => html`<span class=${j.id === m.id ? "moi" : ""}><i style=${"background:" + couleurJoueur(j.id)}></i>${j.id === m.id ? "Toi" : j.nom}</span>`)}<span><i style="background:#D9CFC1"></i>Personne</span></div>
+          <div class="b3-aide">Chez toi, 1 bonhomme ≈ ${a.bonhomme} clients par jour · gris : à prendre · <span class="b3-fid"></span> fidèle, dur à te prendre</div>
           ${a.marche.map((c) => html`<div class="b3-k"><div class="b3-k-h"><i style=${"background:" + K_COUL[c.k]}></i><b>${c.nom}</b><b class="b3-etat" style=${"background:" + (c.libres <= 1 ? "#B0351F" : "#1E7A52")}>${c.etat.toUpperCase()}</b></div>
             <${LigneGens} gens=${c.gens} moi=${m.id} fideles=${c.fideles} />
-            <small>${c.lecture.length ? c.lecture.map((x) => nomJ(jeu, x.id) + " " + x.n).join(" · ") : "Personne ne les a encore"}${c.libres ? " · " + c.libres + " sans commerce" : ""}</small></div>`)}
+            <div class="b3-lecture">${c.lecture.length ? c.lecture.slice().sort((x, y) => (y.id === m.id) - (x.id === m.id)).map((x) => html`<span class=${x.id === m.id ? "moi" : ""}><i style=${"background:" + couleurJoueur(x.id)}></i>${nomJ(jeu, x.id)} ${x.n}</span>`) : html`<span>Personne ne les a encore</span>`}${c.libres ? html`<span><i style="background:#D9CFC1"></i>${c.libres} sans commerce</span>` : ""}</div></div>`)}
         </div>
       </div>
       <${Barre} reste=${reste} base=${a.treso + d.emprunt} sous=${d.imprevu && a.imprevu && a.imprevu.option ? a.imprevu.option.nom + " −" + euros(a.imprevu.option.cout) : "Tes choix arrivent à l'étape 2"} suite=${() => aller(2)} texte="Ta stratégie →" />
