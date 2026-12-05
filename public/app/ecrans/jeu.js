@@ -354,7 +354,7 @@ function Revelation({ code, jeu }) {
     <main class="panneau">
       <h2 class="gros">Qui a ouvert quoi</h2>
       ${ordre.map((j, k) => html`<div class=${"qui-ouvre apparait" + (j.id === jeu.moi.id ? " moi" : "")} style=${"animation-delay:" + k * .45 + "s"}>
-        <${Pastille} j=${j} /><div><b>${j.id === jeu.moi.id ? "Toi" : j.nom} · ${NOMS_SECTEURS[j.secteur] || ""}</b><small>${j.local ? j.local.rue + " · " + j.local.m2 + " m²" : ""} · ${j.profil}</small></div>
+        <${Pastille} j=${j} /><div><b>${j.id === jeu.moi.id ? "Toi" : j.nom} · ${NOMS_SECTEURS[j.secteur] || ""}</b><small>${j.local ? j.local.rue + " · " + j.local.m2 + " m²" : ""} · ${j.profil}</small>${j.zone && html`<span class="zone-pilule" style=${"background:" + ZONE_COUL[j.zone]}>Zone ${ZONE_NOM[j.zone]}${(() => { const z = (jeu.zones || []).find((x) => x.k === j.zone); return z && z.taille ? (z.taille === "beaucoup" ? " · nombreux" : " · rares") : ""; })()}</span>`}</div>
         <div class="paye">payé<b>${euros(j.paye || 0)}</b></div></div>`)}
     </main>
     <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${moiPret || occupe} onClick=${() => agir("pret")}>${moiPret ? "En attente des autres" : "Monter mon commerce"}</button></div>

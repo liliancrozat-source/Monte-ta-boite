@@ -517,6 +517,7 @@ function vue(etat, id, now) {
     // avant la révélation, le plan ne dit pas quel commerce ouvrent les rivaux
     if (!revele) for (const k of v.quartier.cases) if (k.joueur !== undefined && k.joueur !== id) k.secteur = null;
     v.bonusNiveau = B2.B2.bonusNiveau;
+    if (etat.version === 3) { v.zones = D3.zonesVue(etat); for (const o of v.joueurs) if (o.local) o.zone = D3.zoneDeCase(etat, o.local.case); }
   }
   if (etat.version >= 2) { v.moi.niveau = B2.niveauDe(j); v.moi.nbAmeliorations = j.nbAmeliorations || 0; v.moi.ameliorations = j.ameliorations || []; v.moi.valeur = etat.version === 3 && etat.b3 ? Math.round(require("./beta3/marche").valeur(etat.b3.joueurs.find((x) => x.id === id))) : B2.valeurEntreprise(j); }
   if (etat.version === 3 && etat.b3) {
