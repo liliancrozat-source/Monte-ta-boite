@@ -1,0 +1,418 @@
+// Bêta 3 · cœur du moteur : le quartier est un marché de 4 clientèles que tous les commerces se partagent.
+// Module pur et déterministe (graine), sans interface : il sert au simulateur avant d'être branché au jeu.
+//
+// Une année :
+//   1. annonce (connue avant de décider) : évolution d'une clientèle, imprévu, local à vendre ;
+//   2. chaque joueur décide : gamme, prix, équipe, emprunt, jusqu'à 2 « grandir », 1 « gêner », imprévu ;
+//   3. resoudre() : attractivité → parts par clientèle → clients servis, refus redistribués → note,
+//      fidèles, comptes, niveaux.
+
+const D = require("../donnees");
+const { flux } = require("../hasard");
+
+const CLIENTELES = ["aises", "familles", "etudiants", "touristes"];
+const NOMS = { aises: "Aisés", familles: "Familles", etudiants: "Étudiants", touristes: "Touristes" };
+
+// Tous les réglages d'équilibrage au même endroit (calibrés par outils/simuler-b3.js).
+const B3 = {
+  pop: { aises: .15, familles: .30, etudiants: .35, touristes: .20 },        // part des visites du quartier
+  poidsPart: { aises: 3, familles: 1.5, etudiants: 1, touristes: 2 },        // poids dans « ta part du quartier »
+  // chaque gamme attire 3 clientèles sur 4, une surtout
+  affinite: {
+    entree: { etudiants: 1.3, familles: .9, touristes: .5, aises: .04 },
+    milieu: { familles: 1, touristes: .6, aises: .45, etudiants: .15 },
+    premium: { aises: 1, touristes: .75, familles: .45, etudiants: .04 },
+  },
+  sensPrix: { etudiants: 1.9, familles: 1.3, touristes: .8, aises: .4 },  // sensibilité au prix
+  sansCommerce: .55,          // attrait de « aller ailleurs / ne rien acheter »
+  autreSecteur: .45,          // un commerce d'un autre secteur te prend moins qu'un concurrent direct
+  echelle: 1.7,               // visites totales = base du secteur × affluence × échelle
+  zone: { chez: 1.3, voisin: 1, loin: .8 },
+  note: { depart: 3.5, effet: .8, memoire: .5, attente: 1.8, refus: 1.3, prixHaut: 3, amelioration: .05, bruit: .08, attentionne: .12 },
+  niveaux: { 2: { part: .75, note: 3.65 }, 3: { part: 1.0, note: 3.85 } }, // part × (1 / nb de joueurs)
+  bonusNiveau: { 1: 1, 2: 1.06, 3: 1.12 },
+  taux: { 1: .07, 2: .05, 3: .03 }, decouvert: .12, dureeEmprunt: 5,
+  fidele: { gain: .14, perte: .6, max: .6 },
+  redistribue: .6,            // part des clients refusés qui vont chez un rival
+  impot: .25, amortissement: 5,
+  tresoDepart: 30000,
+  surfaceParClient: 1.15,    // taille du local de départ : de quoi servir un peu plus que la demande d'un commerce seul
+  achatsGamme: { entree: -.04, milieu: 0, premium: .08 },
+  qualitePrix: .9,
+  gammeProd: { entree: 1.6, milieu: 1, premium: .55 },   // clients servis par salarié
+  gammeCap: { entree: 1.4, milieu: 1, premium: .65 },     // clients accueillis par m²
+  seuilAttente: .85,
+  prixAmelio: 1.2,
+  maxAmeliorations: 4,      // 4 emplacements : il faut choisir
+  chance: .2, 
+  bruitMarche: .08,         // chaque clientèle varie un peu sans prévenir              // part de chance dans l'attrait de l'année (invisible à l'avance)
+  rattrapage: .7,           // les 2 derniers paient leurs améliorations 30 % moins cher (3 joueurs et plus)
+  localAttrait: 1.12,
+  secteurDemande: { restaurant: 1.38, boulangerie: 1.35, bar: .83, coiffeur: 1.1, vetements: .8, sport: 1.3, boite: .87 }, // outils/calibrer-b3.js
+  frequence: .45,            // on revient plus souvent dans un commerce pas cher : visites × (prix milieu / prix de la gamme)^frequence          // prix en haut de bande : note un peu plus basse ; en bas : un peu plus haute
+  multiResultat: 2,
+};
+
+// Catalogue des améliorations : chacune vise une clientèle ; deux sur la même se renforcent.
+const AMELIORATIONS = [
+  { id: "salon", k: "aises", nom: "Salon feutré", cout: 28000 },
+  { id: "cave", k: "aises", nom: "Cave à vins", cout: 26000 },
+  { id: "enfants", k: "familles", nom: "Coin enfants", cout: 20000 },
+  { id: "menu", k: "familles", nom: "Menu du midi", cout: 16000 },
+  { id: "wifi", k: "etudiants", nom: "Wifi et prises", cout: 12000 },
+  { id: "formule", k: "etudiants", nom: "Formule étudiante", cout: 14000 },
+  { id: "anglais", k: "touristes", nom: "Carte en anglais", cout: 10000 },
+  { id: "terrasse", k: "touristes", nom: "Terrasse", cout: 30000 },
+];
+const EFFET_AMELIO = { premiere: 1.1, seconde: 1.18 };
+
+const COUPS = {
+  debaucher: { cout: 20000, detection: 1 / 3 },
+  prix: { cout: 0, detection: 1 },
+  rumeur: { cout: 9000, detection: 1 / 2 },
+};
+
+const IMPREVUS = [
+  { id: "festival", k: "touristes", nom: "Le festival du quartier", mult: 1.4, option: { nom: "Tenir un stand", cout: 8000, effet: 1.7 } },
+  { id: "salon", k: "aises", nom: "Un salon professionnel", mult: 1.3, option: { nom: "Privatiser une soirée", cout: 12000, effet: 1.6 } },
+  { id: "rentree", k: "etudiants", nom: "La rentrée universitaire", mult: 1.25, option: { nom: "Distribuer des flyers", cout: 5000, effet: 1.6 } },
+  { id: "kermesse", k: "familles", nom: "La fête des écoles", mult: 1.2, option: { nom: "Sponsoriser", cout: 6000, effet: 1.6 } },
+  { id: "greve", k: "etudiants", nom: "Grève des transports", mult: .75 },
+  { id: "pluie", k: "touristes", nom: "Un été pourri", mult: .7 },
+];
+const ANNONCES = [
+  { k: "etudiants", mult: 1.3, txt: "Une école ouvre près du métro" },
+  { k: "familles", mult: 1.2, txt: "Une crèche et des logements neufs" },
+  { k: "aises", mult: 1.25, txt: "Des bureaux de standing s'installent" },
+  { k: "touristes", mult: 1.3, txt: "Le quartier entre dans les guides" },
+  { k: "etudiants", mult: .8, txt: "La fac déménage en banlieue" },
+  { k: "aises", mult: .8, txt: "Le siège d'une grande banque part" },
+  { k: "touristes", mult: .8, txt: "Des travaux ferment le musée" },
+  { k: "familles", mult: .85, txt: "Les loyers chassent les familles" },
+];
+
+// ---------- utilitaires ----------
+const arrondi = (x, pas = 1) => Math.round(x / pas) * pas;
+const borne = (x, a, b) => Math.max(a, Math.min(b, x));
+const mid = (b) => (b[0] + b[1]) / 2;
+const anneeFacteur = (s) => (s.mensuel ? 12 : s.jours);
+// taille économique d'un secteur, pour mettre les coûts d'achat à l'échelle
+function echelleSecteur(sec) {
+  const s = D.SECTEURS[sec];
+  return borne(s.base * anneeFacteur(s) * mid(s.bandes.milieu) / 600000, .5, 2.2);
+}
+const coutA = (j, cout) => arrondi(cout * echelleSecteur(j.secteur), 500);
+const coutAmelio = (j, a) => coutA(j, a.cout * B3.prixAmelio);
+
+// ---------- création ----------
+function creerPartie({ graine, lieu = "marais", joueurs, annees = 5 }) {
+  const h = flux(graine, "creation");
+  const zones = h.melanger(CLIENTELES.concat(CLIENTELES));
+  const e = {
+    graine, lieu, annees, annee: 1, demande: Object.fromEntries(CLIENTELES.map((k) => [k, 1])),
+    joueurs: joueurs.map((p, i) => {
+      const s = D.SECTEURS[p.secteur];
+      const m2 = Math.round(Math.max(s.min, Math.min(180, s.base * B3.surfaceParClient / s.dens)) / 5) * 5;
+      const zone = zones[i];
+      const j = {
+        id: p.id || String(i), nom: p.nom || "J" + i, secteur: p.secteur, zone, m2,
+        loyerAn: m2 * D.LIEUX[lieu].loyer * 12,
+        gamme: "milieu", prix: mid(s.bandes.milieu), staff: 1,
+        note: B3.note.depart, treso: B3.tresoDepart, dettes: [], ameliorations: [], fideles: Object.fromEntries(CLIENTELES.map((k) => [k, 0])),
+        locaux: [], boutique2: null, niveau: 1, dernier: null, historique: [], redressements: 0,
+      };
+      j.staff = Math.max(1, Math.round(s.base * .55 / s.prod));
+      return j;
+    }),
+    historique: [],
+  };
+  annoncer(e);
+  return e;
+}
+
+// Ce que tout le monde sait avant de décider.
+function annoncer(e) {
+  const h = flux(e.graine, "annonce", e.annee);
+  const a = e.annee >= 2 && h.proba(.7) ? h.choisir(ANNONCES) : null;
+  const imp = h.proba(.8) ? h.choisir(IMPREVUS) : null;
+  const local = h.proba(.55) ? { prix: 34000 + h.entier(-6, 10) * 1000, m2: 40 } : null;
+  e.prochain = { annonce: a, imprevu: imp, local };
+}
+
+// ---------- attractivité et marché ----------
+function zoneMult(zoneCommerce, k) {
+  if (zoneCommerce === k) return B3.zone.chez;
+  const voisins = { aises: ["touristes", "familles"], familles: ["aises", "etudiants"], etudiants: ["familles", "touristes"], touristes: ["etudiants", "aises"] };
+  return voisins[zoneCommerce].includes(k) ? B3.zone.voisin : B3.zone.loin;
+}
+function ameliorationMult(ams, k) {
+  const n = ams.filter((a) => AMELIORATIONS.find((x) => x.id === a.id).k === k).length;
+  return n === 0 ? 1 : n === 1 ? EFFET_AMELIO.premiere : EFFET_AMELIO.premiere * EFFET_AMELIO.seconde;
+}
+// une « unité » = une boutique (la principale ou la 2e)
+function unites(j, dec) {
+  const s = D.SECTEURS[j.secteur];
+  const u = [{ j, principale: true, zone: j.zone, m2: j.m2 + j.locaux.reduce((a, l) => a + l.m2, 0), staff: dec.staff }];
+  if (j.boutique2) u.push({ j, principale: false, zone: j.boutique2.zone, m2: 70, staff: null, gerant: true });
+  return u.map((x) => ({ ...x, s }));
+}
+function attrait(u, dec, k, ctx) {
+  const j = u.j, s = u.s;
+  const b = s.bandes[dec.gamme];
+  const r = dec.prix / mid(b);
+  let a = B3.affinite[dec.gamme][k] * Math.exp(-B3.sensPrix[k] * (r - 1)) * Math.exp(B3.note.effet * (j.note - 3.5));
+  a *= zoneMult(u.zone, k) * ameliorationMult(j.ameliorations, k) * (1 + j.fideles[k]) * B3.bonusNiveau[j.niveau];
+  if (u.principale) a *= Math.pow(B3.localAttrait, j.locaux.length);
+  if (!u.principale) a *= .85;
+  const m = ctx.mods[j.id] || {};
+  if (m.attrait && m.attrait[k]) a *= m.attrait[k];
+  if (m.chance) a *= m.chance;
+  return a;
+}
+
+// Résout le marché pour un ensemble de décisions. Pur : ne modifie pas e (sert aussi aux bots pour anticiper).
+function marche(e, decisions, ctx) {
+  const L = D.LIEUX[e.lieu];
+  const U = [];
+  for (const j of e.joueurs) for (const u of unites(j, decisions[j.id])) U.push(u);
+  const A = U.map((u) => Object.fromEntries(CLIENTELES.map((k) => [k, attrait(u, decisions[u.j.id], k, ctx)])));
+  const demandeK = (k) => e.demande[k] * (ctx.imprevuMult && ctx.imprevuMult.k === k ? ctx.imprevuMult.mult : 1) * (ctx.bruitK ? ctx.bruitK[k] : 1);
+  // parts affichées (« sur 10 ») : un seul gâteau par clientèle, tous secteurs confondus
+  const affiche = U.map(() => ({}));
+  for (const k of CLIENTELES) {
+    const tot = A.reduce((t, a) => t + a[k], 0) + B3.sansCommerce;
+    U.forEach((u, i) => (affiche[i][k] = A[i][k] / tot));
+  }
+  // clients réels : un concurrent direct pèse plein, un autre secteur pèse moins
+  const res = U.map((u, i) => {
+    const s = u.s, dec = decisions[u.j.id];
+    const parK = {};
+    const freq = Math.pow(mid(s.bandes.milieu) / mid(s.bandes[dec.gamme]), B3.frequence);
+    for (const k of CLIENTELES) {
+      let den = A[i][k] + B3.sansCommerce;
+      U.forEach((v, jx) => { if (jx !== i) den += A[jx][k] * (v.j.secteur === u.j.secteur ? 1 : B3.autreSecteur) * (v.j === u.j ? .5 : 1); });
+      parK[k] = (A[i][k] / den) * B3.pop[k] * demandeK(k) * s.base * (B3.secteurDemande[u.j.secteur] || 1) * L.affluence * B3.echelle * (.75 + .25 * e.joueurs.length) * (L.gouts[u.j.secteur] || 1) * freq;
+    }
+    const demande = CLIENTELES.reduce((t, k) => t + parK[k], 0);
+    const m = ctx.mods[u.j.id] || {};
+    const prodMult = B3.gammeProd[dec.gamme] * (m.prod || 1);
+    const staff = u.staff == null ? Math.max(1, Math.ceil(demande * .9 / (s.prod * prodMult))) : u.staff;
+    const capLocal = u.m2 * s.dens * B3.gammeCap[dec.gamme];
+    const capEquipe = staff * s.prod * prodMult;
+    const cap = Math.min(capLocal, capEquipe);
+    return { u, i, parK, demande, cap, capEquipe, capLocal, staff };
+  });
+  // refus, puis redistribution aux rivaux qui ont de la place
+  for (const r of res) r.servi = Math.min(r.demande, r.cap);
+  for (const r of res) {
+    const refus = r.demande - r.servi;
+    if (refus <= 0) continue;
+    const autres = res.filter((x) => x.u.j !== r.u.j && x.u.j.secteur === r.u.j.secteur);
+    const poids = autres.map((x) => Math.max(0, x.cap - x.servi) > 0 ? CLIENTELES.reduce((t, k) => t + A[x.i][k] * r.parK[k], 0) : 0);
+    const tp = poids.reduce((a, b) => a + b, 0);
+    if (!tp) continue;
+    autres.forEach((x, n) => { const gain = Math.min(x.cap - x.servi, refus * B3.redistribue * poids[n] / tp); x.servi += gain; x.recupere = (x.recupere || 0) + gain; });
+  }
+  return { U, res, affiche };
+}
+
+// ---------- décisions par défaut ----------
+function decisionParDefaut(j) {
+  return { gamme: j.gamme, prix: j.prix, staff: j.staff, emprunt: 0, grandir: [], gener: null, imprevu: false };
+}
+function niveauSeuils(e) {
+  const n = e.joueurs.length;
+  return { 2: { part: B3.niveaux[2].part / n, note: B3.niveaux[2].note }, 3: { part: B3.niveaux[3].part / n, note: B3.niveaux[3].note } };
+}
+
+// Comptes d'une année pour un joueur (mutualisé entre résoudre et l'anticipation des bots).
+function comptes(e, j, dec, rs, ctx) {
+  const s = D.SECTEURS[j.secteur];
+  const fa = anneeFacteur(s);
+  let ca = 0, salaires = 0, loyer = 0, gerant = 0;
+  for (const r of rs) {
+    ca += r.servi * fa * dec.prix * (ctx.mods[j.id] && ctx.mods[j.id].prixMult || 1);
+    salaires += r.staff * s.salaire;
+    if (r.u.principale) loyer += j.loyerAn;   // le local voisin est racheté : pas de loyer en plus
+    else { loyer += 70 * D.LIEUX[e.lieu].loyer * 12; gerant += 42000; }
+  }
+  const achats = ca * (s.achats + B3.achatsGamme[dec.gamme]);
+  const fixe = s.fixe * (j.boutique2 ? 1.6 : 1);
+  const amort = j.ameliorations.reduce((a, x) => a + (e.annee - x.an < B3.amortissement ? x.cout / B3.amortissement : 0), 0);
+  const interets = j.dettes.reduce((a, d) => a + d.reste * d.taux, 0) + (j.treso < 0 ? -j.treso * B3.decouvert : 0);
+  const coutsCoups = (ctx.depenses && ctx.depenses[j.id]) || 0;
+  const avantImpot = ca - achats - salaires - loyer - gerant - fixe - amort - interets - coutsCoups;
+  const impot = avantImpot > 0 ? avantImpot * B3.impot : 0;
+  return { ca, achats, salaires, loyer: loyer + gerant, fixe, amort, interets, coutsCoups, resultat: avantImpot - impot, impot };
+}
+
+// Note visée par le service de l'année.
+function noteCible(j, dec, rs) {
+  const s = D.SECTEURS[j.secteur], N = B3.note;
+  const p = rs.find((r) => r.u.principale);
+  const u = p.demande / Math.max(1, p.capEquipe);
+  let c = 3.5;
+  if (u > B3.seuilAttente) c -= Math.min(.8, (u - B3.seuilAttente) * N.attente * (dec.gamme === "premium" ? 1.4 : 1));
+  if (u < .7) c += N.attentionne;
+  const refus = Math.max(0, p.demande - p.cap) / Math.max(1, p.demande);
+  c -= refus * N.refus;
+  const haut = s.bandes[dec.gamme][1];
+  if (dec.prix > haut) c -= (dec.prix / haut - 1) * N.prixHaut;
+  const bas = s.bandes[dec.gamme][0];
+  c -= B3.qualitePrix * ((Math.min(dec.prix, haut) - bas) / (haut - bas) - .5);
+  c += Math.min(.3, j.ameliorations.length * N.amelioration);
+  c += (j.niveau - 1) * .1 + j.locaux.length * .08;
+  return c;
+}
+
+// ---------- résolution d'une année ----------
+function appliquerGrandir(e, j, choix, ctx, h) {
+  const fait = [];
+  for (const g of (choix || []).slice(0, 2)) {
+    if (g.type === "amelioration") {
+      const a = AMELIORATIONS.find((x) => x.id === g.id);
+      if (!a || j.ameliorations.some((x) => x.id === a.id) || j.ameliorations.length >= B3.maxAmeliorations) continue;
+      const cout = coutAmelio(j, a) * (ctx.rattrapage && ctx.rattrapage.includes(j.id) ? B3.rattrapage : 1);
+      j.treso -= cout; j.ameliorations.push({ id: a.id, cout, an: e.annee }); fait.push(a.id);
+    } else if (g.type === "boutique2") {
+      if (j.niveau < 3 || j.boutique2) continue;
+      const cout = coutA(j, 58000);
+      j.treso -= cout; j.boutique2 = { zone: g.zone || j.zone, cout, an: e.annee }; fait.push("boutique2");
+    }
+    // le local voisin est attribué à part (conflits)
+  }
+  return fait;
+}
+
+function resoudre(e, decisions) {
+  const h = flux(e.graine, "annee", e.annee);
+  const P = e.prochain;
+  const ctx = { mods: {}, depenses: {}, imprevuMult: P.imprevu ? { k: P.imprevu.k, mult: P.imprevu.mult } : null };
+  const classementAvant = classement(e);
+  if (e.joueurs.length >= 3 && e.annee > 1) ctx.rattrapage = classementAvant.slice(-2);
+  ctx.bruitK = Object.fromEntries(CLIENTELES.map((k) => [k, Math.exp(h.normal(0, B3.bruitMarche))]));
+  for (const j of e.joueurs) { const m = ctx.mods[j.id] = ctx.mods[j.id] || {}; m.chance = Math.exp(h.normal(0, B3.chance)); }
+  for (const j of e.joueurs) decisions[j.id] = { ...decisionParDefaut(j), ...(decisions[j.id] || {}) };
+  // annonce de l'an dernier qui prend effet
+  if (e.annonceEnCours) { e.demande[e.annonceEnCours.k] *= e.annonceEnCours.mult; e.annonceEnCours = null; }
+  const rapports = {};
+  for (const j of e.joueurs) {
+    const d = decisions[j.id], s = D.SECTEURS[j.secteur];
+    const b = s.bandes[d.gamme];
+    d.prix = borne(d.prix, b[0] * .85, b[1] * 1.2);
+    d.staff = borne(Math.round(d.staff), 1, 60);
+    rapports[j.id] = { grandir: [], coup: null, subi: [], imprevu: false };
+    // emprunt
+    if (d.emprunt > 0) {
+      const max = Math.max(60000 * echelleSecteur(j.secteur), 3 * Math.max(0, j.dernier ? j.dernier.resultat + j.dernier.amort : 0));
+      const deja = j.dettes.reduce((a, x) => a + x.reste, 0);
+      const montant = Math.max(0, Math.min(d.emprunt, max - deja));
+      if (montant > 0) { j.dettes.push({ reste: montant, annuite: montant / B3.dureeEmprunt, taux: B3.taux[j.niveau] }); j.treso += montant; rapports[j.id].emprunt = montant; }
+    }
+    rapports[j.id].grandir = appliquerGrandir(e, j, d.grandir, ctx, h);
+    if (d.imprevu && P.imprevu && P.imprevu.option) {
+      const c = coutA(j, P.imprevu.option.cout);
+      j.treso -= c; ctx.depenses[j.id] = (ctx.depenses[j.id] || 0) + c;
+      const m = ctx.mods[j.id] = ctx.mods[j.id] || {}; m.attrait = m.attrait || {};
+      m.attrait[P.imprevu.k] = (m.attrait[P.imprevu.k] || 1) * P.imprevu.option.effet;
+      rapports[j.id].imprevu = true;
+    }
+  }
+  // local à vendre : au moins bien classé parmi ceux qui le veulent (niveau 2 minimum)
+  if (P.local) {
+    const veulent = e.joueurs.filter((j) => decisions[j.id].grandir.some((g) => g.type === "local") && j.niveau >= 2);
+    if (veulent.length) {
+      const prio = (j) => (decisions[j.id].gener && decisions[j.id].gener.type === "herbe" ? -10 : 0) - classementAvant.indexOf(j.id);
+      const gagnant = veulent.slice().sort((a, b) => prio(a) - prio(b))[0];
+      const cout = coutA(gagnant, P.local.prix);
+      gagnant.treso -= cout; gagnant.locaux.push({ m2: P.local.m2, cout, an: e.annee });
+      rapports[gagnant.id].grandir.push("local");
+      for (const j of veulent) if (j !== gagnant) rapports[j.id].localPerdu = true;
+    }
+  }
+  // coups contre les rivaux
+  for (const j of e.joueurs) {
+    const g = decisions[j.id].gener;
+    if (!g || !e.joueurs.find((x) => x.id === g.cible) || g.cible === j.id) continue;
+    const cible = e.joueurs.find((x) => x.id === g.cible);
+    const fid = CLIENTELES.reduce((a, k) => a + cible.fideles[k], 0) / 4;
+    const decouvert = h.proba((COUPS[g.type] || { detection: 0 }).detection);
+    if (g.type === "debaucher") {
+      const c = coutA(j, COUPS.debaucher.cout);
+      j.treso -= c; ctx.depenses[j.id] = (ctx.depenses[j.id] || 0) + c;
+      const st = decisions[cible.id].staff;
+      const pct = (st <= 4 ? .2 : st <= 8 ? .14 : .08) * h.entre(.8, 1.2);
+      const mc = ctx.mods[cible.id] = ctx.mods[cible.id] || {}; mc.prod = (mc.prod || 1) * (1 - pct);
+      const mj = ctx.mods[j.id] = ctx.mods[j.id] || {}; mj.prod = (mj.prod || 1) * 1.08;
+      rapports[cible.id].subi.push({ type: "debaucher", par: decouvert ? j.id : null, pct });
+    } else if (g.type === "rumeur") {
+      const c = coutA(j, COUPS.rumeur.cout);
+      j.treso -= c; ctx.depenses[j.id] = (ctx.depenses[j.id] || 0) + c;
+      const perte = h.entre(.15, .35) * (1 - fid);
+      cible.note -= perte;
+      rapports[cible.id].subi.push({ type: "rumeur", par: decouvert ? j.id : null, perte });
+    } else if (g.type === "prix") {
+      // tu casses les prix sur la clientèle principale de la cible
+      const k = cible.dernier ? CLIENTELES.slice().sort((a, b) => cible.dernier.affiche[b] - cible.dernier.affiche[a])[0] : "familles";
+      const mj = ctx.mods[j.id] = ctx.mods[j.id] || {}; mj.attrait = mj.attrait || {};
+      mj.attrait[k] = (mj.attrait[k] || 1) * 1.3; mj.prixMult = .97;
+      rapports[cible.id].subi.push({ type: "prix", par: j.id, k });
+    }
+    rapports[j.id].coup = g.type;
+  }
+  // marché
+  const M = marche(e, decisions, ctx);
+  const seuils = niveauSeuils(e);
+  for (const j of e.joueurs) {
+    const d = decisions[j.id];
+    const rs = M.res.filter((r) => r.u.j === j);
+    const affiche = {};
+    for (const k of CLIENTELES) affiche[k] = M.U.reduce((t, u, i) => t + (u.j === j ? M.affiche[i][k] : 0), 0);
+    const part = CLIENTELES.reduce((t, k) => t + affiche[k] * B3.pop[k] * B3.poidsPart[k], 0) / CLIENTELES.reduce((t, k) => t + B3.pop[k] * B3.poidsPart[k], 0);
+    const cpt = comptes(e, j, d, rs, ctx);
+    // note
+    const cible = noteCible(j, d, rs) + h.normal(0, B3.note.bruit);
+    j.note = borne(j.note * B3.note.memoire + cible * (1 - B3.note.memoire), 1, 5);
+    // fidèles
+    const p = rs.find((r) => r.u.principale);
+    const refus = Math.max(0, p.demande - p.cap) / Math.max(1, p.demande);
+    for (const k of CLIENTELES) {
+      if (j.niveau >= 2 && j.note >= 3.7 && refus < .1 && affiche[k] > .08) j.fideles[k] = Math.min(B3.fidele.max, j.fideles[k] + B3.fidele.gain * (j.note - 3.4));
+      else j.fideles[k] *= B3.fidele.perte;
+    }
+    // trésorerie, remboursements
+    j.treso += cpt.resultat + cpt.amort;   // l'amortissement n'est pas une sortie d'argent (déjà payé)
+    for (const dt of j.dettes) { const r = Math.min(dt.reste, dt.annuite); dt.reste -= r; j.treso -= r; }
+    j.dettes = j.dettes.filter((x) => x.reste > 1);
+    // redressement si la trésorerie s'effondre
+    if (j.treso < -150000 * echelleSecteur(j.secteur)) {
+      j.dettes.push({ reste: -j.treso, annuite: -j.treso / 8, taux: .04 }); j.treso = 0; j.redressements++;
+    }
+    // niveau
+    let niv = 1;
+    if (part >= seuils[2].part && j.note >= seuils[2].note) niv = 2;
+    if (part >= seuils[3].part && j.note >= seuils[3].note) niv = 3;
+    j.niveau = Math.max(j.niveau, niv); // on ne redescend pas (à discuter)
+    j.gamme = d.gamme; j.prix = d.prix; j.staff = d.staff;
+    j.dernier = { ...cpt, part, affiche, servi: rs.reduce((a, r) => a + r.servi, 0), demande: rs.reduce((a, r) => a + r.demande, 0), remplissage: p.servi / Math.max(1, p.cap), refus, note: j.note, niveau: j.niveau, staff: d.staff, prix: d.prix, gamme: d.gamme };
+    j.historique.push({ annee: e.annee, ...j.dernier, valeur: valeur(j) });
+    Object.assign(rapports[j.id], { part, affiche, note: j.note, resultat: cpt.resultat, niveau: j.niveau });
+  }
+  if (P.annonce) e.annonceEnCours = P.annonce;
+  e.historique.push({ annee: e.annee, rapports, imprevu: P.imprevu && P.imprevu.id, annonce: P.annonce && P.annonce.txt, classement: classement(e) });
+  e.annee++;
+  if (e.annee <= e.annees) annoncer(e);
+  return rapports;
+}
+
+// Valeur de la boîte : trésorerie − dettes + 3 × dernier résultat + ce qui a été investi et pas encore amorti.
+function valeur(j) {
+  const dette = j.dettes.reduce((a, d) => a + d.reste, 0);
+  const res = j.dernier ? j.dernier.resultat : 0;
+  const invest = j.locaux.reduce((a, l) => a + l.cout * .8, 0) + (j.boutique2 ? j.boutique2.cout * .8 : 0)
+    + j.ameliorations.reduce((a, x) => a + x.cout * .3, 0);
+  return (j.treso - dette + B3.multiResultat * res + invest) * Math.pow(.8, j.redressements);
+}
+function classement(e) { return e.joueurs.slice().sort((a, b) => valeur(b) - valeur(a)).map((j) => j.id); }
+
+module.exports = { B3, CLIENTELES, NOMS, AMELIORATIONS, IMPREVUS, ANNONCES, COUPS, creerPartie, resoudre, marche, comptes, noteCible, valeur, classement, decisionParDefaut, niveauSeuils, coutA, coutAmelio, echelleSecteur, unites };
