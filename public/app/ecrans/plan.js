@@ -57,7 +57,12 @@ function Passants({ q }) {
 
 // props : q (vue du quartier), joueurs (liste avec id, niveau, secteur), couleur(id), libres { [case]: { texte, couleur } },
 // selection (case), bulle (texte au-dessus de la sélection), puces { [case]: numéro }, onTouche(case), hauteur
-export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, selection = null, bulle = null, puces = {}, onTouche, hauteur }) {
+const ZONE_C = { aises: ["#C98A00", "AISÉS"], familles: ["#1E7A52", "FAMILLES"], etudiants: ["#3D7BD9", "ÉTUDIANTS"], touristes: ["#D4568C", "TOURISTES"] };
+// Bêta 3 : chaque îlot du plan est la zone d'une clientèle
+const Zones = ({ zones }) => html`<g pointer-events="none">${zones.map((z) => { const [c, nom] = ZONE_C[z.k] || ["#999", ""]; const w = nom.length * 5.6 + 14;
+  return html`<g><rect x=${z.x + 3} y=${z.y + 3} width=${z.w - 6} height=${z.h - 6} rx="10" fill=${c} fill-opacity=".1" stroke=${c} stroke-width="1.5" stroke-dasharray="5 4" />
+    <rect x=${z.x + 7} y=${z.y + 6} width=${w} height="14" rx="7" fill=${c} /><text x=${z.x + 7 + w / 2} y=${z.y + 16} text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff" font-family="Inter, sans-serif">${nom}</text></g>`; })}</g>`;
+export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, selection = null, bulle = null, puces = {}, onTouche, hauteur, zones = null, etoiles = false }) {
   if (!q) return null;
   const niv = (id) => ((joueurs.find((j) => j.id === id) || {}).niveau) || 1;
   const sel = selection !== null && q.cases.find((k) => k.id === selection);
@@ -80,6 +85,7 @@ export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, select
         <text x=${k.x + k.w / 2} y=${base - h * .31 + 4} text-anchor="middle" font-size=${l && l.texte && l.texte.length > 6 ? 8.5 : 9.5} font-weight="800" fill=${c} font-family="Inter, sans-serif">${l ? l.texte : "LIBRE"}</text></g>`;
     })}
     <${Passants} q=${q} />
+    ${zones && html`<${Zones} zones=${zones} />`}
     ${(q.partenariats || []).map((p) => { const a = q.cases[p.a], b = q.cases[p.b]; if (!a || !b) return null;
       return html`<path pointer-events="none" d=${`M${a.x + a.w / 2} ${a.y - a.h * .3} L${b.x + b.w / 2} ${b.y - b.h * .3}`} stroke="#1E7A52" stroke-width="2.4" stroke-dasharray="2 4" stroke-linecap="round" />`; })}
     ${q.cases.filter((k) => k.etat === "joueur" && !k.extension).map((k) => {
@@ -87,7 +93,8 @@ export function Plan({ q, joueurs = [], moi = null, couleur, libres = {}, select
       const haut = Math.round(k.h * ({ 1: .56, 2: .8, 3: 1 }[niv(k.joueur)] || .56)), w = nom.length * 5.6 + 10;
       const x = Math.max(1, Math.min(q.largeur - w - 1, k.x + k.w / 2 - w / 2)), y = k.y - haut - (niv(k.joueur) === 3 ? 34 : 22);
       return html`<g pointer-events="none"><rect x=${x} y=${y} width=${w} height="14" rx="7" fill=${couleur ? couleur(k.joueur) : BRIQUE} stroke=${ENCRE} stroke-width="1.2" />
-        <text x=${x + w / 2} y=${y + 10.2} text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="Inter, sans-serif">${nom}</text></g>`; })}
+        <text x=${x + w / 2} y=${y + 10.2} text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="Inter, sans-serif">${nom}</text>
+        ${etoiles && html`<rect x=${x + w / 2 - 18} y=${y + 15} width="36" height="11" rx="5.5" fill=${ENCRE} /><text x=${x + w / 2} y=${y + 23.6} text-anchor="middle" font-size="8.5" fill=${OR} font-family="Inter, sans-serif">${"★".repeat(niv(k.joueur))}<tspan fill="#5A5470">${"★".repeat(3 - niv(k.joueur))}</tspan></text>`}</g>`; })}
     ${sel && html`<rect x=${sel.x - 5} y=${sel.y - sel.h - 6} width=${sel.w + 10} height=${sel.h + 10} rx="8" fill="none" stroke=${OR} stroke-width="4" pointer-events="none" />`}
     ${sel && bulle && html`<g pointer-events="none"><rect x=${Math.max(2, Math.min(q.largeur - 82, sel.x + sel.w / 2 - 40))} y=${Math.max(-12, sel.y - sel.h - 34)} width="80" height="22" rx="6" fill=${OR} stroke=${ENCRE} stroke-width="2" />
       <text x=${Math.max(42, Math.min(q.largeur - 42, sel.x + sel.w / 2))} y=${Math.max(2, sel.y - sel.h - 19)} text-anchor="middle" font-size="9.5" font-weight="800" fill=${ENCRE} font-family="Inter, sans-serif">${bulle}</text></g>`}

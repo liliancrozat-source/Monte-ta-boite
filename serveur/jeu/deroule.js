@@ -11,8 +11,9 @@ const Q = require("./quartier");
 const C = require("./contenu");
 const B = require("./bots");
 const CAMP = require("./campagne");
+const D3 = require("./deroule3");
 
-const DUREES = { lancement: 155000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
+const DUREES = { annee3: 150000, annee3Premiere: 210000, lancement: 155000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
 const DESC_SECTEURS = {
   restaurant: "Gros volume, marges serrées", boulangerie: "Clients chaque matin, petits tickets", bar: "Grosse marge, tout se joue le soir",
   coiffeur: "Peu de stock, clientèle fidèle", vetements: "Du stock à financer, la mode tourne", sport: "Abonnements, il faut de la place",
@@ -36,6 +37,7 @@ function demarrer(graine, participants, reglages, now) {
     : { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris", classe: !!reglages.classe };
   const etat = M.creerPartie(graine, participants, options);
   etat.difficulte = niv ? niv.difficulte : reglages.difficulte || "normal";
+  if (!niv && reglages.version !== 2) etat.version = 3;   // serveur de test : les parties hors campagne se jouent en bêta 3
   etat.deroule = { phase: "secteur", fin: now + DUREES.lancement, prets: {}, choix: {}, attribution: {}, file: [], perdants: [], creations: {}, decisions: {}, tour: 0 };
   if (niv) {
     etat.campagne = niv.n;
@@ -100,6 +102,7 @@ function agir(etat, id, type, data = {}, now) {
     }
     case "decisions": {
       if (d.phase !== "annee") refuser("L'année est terminée.");
+      if (etat.version === 3) { d.decisions[id] = D3.nettoyer(etat, id, data); return; }
       d.decisions[id] = nettoyerDecisions(etat, id, data); return;
     }
     case "deal": {
@@ -290,6 +293,7 @@ function etape(etat, now) {
     }
     case "revelation": {
       if (!(hum.every((id) => d.prets[id]) || expire)) return d.fin;
+      if (etat.version === 3) { D3.init(etat); return debuterAnnee3(etat, now); }
       for (const id of bots(etat)) d.creations[id] = B.creation(etat, etat.joueurs[id]);
       d.phase = "creation"; d.fin = now + DUREES.creation; return "encore";
     }
@@ -305,6 +309,11 @@ function etape(etat, now) {
     }
     case "annee": {
       if (!(hum.every((id) => d.decisions[id] && d.decisions[id].valide) || expire)) return d.fin;
+      if (etat.version === 3) {
+        D3.resoudre(etat, d.decisions);
+        d.phase = "bilan"; d.fin = now + DUREES.bilan; d.prets = {}; d.decisions = {};
+        return "encore";
+      }
       // bêta 2 : un local voulu par plusieurs joueurs, dont au moins un humain, se joue en enchère en direct
       if (etat.version >= 2 && !d.encheresFaites) {
         d.encheresFaites = true;
@@ -321,7 +330,7 @@ function etape(etat, now) {
     case "bilan": {
       if (!(hum.every((id) => d.prets[id]) || expire)) return d.fin;
       if (etat.annee >= etat.duree) { d.phase = "fin"; d.fin = null; d.titres = titres(etat); return null; }
-      return debuterAnnee(etat, now);
+      return etat.version === 3 ? debuterAnnee3(etat, now) : debuterAnnee(etat, now);
     }
     case "enchereLocal": {
       const e = d.enchere;
@@ -424,6 +433,13 @@ function debuterAnnee(etat, now) {
   return "encore";
 }
 
+function debuterAnnee3(etat, now) {
+  const d = etat.deroule;
+  d.decisions = {};
+  d.phase = "annee"; d.fin = now + (etat.annee === 0 ? DUREES.annee3Premiere : DUREES.annee3);
+  return "encore";
+}
+
 // ======================= Titres de fin =======================
 const TITRES = [
   ["stratege", "Le stratège", (j) => j.affaires && j.affaires.length ? j.affaires.reduce((a, b) => a + b, 0) / j.affaires.length : null],
@@ -501,6 +517,16 @@ function vue(etat, id, now) {
     v.bonusNiveau = B2.B2.bonusNiveau;
   }
   if (etat.version >= 2) { v.moi.niveau = B2.niveauDe(j); v.moi.nbAmeliorations = j.nbAmeliorations || 0; v.moi.ameliorations = j.ameliorations || []; v.moi.valeur = B2.valeurEntreprise(j); }
+  if (etat.version === 3 && etat.b3) {
+    v.b3 = true;
+    v.zones = etat.quartier ? D3.zonesQuartier(etat.quartier).rects : null;
+    for (const o of v.joueurs) { const x = etat.b3.joueurs.find((y) => y.id === o.id); if (x) { o.niveau = x.niveau; o.zone = x.zone; } }
+    v.moi.niveau = (etat.b3.joueurs.find((y) => y.id === id) || {}).niveau || 1;
+    if (d.phase === "annee") { v.annee3 = D3.vueAnnee(etat, id); v.mesDecisions = d.decisions[id] || null; }
+    if (d.phase === "bilan" || d.phase === "fin") { v.bilan3 = D3.vueBilan(etat, id); v.bilan = vueBilan(etat, id); }
+    if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
+    return v;
+  }
   if (d.phase === "creation" || d.phase === "annee") v.estimations = estimations(etat, j);
   if (d.phase === "creation") v.maCreation = d.creations[id] || null;
   if (d.phase === "annee") { const dh = etat.historique.at(-1); v.dernierBilan = dh ? dh.bilans[id] : null; v.exercice = X.vueJoueur(etat, id); v.mesDecisions = d.decisions[id] || null; if (etat.version >= 2) v.changements = changementsQuartier(etat, id); }

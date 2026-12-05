@@ -5,6 +5,7 @@ import { html, toast } from "../composants.js";
 import { agirJeu } from "../temps-reel.js";
 import { jouer, changerAmbiance, lireReglages, couperTout } from "../son.js";
 import { EcranAnnee, EcranBilan, EcranFin } from "./jeu-annee.js";
+import { EcranAnnee3, EcranBilan3 } from "./jeu-b3.js";
 import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe, RueEnchere } from "./vitrine.js";
 import { Plan } from "./plan.js";
 import { dejaVu, marquerVu } from "../vus.js";
@@ -34,7 +35,7 @@ export function Chrono({ jeu, rouge = 30 }) {
 }
 // Menu de la partie : son, et arrêter la partie (tout de suite en solo, par un vote entre humains sinon).
 let codeCourant = null;
-function MenuPartie({ jeu }) {
+export function MenuPartie({ jeu }) {
   const [ouvert, setOuvert] = useState(false);
   const [confirmer, setConfirmer] = useState(false);
   const [objectifs, setObjectifs] = useState(false);
@@ -141,8 +142,8 @@ function ecranPhase(jeu, p) {
     case "repli": return html`<${Repli} ...${p} />`;
     case "revelation": return html`<${Revelation} ...${p} />`;
     case "creation": return html`<${Creation} ...${p} />`;
-    case "annee": return html`<${EcranAnnee} ...${p} />`;
-    case "bilan": return html`<${EcranBilan} ...${p} />`;
+    case "annee": return jeu.b3 ? html`<${EcranAnnee3} ...${p} />` : html`<${EcranAnnee} ...${p} />`;
+    case "bilan": return jeu.b3 ? html`<${EcranBilan3} ...${p} />` : html`<${EcranBilan} ...${p} />`;
     case "fin": return html`<${EcranFin} ...${p} />`;
   }
   return null;
