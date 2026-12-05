@@ -1295,3 +1295,7 @@ button.b3-pil { cursor: pointer; }
 .b3-lecture { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .b3-lecture span { font-size: 11.5px; padding: 2px 8px 2px 5px; background: transparent; border: 1px solid #E8DED0; }
 .b3-gammes button:disabled { opacity: .45; }
+.b3-niv-but { display: block; font-size: 12px; color: #4A4458; margin-top: 3px; line-height: 1.45; }
+.b3-niv-but .ok { color: #1E7A52; font-weight: 700; }
+.b3-niv-but > span { display: block; padding-left: 10px; position: relative; }
+.b3-niv-but > span::before { content: "•"; position: absolute; left: 0; }

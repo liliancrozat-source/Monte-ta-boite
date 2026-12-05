@@ -121,7 +121,9 @@ export function EcranAnnee3({ code, jeu }) {
       <div class="b3-ouverture"><${Haut} jeu=${jeu} a=${a} etape=${1} />
         <${PlanZones} jeu=${jeu} /><${Legende} jeu=${jeu} /></div>
       <div class="b3-corps">
-        <div class="b3-niv-ligne"><${Etoiles} n=${niv.n} /><span><b>${niv.nom}</b> · on te connaît à ${a.notoriete} %${prochain ? html` · ${NIV_NOM[niv.n + 1]} : part ${pc(niv.part)}/${pc(prochain.part)}, note ${virg(niv.note)}/${virg(prochain.note)}` : " · le plus haut niveau"}</span></div>
+        <div class="b3-niv-ligne"><${Etoiles} n=${niv.n} /><span><b>${niv.nom}</b>${" · le quartier te connaît à " + a.notoriete + "\u00a0%"}${prochain ? html`<small class="b3-niv-but">Pour devenir <b>${NIV_NOM[niv.n + 1]}</b>${"\u00a0:"}
+            <span class=${niv.part >= prochain.part ? "ok" : ""}>${"ta part du quartier " + pc(niv.part).replace(" ", "\u00a0") + ", il faut " + pc(prochain.part).replace(" ", "\u00a0") + (niv.part >= prochain.part ? " ✓" : "")}</span>
+            <span class=${niv.note >= prochain.note ? "ok" : ""}>${"ta satisfaction " + virg(niv.note, 2) + ", il faut " + virg(prochain.note, 2) + (niv.note >= prochain.note ? " ✓" : "")}</span></small>` : html`<small class="b3-niv-but">Le plus haut niveau.</small>`}</span></div>
         ${a.annonce && html`<div class="b3-annonce"><span aria-hidden="true">📣</span><div><b>L'an prochain : ${a.annonce.texte.charAt(0).toLowerCase() + a.annonce.texte.slice(1)}.</b><small>${a.annonce.hausse ? "+" : "−"}${a.annonce.pct} % ${deK(a.annonce.k)} dans le quartier.</small></div></div>`}
         ${a.imprevu && html`<div class="b3-imprevu" style=${"--k:" + K_FONCE[a.imprevu.k]}>
           <div class="b3-imprevu-h"><span>IMPRÉVU DE L'ANNÉE</span><span>${K_NOM[a.imprevu.k].toUpperCase()}</span></div>
@@ -264,7 +266,7 @@ export function EcranBilan3({ code, jeu }) {
         </svg>
         <div class="b3-part-niv"><div><${Etoiles} n=${n.n} /> <b>${n.nom}</b></div><small>${prochain ? NIV_NOM[n.n + 1] + " à " + pc(prochain.part) : "Niveau maximum"}</small></div>
         ${prochain && html`<div class="b3-barre-niv"><i style=${"width:" + Math.min(100, n.part / prochain.part * 100) + "%"}></i></div>
-          <small>${n.part >= prochain.part ? "Ta part y est." : html`Plus que <b>${Math.ceil((prochain.part - n.part) * 100)} point${Math.ceil((prochain.part - n.part) * 100) > 1 ? "s" : ""}</b> de part.`} ${n.note >= prochain.note ? `Ta note y est déjà (${virg(n.note)}).` : `Il te faut aussi ${virg(prochain.note)} de note (tu as ${virg(n.note)}).`}${n.n === 2 ? " Ça débloque la 2e boutique." : " Ça débloque le local voisin et les fidèles."}</small>`}
+          <small>${n.part >= prochain.part ? "Ta part y est." : html`Plus que <b>${Math.ceil((prochain.part - n.part) * 100)} point${Math.ceil((prochain.part - n.part) * 100) > 1 ? "s" : ""}</b> de part.`} ${n.note >= prochain.note ? `Ta note y est déjà (${virg(n.note, 2)}).` : `Il te faut aussi ${virg(prochain.note, 2)} de satisfaction (tu as ${virg(n.note, 2)}).`}${n.n === 2 ? " Ça débloque la 2e boutique." : " Ça débloque le local voisin et les fidèles."}</small>`}
       </div>
     </div>
     ${!fin && html`<div class="b3-barre"><div class="b3-barre-b"><button type="button" class="b3-suite" disabled=${occupe || pret} onClick=${() => agir("pret")}>${pret ? "On attend les autres…" : b.an >= b.annees ? "Voir le classement final" : "Prêt pour l'année " + (b.an + 1)}</button></div></div>`}
