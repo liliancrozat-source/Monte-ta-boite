@@ -1191,7 +1191,7 @@ button.b3-pil { cursor: pointer; }
 .b3-sec { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 4px; }
 .b3-sec span { font-weight: 800; font-size: 12px; letter-spacing: .04em; color: #6E6758; }
 .b3-sec small { font-size: 12px; color: #6E6758; text-align: right; }
-.b3-sec.mini { margin-top: 8px; }
+.b3-sec-qui { margin-top: 8px; }
 .b3-gammes { display: flex; gap: 6px; }
 .b3-gammes button { flex: 1; text-align: left; border-radius: 12px; padding: 8px; background: #fff; border: 2px solid #E8DED0; min-width: 0; }
 .b3-gammes button.sel { background: #1E1B2E; color: #FFF8EE; border-color: #1E1B2E; }
@@ -1317,3 +1317,54 @@ button.b3-pil { cursor: pointer; }
 .b3-cap i { display: block; font-style: normal; font-size: 11px; color: #6E6758; line-height: 1.3; }
 .b3-verdict { margin-top: 8px; font-size: 13px; font-weight: 700; border-radius: 10px; padding: 7px 10px; }
 .b3-verdict.rouge { background: #FBE3DD; color: #B0351F; } .b3-verdict.orange { background: #FFF1CF; color: #8A5A00; } .b3-verdict.vert { background: #E3F4EA; color: #1E7A52; }
+
+/* ---------- Bêta 3 en mode sombre : cartes un peu plus claires que le fond, texte crème, gris lisibles ---------- */
+html[data-theme="sombre"] .b3 { background: var(--papier); color: var(--encre); }
+html[data-theme="sombre"] .b3-etapes { background: var(--papier); border-bottom-color: #2E2A47; }
+html[data-theme="sombre"] .b3-etapes span { background: #2E2A47; color: var(--encre-2); }
+html[data-theme="sombre"] .b3-etapes .fait { background: #3A3557; color: var(--encre); }
+html[data-theme="sombre"] :is(.b3-carte, .b3-niv, .b3-choix, .b3-opt, .b3-gammes button, .b3-coups button, .b3-cibles button, .b3-reglage, .b3-rang, .b3-tuiles3 > div, .b3-imprevu) { background: var(--carte); color: var(--encre); border-color: #3A3557; }
+html[data-theme="sombre"] :is(.b3-carte.fort, .b3-niv, .b3-imprevu, .b3-carte.petit) { border-color: #4A4466; box-shadow: 4px 4px 0 #0B0916; }
+html[data-theme="sombre"] .b3-imprevu { box-shadow: 4px 4px 0 var(--k); }
+html[data-theme="sombre"] :is(.b3-annonce, .b3-bref, .b3-part) { border: 1px solid #3A3557; }
+html[data-theme="sombre"] :is(.b3-aide, .b3-sec span, .b3-sec small, .b3-carte-h small, .b3-k > small, .b3-jauge > small, .b3-jauge-h small, .b3-cap small, .b3-cap i, .b3-niv-c small, .b3-niv-c b i, .b3-niv-h small, .b3-niv-but, .b3-reglage > small, .b3-tuiles small, .b3-tuiles3 small, .b3-rang-n small, .b3-rang-v small, .b3-cibles small, .b3-imprevu-c p, .b3-opt small, .b3-choix-c small, .b3-barre-l span, .b3-delta, .b3-gammes small) { color: var(--encre-2); }
+html[data-theme="sombre"] :is(.b3-k, .b3-effet) { border-top-color: #2E2A47; }
+html[data-theme="sombre"] :is(.b3-tuiles > div, .b3-cap > div, .b3-qui span) { background: #2E2A47; }
+html[data-theme="sombre"] :is(.b3-jauge-b, .b3-treso, .b3-niv-c span) { background: #2E2A47; }
+html[data-theme="sombre"] .b3-niv-h small b { color: var(--or); }
+html[data-theme="sombre"] .b3-etoiles { color: var(--or); } html[data-theme="sombre"] .b3-etoiles i { color: #4A4466; }
+html[data-theme="sombre"] .b3-gammes button.sel { background: #F4EEE4; color: #1E1B2E; border-color: #F4EEE4; }
+html[data-theme="sombre"] .b3-gammes button.sel small { color: #4A4458; }
+html[data-theme="sombre"] .b3-choix.sel { background: #3A3018; border-color: var(--or); box-shadow: 3px 3px 0 #0B0916; }
+html[data-theme="sombre"] .b3-choix.lock { background: #1F1C33; border-color: #4A4466; color: #8C84A3; }
+html[data-theme="sombre"] .b3-choix.lock small { color: #8C84A3; }
+html[data-theme="sombre"] .b3-puce.lockp { background: #1F1C33; color: var(--encre-2); border-color: #4A4466; }
+html[data-theme="sombre"] .b3-choix-c small.b3-revers { color: #FF8A75; }
+html[data-theme="sombre"] .b3-choix-c em { color: #B794F0; }
+html[data-theme="sombre"] .b3-opt.sel { background: #3D2433; border-color: #FF9CC4; }
+html[data-theme="sombre"] .b3-coups button.sel { background: #3D2420; border-color: #FF8A75; box-shadow: 2px 2px 0 #0B0916; }
+html[data-theme="sombre"] .b3-cibles button.sel { border-color: var(--encre); box-shadow: 2px 2px 0 #0B0916; }
+html[data-theme="sombre"] .b3-risque { color: #FF8A75; }
+html[data-theme="sombre"] .b3-reglage-h button { background: var(--carte); border-color: var(--encre); color: var(--encre); }
+html[data-theme="sombre"] .b3-verdict.rouge { background: #3D2420; color: #FF8A75; }
+html[data-theme="sombre"] .b3-verdict.orange { background: #3A3018; color: #F2C46B; }
+html[data-theme="sombre"] .b3-verdict.vert { background: #1D3B2E; color: #7BE0A8; }
+html[data-theme="sombre"] .b3-alerte { background: #3D2420; border-color: #FF8A75; color: var(--encre); }
+html[data-theme="sombre"] .b3-barre { background: var(--papier-2); border-top-color: #0B0916; }
+html[data-theme="sombre"] .b3-retour { background: var(--carte); border-color: var(--encre); color: var(--encre); }
+html[data-theme="sombre"] .b3-suite { border-color: #0B0916; box-shadow: 3px 3px 0 #0B0916; }
+html[data-theme="sombre"] .b3-reste.orange { color: #F2C46B; } html[data-theme="sombre"] .b3-reste.rouge, html[data-theme="sombre"] .b3-barre-l b.neg { color: #FF8A75; }
+html[data-theme="sombre"] .b3-treso i.vert { background: #5CC994; }
+html[data-theme="sombre"] .b3-lecture span { border-color: #3A3557; }
+html[data-theme="sombre"] :is(.b3-qui span.moi, .b3-lecture span.moi) { background: #F4EEE4; color: #1E1B2E; }
+html[data-theme="sombre"] .b3-delta.up, html[data-theme="sombre"] .b3-rang-v small.up { color: #5CC994; }
+html[data-theme="sombre"] .b3-delta.down, html[data-theme="sombre"] .b3-rang-v small.down { color: #FF8A75; }
+html[data-theme="sombre"] .b3-tuiles3 b.pos { color: #5CC994; } html[data-theme="sombre"] .b3-tuiles3 b.neg { color: #FF8A75; }
+html[data-theme="sombre"] .b3-niv-c .ok b i { color: #5CC994; } html[data-theme="sombre"] .b3-niv-c .ok u { background: #5CC994; }
+html[data-theme="sombre"] .b3-niv-but .ok { color: #5CC994; }
+html[data-theme="sombre"] .b3-or { color: var(--or); }
+html[data-theme="sombre"] .b3-evt.moi { background: var(--carte); color: var(--encre); }
+html[data-theme="sombre"] .b3-pil.clair { background: #F4EEE4; color: #1E1B2E; border-color: #0B0916; }
+html[data-theme="sombre"] .fiche-zone { color: var(--encre); }
+html[data-theme="sombre"] .b3-fid { box-shadow: 0 0 0 1.5px var(--carte), 0 0 0 3px #F2B134; }
+html[data-theme="sombre"] .b3-etapes .ici { background: #C8553D; color: #fff; border-color: #0B0916; box-shadow: 2px 2px 0 #0B0916; }

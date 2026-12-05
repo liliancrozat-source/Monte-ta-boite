@@ -21,7 +21,7 @@ const Puce = ({ k, petit }) => html`<span class=${"b3-puce" + (petit ? " petit" 
 const nomJ = (jeu, id) => (id === jeu.moi.id ? "Toi" : (jeu.joueurs.find((j) => j.id === id) || {}).nom || "?");
 
 // Un bonhomme : tête + corps, à la couleur du joueur (gris = pas encore client de personne)
-const Gens = ({ id, fidele }) => html`<span class="b3-pers" style=${id === null ? "opacity:.5" : ""}><i style=${`background:${id === null ? "#D9CFC1" : couleurJoueur(id)}${fidele ? ";box-shadow:0 0 0 2px #FFF8EE,0 0 0 4px #F2B134" : ""}`}></i><b style=${`background:${id === null ? "#D9CFC1" : couleurJoueur(id)}`}></b></span>`;
+const Gens = ({ id, fidele }) => html`<span class="b3-pers" style=${id === null ? "opacity:.5" : ""}><i style=${`background:${id === null ? "#D9CFC1" : couleurJoueur(id)}${fidele ? ";box-shadow:0 0 0 2px var(--carte),0 0 0 4px #F2B134" : ""}`}></i><b style=${`background:${id === null ? "#D9CFC1" : couleurJoueur(id)}`}></b></span>`;
 function LigneGens({ gens: g0, moi, fideles = 0 }) {
   let f = fideles;
   const gens = g0.slice().sort((x, y) => (y === moi) - (x === moi));
@@ -178,7 +178,7 @@ export function EcranAnnee3({ code, jeu }) {
           <span aria-hidden="true">${{ debaucher: "🧑‍🍳", prix: "🏷️", rumeur: "🗣️" }[c.type]}</span><b>${c.nom}</b></button>`)}</div>`}
         ${cibleCoup && (() => { const c = a.coups.find((x) => x.type === cibleCoup); return html`<div class="b3-carte petit">
           <div>${{ debaucher: "Tu lui prends un employé clé.", prix: "Tu casses tes prix sur sa clientèle principale.", rumeur: "Tu fais circuler une rumeur sur lui." }[c.type]}</div>
-          <div class="b3-sec mini"><span>CONTRE QUI ?</span></div>
+          <div class="b3-sec b3-sec-qui"><span>CONTRE QUI ?</span></div>
           <div class="b3-cibles">${a.cibles.map((x) => html`<button type="button" class=${d.gener && d.gener.cible === x.id ? "sel" : ""} onClick=${() => maj({ gener: { type: c.type, cible: x.id } })}><span><i style=${"background:" + couleurJoueur(x.id)}></i><b>${x.nom}</b></span><small>${x.info}</small></button>`)}</div>
           <div class="b3-effet"><span>Effet : <b>${{ debaucher: "−8 à −20 % de capacité, selon son équipe", prix: "tu lui prends des clients, ta marge baisse un peu", rumeur: "sa note baisse, moins s'il a des fidèles" }[c.type]}</b></span><b>${c.cout ? euros(c.cout) : "gratuit"}</b></div>
           <div class="b3-risque">${c.detection >= 1 ? "Il saura forcément que c'est toi." : `1 chance sur ${Math.round(1 / c.detection)} qu'il apprenne que c'est toi.`}</div></div>`; })()}
