@@ -58,7 +58,7 @@ function nettoyerOuverture(etat, id, x = {}, repli = false) {
   const surface = Math.max(20, Math.min(90, Math.round((+x.surface || 40) / 5) * 5));
   const emprunt = Math.max(0, Math.min(80000, Math.round((+x.emprunt || 0) / 5000) * 5000));
   const pct = repli ? 0 : Math.max(0, Math.min(.5, Math.round((+x.pct || 0) * 10) / 10));
-  const reste = j.caisse + emprunt - surface * travauxM2(j) - (pct ? pasDePorte(l, pct) : 0);
+  const reste = j.caisse + emprunt - surface * travauxM2(j) - surface * M4.loyerM2(l) - (pct ? pasDePorte(l, pct) : 0);
   if (reste < 5000) throw new Error("Pas assez d'argent : réduis la surface ou emprunte.");
   return { local: l.id, gamme, surface, emprunt, pct };
 }
@@ -77,6 +77,8 @@ function installer(etat, j, v, dispute) {
   const pdp = dispute ? pasDePorte(l, v.pct) : 0;
   M4.ouvrir(e, j, l, v.surface, v.gamme, pdp);
   j.staff = 0; j.prix = P.GAMMES[v.gamme].ref; j.pdp = pdp; j.dispute = !!dispute;
+  // la première année de loyer se paie à l'ouverture : un local cher se sent tout de suite dans la caisse
+  j.creditLoyer = Math.round(v.surface * M4.loyerM2(l)); j.caisse -= j.creditLoyer;
 }
 // Résout les vœux : renvoie les humains qui doivent se replier
 function resoudreOuverture(etat, choix) {
@@ -167,10 +169,11 @@ function resoudre(etat, decisionsHumains) {
       const capital = a.dette + (dec.emprunt || 0) - M4.dette(j);
       const frais = x.decouvert ? x.decouvert * P.DECOUVERT : 0;
       const exploitation = x.marge - x.loyer - x.sal - x.interets - x.impot;
-      const achats = Math.round(a.caisse + (dec.emprunt || 0) + exploitation - capital - frais - j.caisse);
+      const avance = x.an === 1 ? Math.round(x.loyerAvance || 0) : 0;
+      const achats = Math.round(a.caisse + (dec.emprunt || 0) + exploitation - capital - frais + avance - j.caisse);
       return [j.ref, { ca: Math.round(x.ventes), resultat: Math.round(x.resultat), treso: Math.round(j.caisse), dette: Math.round(M4.dette(j)), clients: Math.round(x.servi), demande: Math.round(x.demande),
         note: Math.round(j.rep * 100) / 100, salaries: j.staff, prix: j.prix, valeur: Math.round(M4.valeur(j)), surface: j.surface + (j.b2 ? j.b2.surface : 0), b2: !!j.b2, renov: j.renov || 0,
-        lignes: { debut: Math.round(a.caisse), emprunt: dec.emprunt || 0, achats, marge: Math.round(x.marge), ventes: Math.round(x.ventes), march: Math.round(x.march), loyer: Math.round(x.loyer), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot), capital: Math.round(capital), frais: Math.round(frais) },
+        lignes: { avance, debut: Math.round(a.caisse), emprunt: dec.emprunt || 0, achats, marge: Math.round(x.marge), ventes: Math.round(x.ventes), march: Math.round(x.march), loyer: Math.round(x.loyer), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot), capital: Math.round(capital), frais: Math.round(frais) },
         decision: dec }];
     })),
     rapport: {
@@ -230,7 +233,7 @@ function vueAnnee(etat, id) {
     salaireBase: P.SALAIRE, salaireMult: (j.h && j.h.salaire) || 1, loyerMult: (j.h && j.h.loyer) || 1, embauche: P.EMBAUCHE, licencie: P.LICENCIE,
     staff: j.staff, prix: j.prix, salaire: j.salaire || "normal", gamme: j.gamme, bande: G.bande, prod: G.prod, m2: G.m2,
     surface: j.surface, surfaceTot: j.surface + (j.b2 ? j.b2.surface : 0), capSalle: Math.round(M4.surfTot(j) * G.m2), jours: P.JOURS, march: P.MARCH, impot: P.IMPOT, carte: j.niv.carte,
-    interets: Math.round(j.dettes.reduce((s, x) => s + x.reste * P.TAUX, 0)),
+    interets: Math.round(j.dettes.reduce((s, x) => s + x.reste * P.TAUX, 0)), loyerPaye: Math.round(j.creditLoyer || 0),
     prev: e.prev[j.id], rep: Math.round(j.rep * 100) / 100,
     dernier: der ? { demande: Math.round(der.demande), servi: Math.round(der.servi), cap: Math.round(der.cap), resultat: Math.round(der.resultat), rep: Math.round(der.rep * 100) / 100 } : null,
     voisins: e.joueurs.filter((x) => x.id !== j.id).map((x) => ({ id: x.ref, prix: x.prix, gamme: x.gamme })),

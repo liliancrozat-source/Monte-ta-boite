@@ -79,7 +79,7 @@ export function EcranOuverture4({ code, jeu }) {
   const travaux = surface * pr.travauxM2;
   const loyer = l ? surface * l.loyerM2 : 0;
   const pdp = l && pct ? Math.round((l.type === "coin" ? o.pasDePorte.coin : o.pasDePorte.calme) * (1 + pct)) : 0;
-  const reste = o.caisse + emprunt - travaux - pdp;
+  const reste = o.caisse + emprunt - travaux - loyer - pdp;
   const perdu = repli && o.disputes.find((x) => x.offres.some((y) => y.id === jeu.moi.id));
   return html`<div class="b3">
     <${Haut} jeu=${jeu} titre="Ouverture" etapes=${["Emplacement", "Ta boutique"]} ici=${l ? 2 : 1} />
@@ -96,8 +96,8 @@ export function EcranOuverture4({ code, jeu }) {
         <div class="b3-carte fort">
           <div class="b4-lig"><span><b>Surface</b><small>travaux ${pr.travauxM2} €/m² · loyer ${euros(loyer)} par an</small></span>
             <${Pas} label="Surface" val=${surface + " m²"} moins=${() => setSurface(Math.max(20, surface - 5))} plus=${() => setSurface(Math.min(90, surface + 5))} aMoins=${surface > 20} aPlus=${surface < 90} /></div>
-          <div class="b4-chiffres"><span><small>Travaux</small><b>${euros(travaux)}</b></span><span><small>Loyer par an</small><b>${euros(loyer)}</b></span><span><small>Clients max par jour</small><b>${Math.round(surface * G.m2)}</b></span></div>
-          <small class="b4-aide">${G_NOM[gamme]} : 1 salarié sert ${G.prod} clients par jour. Le loyer et les salaires se paient au fil de l'année avec tes ventes.</small>
+          <div class="b4-chiffres"><span><small>Travaux</small><b>${euros(travaux)}</b></span><span><small>1 an de loyer</small><b>${euros(loyer)}</b></span><span><small>Clients max par jour</small><b>${Math.round(surface * G.m2)}</b></span></div>
+          <small class="b4-aide">${G_NOM[gamme]} : 1 salarié sert ${G.prod} clients par jour. La 1re année de loyer se paie à l'ouverture. Ensuite, loyer et salaires se paient au fil de l'année avec tes ventes.</small>
         </div>
         ${!repli && html`<div class="b3-sec"><span>SI QUELQU'UN VEUT LE MÊME LOCAL</span><small>offre secrète sur le pas-de-porte</small></div>
           <${Puces} val=${pct} onChoix=${setPct} options=${[0, .1, .2, .3, .5].map((v) => [v, v ? "+" + v * 100 + " %" : "Rien"])} />
@@ -105,7 +105,7 @@ export function EcranOuverture4({ code, jeu }) {
         <div class="b3-carte"><div class="b4-lig"><span><b>Emprunter pour ouvrir</b><small>7 % par an · remboursé sur 5 ans</small></span>
           <${Pas} label="Emprunt" val=${euros(emprunt)} moins=${() => setEmprunt(Math.max(0, emprunt - 5000))} plus=${() => setEmprunt(Math.min(80000, emprunt + 5000))} aMoins=${emprunt > 0} aPlus=${emprunt < 80000} /></div></div>`}
     </div>
-    <${Barre} reste=${reste} base=${o.caisse + emprunt} sous=${l ? "Après les travaux" + (pdp ? " (et le pas-de-porte si disputé)" : "") : "Ton apport"} occupe=${occupe} desactive=${!l || reste < 5000}
+    <${Barre} reste=${reste} base=${o.caisse + emprunt} sous=${l ? "Après les travaux et 1 an de loyer" + (pdp ? " (+ pas-de-porte si disputé)" : "") : "Ton apport"} occupe=${occupe} desactive=${!l || reste < 5000}
       texte=${!l ? "Choisis un local" : reste < 5000 ? "Pas assez d'argent" : "Ouvrir ma boutique"}
       suite=${async () => { const ok = await agir("ouverture", { local, gamme, surface, pct, emprunt }); if (ok) jouer("caisse"); }} />
   </div>`;
@@ -159,7 +159,7 @@ function calculer(a, d) {
   const avant = marge - loyer - sal - a.interets;
   const impot = Math.max(0, avant) * a.impot;
   const resultat = avant - impot;
-  const activite = marge - loyer - sal - impot; // ce qui rentre en caisse au fil de l'année (les intérêts sont dans le remboursement)
+  const activite = marge - loyer - sal - impot + (a.loyerPaye || 0); // ce qui rentre en caisse au fil de l'année (les intérêts sont dans le remboursement ; le loyer de l'année 1 est déjà payé)
   return { reste, achats, enjeux, totalAchats, totalEnjeux, embauche, sal, loyer, marge, impot, activite, cap, dem, servi, ventes, resultat, base, fin: reste + activite };
 }
 export function EcranAnnee4({ code, jeu }) {
@@ -213,7 +213,7 @@ export function EcranAnnee4({ code, jeu }) {
       <div class="b3-carte">
         <div class="b4-lig"><b>Ton activité de l'année</b><small>estimée</small></div>
         <div class="b4-lig fin"><span>Ventes − marchandises</span><b class="pos">+ ${euros(c.marge)}</b></div>
-        <div class="b4-lig fin"><span>Loyer${a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""}</span><b class="neg">− ${euros(c.loyer)}</b></div>
+        <div class="b4-lig fin"><span>Loyer${a.loyerPaye ? " (déjà payé à l'ouverture)" : a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""}</span><b class="neg">${a.loyerPaye ? "0 €" : "− " + euros(c.loyer)}</b></div>
         <div class="b4-lig fin"><span>Salaires (${d.staff})</span><b class="neg">− ${euros(c.sal)}</b></div>
         ${c.impot > 0 && html`<div class="b4-lig fin"><span>Impôt</span><b class="neg">− ${euros(c.impot)}</b></div>`}
         <div class="b4-lig total"><b>Ce que ta boutique rapporte</b><b class=${c.activite < 0 ? "neg" : "pos"}>${c.activite < 0 ? "− " : "+ "}${euros(Math.abs(c.activite))}</b></div>
@@ -271,7 +271,7 @@ export function EcranBilan4({ code, jeu }) {
   const [agir, occupe] = useAgir(code);
   const moiPret = jeu.joueurs.find((j) => j.id === jeu.moi.id).pret;
   const m = b.moi;
-  const lignes = [["Caisse au 1er janvier", m.debut], m.emprunt ? ["Emprunt", m.emprunt] : null, ["Ventes − marchandises", m.marge], ["Loyer", -m.loyer], ["Salaires", -m.sal],
+  const lignes = [["Caisse au 1er janvier", m.debut], m.avance ? ["Loyer de l'année déjà payé à l'ouverture", m.avance] : null, m.emprunt ? ["Emprunt", m.emprunt] : null, ["Ventes − marchandises", m.marge], ["Loyer", -m.loyer], ["Salaires", -m.sal],
     m.achats ? ["Achats, affaires et embauches", -m.achats] : null, m.interets + m.capital ? ["Emprunt remboursé (intérêts compris)", -(m.interets + m.capital)] : null, m.impot ? ["Impôt", -m.impot] : null, m.frais ? ["Découvert", -m.frais] : null].filter(Boolean);
   return html`<div class="b3"><${Haut} jeu=${jeu} titre=${"Bilan · année " + b.an + " sur " + b.annees} />
     <div class="b3-corps">

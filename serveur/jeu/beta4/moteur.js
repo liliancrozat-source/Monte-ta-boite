@@ -228,13 +228,15 @@ function resoudre(e, decs) {
     const r = resultatAn(e, j, d, dem[j.id], mods[j.id]);
     // trésorerie : marge - loyer - salaires - intérêts - capital remboursé
     const capital = j.dettes.reduce((s, x) => s + (x.reste > 0 ? Math.min(x.reste, x.capital / P.DUREE) : 0), 0);
-    j.caisse += r.marge - r.loyer - r.sal - r.interets - r.impot - capital;
+    r.loyerAvance = j.creditLoyer || 0;
+    j.caisse += r.marge - r.loyer - r.sal - r.interets - r.impot - capital + (j.creditLoyer || 0); // loyer de l'année 1 déjà payé à l'ouverture
+    j.creditLoyer = 0;
     j.dettes.forEach((x) => (x.reste = Math.max(0, x.reste - x.capital / P.DUREE)));
     if (j.salaire === "sous" && h() < 1 / 3 && j.staff > 1) j.staff--;
     let decouvert = 0;
     if (j.caisse < 0) { decouvert = -j.caisse; j.caisse -= decouvert * P.DECOUVERT; j.decouvert++; }
     j.rep = r.rep;
-    j.hist.push({ an, ...r, demande: dem[j.id], caisse: j.caisse, dette: dette(j), valeur: 0, decouvert, prix: j.prix, staff: j.staff, surface: j.surface });
+    j.hist.push({ an, loyerAvance: r.loyerAvance || 0, ...r, demande: dem[j.id], caisse: j.caisse, dette: dette(j), valeur: 0, decouvert, prix: j.prix, staff: j.staff, surface: j.surface });
     j.hist.at(-1).valeur = valeur(j);
   }
   e.log.push(rapport);
