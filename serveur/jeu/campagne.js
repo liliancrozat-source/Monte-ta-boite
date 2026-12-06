@@ -210,7 +210,7 @@ const NIVEAUX = [
     secteurs: ["vetements"], gamme: "premium", duree: 5, difficulte: "normal",
     v4: { bots: ["bon", "normal", "normal"], climat: "calme", regle: "embourgeoise", gamme: "premium" },
     bots: [{}, {}, {}],
-    mission: "Deviens une adresse qui compte", mesure: (e, id) => bilan(e, id).note, unite: "★", seuils: [3.4, 3.8, 4.1],
+    mission: "Fais monter ta réputation", mesure: (e, id) => bilan(e, id).note, unite: "★", seuils: [3.4, 3.8, 4.1],
     palier: (x) => "Finir avec une réputation de " + String(x).replace(".", ",") + " ★",
   },
   {
@@ -237,12 +237,12 @@ const NIVEAUX = [
     mesure: valeur4, unite: "€",
   },
   {
-    n: 9, titre: "L'institution",
-    histoire: "La reprise est là et les familles sont nombreuses : c'est le moment de grandir. Ouvre une 2e boutique dans une autre zone, garde une bonne réputation, et deviens une institution.",
+    n: 9, titre: "Deux boutiques",
+    histoire: "La reprise est là et les familles sont nombreuses : c'est le moment de grandir. Ouvre une 2e boutique dans une autre zone pour attirer sa clientèle, sans laisser filer ta réputation.",
     secteurs: null, duree: 5, difficulte: "normal",
     v4: { bots: ["bon", "bon", "gros"], climat: "reprise", regle: "familial" },
     bots: [{}, {}, {}],
-    mission: "Deviens une institution du quartier",
+    mission: "Ouvre une 2e boutique et passe devant",
     paliers: [
       { txt: "Ouvrir une 2e boutique", test: (e, id) => !!(j4(e, id) && j4(e, id).b2) },
       { txt: "Ouvrir une 2e boutique et finir à 3,3 ★ ou plus", test: (e, id) => !!(j4(e, id) && j4(e, id).b2) && bilan(e, id).note >= 3.3 },
