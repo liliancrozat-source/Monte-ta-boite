@@ -12,8 +12,9 @@ const C = require("./contenu");
 const B = require("./bots");
 const CAMP = require("./campagne");
 const D3 = require("./deroule3");
+const D4 = require("./deroule4");
 
-const DUREES = { annee3: 150000, annee3Premiere: 210000, lancement: 155000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
+const DUREES = { ouverture4: 150000, repli4: 45000, annee4: 180000, annee4Premiere: 240000, annee3: 150000, annee3Premiere: 210000, lancement: 155000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
 const DESC_SECTEURS = {
   restaurant: "Gros volume, marges serrées", boulangerie: "Clients chaque matin, petits tickets", bar: "Grosse marge, tout se joue le soir",
   coiffeur: "Peu de stock, clientèle fidèle", vetements: "Du stock à financer, la mode tourne", sport: "Abonnements, il faut de la place",
@@ -37,7 +38,8 @@ function demarrer(graine, participants, reglages, now) {
     : { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris", classe: !!reglages.classe };
   const etat = M.creerPartie(graine, participants, options);
   etat.difficulte = niv ? niv.difficulte : reglages.difficulte || "normal";
-  if (reglages.version !== 2) etat.version = 3;   // toutes les nouvelles parties se jouent en bêta 3, campagne comprise
+  // serveur de test : les parties hors campagne se jouent en bêta 4 (la trésorerie au cœur), la campagne reste en bêta 3
+  if (reglages.version !== 2) etat.version = niv || reglages.version === 3 ? 3 : 4;
   if (niv && niv.gamme) etat.gammeImposee = niv.gamme;
   etat.deroule = { phase: "secteur", fin: now + DUREES.lancement, prets: {}, choix: {}, attribution: {}, file: [], perdants: [], creations: {}, decisions: {}, tour: 0 };
   if (niv) {
@@ -50,6 +52,7 @@ function demarrer(graine, participants, reglages, now) {
     });
   }
   for (const id of bots(etat)) if (!etat.joueurs[id].secteur) etat.joueurs[id].secteur = B.choisirSecteur(etat, etat.joueurs[id]);
+  if (etat.version === 4) D4.init(etat);
   return etat;
 }
 const niveauDe = (etat) => etat.campagne ? CAMP.niveau(etat.campagne) : null;
@@ -101,8 +104,17 @@ function agir(etat, id, type, data = {}, now) {
       d.creations[id] = { enseigne: String(data.enseigne || "").trim().slice(0, 30) || s.nom, gamme: data.gamme, prix: +data.prix, salaries: +data.salaries, emprunt: Math.max(0, +data.emprunt || 0) };
       return;
     }
+    case "ouverture": {
+      if (etat.version !== 4 || !["ouverture4", "repli4"].includes(d.phase)) refuser("L'ouverture est terminée.");
+      try {
+        if (d.phase === "ouverture4") d.choix[id] = D4.nettoyerOuverture(etat, id, data);
+        else { if (!(d.perdants || []).includes(id)) refuser("Tu as déjà ton local."); d.replis = d.replis || {}; d.replis[id] = D4.nettoyerOuverture(etat, id, data, true); }
+      } catch (e) { if (e instanceof ErreurAction) throw e; refuser(e.message); }
+      return;
+    }
     case "decisions": {
       if (d.phase !== "annee") refuser("L'année est terminée.");
+      if (etat.version === 4) { d.decisions[id] = D4.nettoyer(etat, id, data); return; }
       if (etat.version === 3) { d.decisions[id] = D3.nettoyer(etat, id, data); return; }
       d.decisions[id] = nettoyerDecisions(etat, id, data); return;
     }
@@ -226,6 +238,7 @@ function etape(etat, now) {
     case "secteur": {
       if (tous.every((id) => etat.joueurs[id].secteur) || expire) {
         for (const id of tous) if (!etat.joueurs[id].secteur) { const ps = secteursPermis(etat); etat.joueurs[id].secteur = flux(etat.graine, "auto-secteur", id).choisir(ps.length > 1 ? ps.filter((s) => s !== "boite") : ps); }
+        if (etat.version === 4) { d.phase = "ouverture4"; d.fin = now + DUREES.ouverture4; d.choix = {}; return "encore"; }
         M.genererLocaux(etat);
         if (niveauDe(etat) && niveauDe(etat).reve) localDeReve(etat);
         for (const id of bots(etat)) d.choix[id] = B.choisirLocal(etat, etat.joueurs[id], etat.locaux);
@@ -292,8 +305,19 @@ function etape(etat, now) {
       }
       d.phase = "revelation"; d.fin = now + DUREES.revelation; d.prets = {}; return "encore";
     }
+    case "ouverture4": {
+      if (!(hum.every((id) => d.choix[id]) || expire)) return d.fin;
+      d.perdants = D4.resoudreOuverture(etat, d.choix);
+      if (d.perdants.length) { d.phase = "repli4"; d.fin = now + DUREES.repli4; d.replis = {}; return "encore"; }
+      D4.finirOuverture(etat); d.phase = "revelation"; d.fin = now + DUREES.revelation + 10000; d.prets = {}; return "encore";
+    }
+    case "repli4": {
+      if (!(d.perdants.every((id) => (d.replis || {})[id] || etat.joueurs[id].bot) || expire)) return d.fin;
+      D4.finirOuverture(etat, d.replis || {}); d.phase = "revelation"; d.fin = now + DUREES.revelation + 10000; d.prets = {}; return "encore";
+    }
     case "revelation": {
       if (!(hum.every((id) => d.prets[id]) || expire)) return d.fin;
+      if (etat.version === 4) return debuterAnnee4(etat, now);
       if (etat.version === 3) { D3.init(etat); return debuterAnnee3(etat, now); }
       for (const id of bots(etat)) d.creations[id] = B.creation(etat, etat.joueurs[id]);
       d.phase = "creation"; d.fin = now + DUREES.creation; return "encore";
@@ -310,6 +334,11 @@ function etape(etat, now) {
     }
     case "annee": {
       if (!(hum.every((id) => d.decisions[id] && d.decisions[id].valide) || expire)) return d.fin;
+      if (etat.version === 4) {
+        D4.resoudre(etat, d.decisions);
+        d.phase = "bilan"; d.fin = now + DUREES.bilan; d.prets = {}; d.decisions = {};
+        return "encore";
+      }
       if (etat.version === 3) {
         D3.resoudre(etat, d.decisions);
         d.phase = "bilan"; d.fin = now + DUREES.bilan; d.prets = {}; d.decisions = {};
@@ -331,7 +360,7 @@ function etape(etat, now) {
     case "bilan": {
       if (!(hum.every((id) => d.prets[id]) || expire)) return d.fin;
       if (etat.annee >= etat.duree) { d.phase = "fin"; d.fin = null; d.titres = titres(etat); return null; }
-      return etat.version === 3 ? debuterAnnee3(etat, now) : debuterAnnee(etat, now);
+      return etat.version === 4 ? debuterAnnee4(etat, now) : etat.version === 3 ? debuterAnnee3(etat, now) : debuterAnnee(etat, now);
     }
     case "enchereLocal": {
       const e = d.enchere;
@@ -434,6 +463,13 @@ function debuterAnnee(etat, now) {
   return "encore";
 }
 
+function debuterAnnee4(etat, now) {
+  const d = etat.deroule;
+  D4.debuterAnnee(etat);
+  d.decisions = {};
+  d.phase = "annee"; d.fin = now + (etat.annee === 0 ? DUREES.annee4Premiere : DUREES.annee4);
+  return "encore";
+}
 function debuterAnnee3(etat, now) {
   const d = etat.deroule;
   d.decisions = {};
@@ -500,6 +536,7 @@ function vue(etat, id, now) {
   };
   if (etat.campagne) { const n = niveauDe(etat); v.campagne = { niveau: n.n, titre: n.titre, mission: n.mission, etoiles: CAMP.publicNiveau(n).etoiles, tuto: !!n.tuto, gamme: n.gamme || null, secteurs: n.secteurs, reve: etat.reve ?? null }; }
   if (d.phase === "secteur") v.secteurs = secteursPermis(etat).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min }));
+  if (etat.version === 4 && etat.b4) return vue4(etat, id, v);
   if (["local", "attribution", "enchere", "repli"].includes(d.phase)) {
     v.locaux = etat.locaux.map((l) => ({ id: l.id, case: l.case, pres: l.pres, rue: l.rue, m2: l.m2, passage: l.passage, loyerMois: l.loyerMois, pdp: l.pdp,
       atout: l.atout && M.ATOUTS.find((a) => a.id === l.atout).nom, defaut: l.defaut && M.DEFAUTS.find((x) => x.id === l.defaut).nom,
@@ -592,6 +629,24 @@ function estimations(etat, j) {
   return { gammes: res, charges: etat.version >= 2 ? M.chargesEstimees(etat, j) : null, saison: etat.version >= 2 ? M.saisonDe(D.LIEUX[etat.contexte.lieu]) : 0, serre: etat.version >= 2 ? M.SERRE : 0, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite, clients: s.mensuel ? "abonnés" : "clients/jour", precision: precis ? "précise" : connu ? "affinée" : "approximative" };
 }
 
+function vue4(etat, id, v) {
+  const d = etat.deroule, M4 = require("./beta4/moteur"), j4 = etat.b4.joueurs[etat.b4.ordre.indexOf(id)];
+  v.b4 = true;
+  const pr = D4.vueProfil(etat, id);
+  v.moi.profil = { nom: pr.nom, force: pr.atout, faiblesse: "" };
+  v.contexte.budget = { montant: pr.apport, nom: "Ton apport" };
+  v.moi.valeur = Math.round(M4.valeur(j4));
+  for (const o of v.joueurs) {
+    if (d.phase === "ouverture4") o.pret = !!d.choix[o.id] || o.bot;
+    if (d.phase === "repli4") o.pret = !(d.perdants || []).includes(o.id) || !!(d.replis || {})[o.id] || o.bot;
+  }
+  if (["ouverture4", "repli4", "revelation"].includes(d.phase)) v.ouverture4 = D4.vueOuverture(etat, id);
+  if (d.phase !== "secteur") v.quartier4 = D4.vueQuartier(etat, id);
+  if (d.phase === "annee") { v.annee4 = D4.vueAnnee(etat, id); v.mesDecisions = d.decisions[id] || null; }
+  if (d.phase === "bilan" || d.phase === "fin") { v.bilan4 = D4.vueBilan(etat, id); v.bilan = vueBilan(etat, id); }
+  if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
+  return v;
+}
 function vueBilan(etat, id) {
   const h = etat.historique.at(-1), prec = etat.historique.at(-2);
   if (!h) return null;
@@ -622,7 +677,7 @@ function vueFin(etat, id) {
 function resume(etat, place, now) {
   const v = vue(etat, place, now), m = v.moi || {};
   const attendu = { secteur: !m.secteur, local: v.monChoix === undefined || v.monChoix === null, repli: (v.perdants || []).includes(place) && !m.local,
-    creation: !v.maCreation, annee: !v.mesDecisions, enchere: v.enchere && v.enchere.actifs && v.enchere.actifs.includes(place) }[v.phase] || false;
+    creation: !v.maCreation, annee: !v.mesDecisions, ouverture4: !(etat.deroule.choix || {})[place], repli4: (etat.deroule.perdants || []).includes(place) && !(etat.deroule.replis || {})[place], enchere: v.enchere && v.enchere.actifs && v.enchere.actifs.includes(place) }[v.phase] || false;
   const h = etat.historique.at(-1);
   return { phase: v.phase, annee: v.annee, duree: v.duree, fin: etat.pauseDepuis ? null : v.fin, aJouer: !!attendu, pause: !!etat.pauseDepuis, campagne: etat.campagne || null,
     rang: h ? h.classement.indexOf(place) + 1 : null, nb: Object.keys(etat.joueurs).length,

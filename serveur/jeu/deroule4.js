@@ -1,0 +1,266 @@
+// Bêta 4 dans le jeu en ligne : la trésorerie au cœur.
+// Après le choix du secteur : l'ouverture (profil tiré, emplacement disputé, gamme, surface), puis chaque année
+// « ta boutique » + « le quartier » (affaires, coup en douce), la révélation et le bilan. Moteur : beta4/moteur.js.
+// Dans le moteur les joueurs sont indexés 0..n-1 ; ici on traduit vers les ids de la partie en ligne.
+
+const D = require("./donnees");
+const M4 = require("./beta4/moteur");
+const B4 = require("./beta4/bots");
+const { P } = M4;
+
+const ids = (etat) => Object.keys(etat.joueurs);
+const STRATEGIE = { facile: "normal", normal: "bon", difficile: "expert" };
+const K = { A: "aises", E: "etudiants", F: "familles", T: "touristes" };
+const POS = ["no", "ne", "so", "se"];
+const PROFILS = {
+  heritier: { nom: "L'héritier", atout: "Plus d'apport au départ" },
+  debrouillard: { nom: "Le débrouillard", atout: "Travaux 20 % moins chers" },
+  cuisinier: { nom: "L'ancien cuisinier", atout: "Commence avec la carte au niveau 1" },
+  commercial: { nom: "Le commercial", atout: "Commence avec le marketing au niveau 1" },
+};
+const AFF = {
+  promoteur: { titre: "Le promoteur agrandit l'immeuble", ic: "🏗️" },
+  contrat: { titre: "Un contrat exclusif", ic: "🤝" },
+  article: { titre: "Un article dans le journal", ic: "📰" },
+  chef: { titre: "Un chef cherche du travail", ic: "👨‍🍳" },
+  grossiste: { titre: "Le grossiste casse ses prix", ic: "📦" },
+};
+const FAM = { mkt: "Marketing", salle: "Salle", carte: "Carte" };
+const COUPS = { rumeur: { nom: "Rumeur", cout: 4000, effet: "−10 % de clients cette année pour la cible" }, debaucher: { nom: "Débaucher", cout: 6000, effet: "la cible perd un salarié" } };
+const BATON = { loyer: "Le propriétaire augmente le loyer", salaire: "Les salariés demandent une augmentation", attrait: "Un concurrent s'installe et prend des clients" };
+const AIDE = { subvention: "Subvention de la mairie", bouche: "Bouche-à-oreille", loyer: "Propriétaire compréhensif" };
+
+const idx = (etat, id) => etat.b4.ordre.indexOf(id);
+const jb = (etat, id) => etat.b4.joueurs[idx(etat, id)];
+const refDe = (etat, i) => etat.b4.ordre[i];
+const rngDe = (etat, ...t) => M4.rng(etat.b4.seed + ":" + t.join(":"));
+
+// ---------- création (dès le lancement : le profil et l'apport s'affichent avec les cartes de la partie) ----------
+function init(etat) {
+  const ordre = ids(etat);
+  const e = M4.creerPartie(etat.graine + ":b4", ordre.map((id) => ({ nom: etat.joueurs[id].nom, ref: id })), { annees: etat.duree });
+  e.ordre = ordre;
+  etat.b4 = e;
+  etat.contexte.victoire = "valeur";
+  for (const j of e.joueurs) etat.joueurs[j.ref].treso = j.caisse;
+}
+
+// ---------- ouverture ----------
+const pasDePorte = (l, pct) => Math.round((l.type === "coin" ? 8000 : 4000) * (1 + pct));
+const travauxM2 = (j) => P.TRAVAUX * (M4.PROFILS[j.profil].travaux || 1);
+function nettoyerOuverture(etat, id, x = {}, repli = false) {
+  const e = etat.b4, j = jb(etat, id);
+  const l = e.q.locaux.find((y) => y.id === +x.local);
+  if (!l) throw new Error("Choisis un local.");
+  if (repli && occupes(e).has(l.id)) throw new Error("Ce local est déjà pris.");
+  const gamme = P.GAMMES[x.gamme] ? x.gamme : null;
+  if (!gamme) throw new Error("Choisis ta gamme.");
+  const surface = Math.max(20, Math.min(90, Math.round((+x.surface || 40) / 5) * 5));
+  const emprunt = Math.max(0, Math.min(80000, Math.round((+x.emprunt || 0) / 5000) * 5000));
+  const pct = repli ? 0 : Math.max(0, Math.min(.5, Math.round((+x.pct || 0) * 10) / 10));
+  const reste = j.caisse + emprunt - surface * travauxM2(j) - (pct ? pasDePorte(l, pct) : 0);
+  if (reste < 5000) throw new Error("Pas assez d'argent : réduis la surface ou emprunte.");
+  return { local: l.id, gamme, surface, emprunt, pct };
+}
+function occupes(e) { return new Set(e.joueurs.filter((j) => j.local).flatMap((j) => [j.local.id].concat(j.b2 ? [j.b2.local.id] : []))); }
+// le vœu d'un bot : le meilleur local libre, et l'offre selon l'écart avec le suivant
+function voeuBot(etat, j, strat, h) {
+  const e = etat.b4, libres = e.q.locaux.filter((l) => !occupes(e).has(l.id));
+  const opts = libres.map((l) => ({ l, p: B4.planOuverture(e, j, l, strat, h) })).filter((x) => x.p).sort((a, b) => b.p.sc - a.p.sc);
+  if (!opts.length) return { local: libres[0].id, gamme: "milieu", surface: 30, emprunt: 0, pct: 0 };
+  const ecart = opts[1] ? opts[0].p.sc - opts[1].p.sc : 0;
+  return { local: opts[0].l.id, gamme: opts[0].p.gamme, surface: opts[0].p.surface, emprunt: opts[0].p.emprunt, pct: Math.max(0, Math.min(.5, Math.round(ecart / 40000 * 10) / 10)) };
+}
+function installer(etat, j, v, dispute) {
+  const e = etat.b4, l = e.q.locaux.find((y) => y.id === v.local);
+  if (v.emprunt > 0) { j.caisse += v.emprunt; j.dettes.push({ capital: v.emprunt, reste: v.emprunt }); j.emprunte += v.emprunt; }
+  const pdp = dispute ? pasDePorte(l, v.pct) : 0;
+  M4.ouvrir(e, j, l, v.surface, v.gamme, pdp);
+  j.staff = 0; j.prix = P.GAMMES[v.gamme].ref; j.pdp = pdp; j.dispute = !!dispute;
+}
+// Résout les vœux : renvoie les humains qui doivent se replier
+function resoudreOuverture(etat, choix) {
+  const e = etat.b4, h = rngDe(etat, "ouverture"), strat = STRATEGIE[etat.difficulte] || "bon";
+  const voeux = {};
+  for (const j of e.joueurs) {
+    const o = etat.joueurs[j.ref];
+    voeux[j.id] = o.bot || !choix[j.ref] ? voeuBot(etat, j, o.bot ? strat : "bon", h) : choix[j.ref];
+    if (!o.bot && !choix[j.ref]) (etat.deroule.auto = etat.deroule.auto || []).push(j.ref);
+  }
+  etat.deroule.voeux = Object.fromEntries(Object.entries(voeux).map(([i, v]) => [refDe(etat, +i), v]));
+  const parLocal = {};
+  for (const [i, v] of Object.entries(voeux)) (parLocal[v.local] = parLocal[v.local] || []).push({ i: +i, v });
+  const perdantsHumains = [], perdantsBots = [];
+  etat.deroule.disputes = [];
+  for (const lid of Object.keys(parLocal)) {
+    const vs = parLocal[lid].sort((a, b) => b.v.pct - a.v.pct || h() - .5);
+    const dispute = vs.length > 1;
+    installer(etat, e.joueurs[vs[0].i], vs[0].v, dispute);
+    if (dispute) etat.deroule.disputes.push({ local: +lid, gagnant: refDe(etat, vs[0].i), offres: vs.map((x) => ({ id: refDe(etat, x.i), pct: x.v.pct })) });
+    for (const x of vs.slice(1)) (etat.joueurs[refDe(etat, x.i)].bot ? perdantsBots : perdantsHumains).push(x.i);
+  }
+  etat.deroule.perdantsBots = perdantsBots;
+  return perdantsHumains.map((i) => refDe(etat, i));
+}
+function finirOuverture(etat, replis = {}) {
+  const e = etat.b4, h = rngDe(etat, "repli"), d = etat.deroule;
+  // les humains qui se repliaient : leur choix s'il est encore libre, sinon le meilleur local restant
+  for (const id of d.perdants || []) {
+    const j = jb(etat, id), v0 = d.voeux[id], r = replis[id];
+    let v = r && !occupes(e).has(r.local) ? r : null;
+    if (!v) { const b = voeuBot(etat, j, "bon", h); v = { ...b, gamme: v0.gamme, surface: v0.surface, emprunt: v0.emprunt }; }
+    installer(etat, j, { ...v, pct: 0 }, false);
+  }
+  for (const i of d.perdantsBots || []) { const j = e.joueurs[i]; installer(etat, j, { ...voeuBot(etat, j, STRATEGIE[etat.difficulte] || "bon", h), pct: 0 }, false); }
+  synchroniser(etat);
+}
+
+// ---------- une année ----------
+function debuterAnnee(etat) {
+  const e = etat.b4;
+  M4.debutAnnee(e);
+  // la demande prévue pour chaque prix (les rivaux gardent leurs réglages) : de quoi estimer son année
+  e.prev = e.joueurs.map((j) => {
+    const G = P.GAMMES[j.gamme];
+    return [0, .125, .25, .375, .5, .625, .75, .875, 1].map((t) => { const prix = Math.round((G.bande[0] + (G.bande[1] - G.bande[0]) * t) * 10) / 10; return { prix, demande: Math.round(B4.prevoir(e, j, { staff: 99, prix }).demande * 10) / 10 }; });
+  });
+}
+function nettoyer(etat, id, x = {}) {
+  const e = etat.b4, j = jb(etat, id), G = P.GAMMES[j.gamme];
+  const prix = Math.max(G.bande[0], Math.min(G.bande[1], Math.round((+x.prix || j.prix) * 2) / 2));
+  const staff = Math.max(1, Math.min(30, Math.round(+x.staff || j.staff || 1)));
+  const salaire = ["bien", "normal", "sous"].includes(x.salaire) ? x.salaire : "normal";
+  const amelio = [...new Set((Array.isArray(x.amelio) ? x.amelio : []).filter((f) => FAM[f]))];
+  const agrandir = [0, 10, 20].includes(+x.agrandir) ? +x.agrandir : 0;
+  const emprunt = Math.max(0, Math.min(100000, Math.round((+x.emprunt || 0) / 1000) * 1000));
+  const affaires = {};
+  e.affaires.forEach((a, i) => { const r = x.affaires && x.affaires[i]; if (r === undefined || r === null || r === false) return; affaires[i] = a.type === "grossiste" ? 0 : Math.max(0, Math.min(.5, Math.round(+r * 10) / 10)); });
+  let coup = null;
+  if (e.an >= 2 && x.coup && COUPS[x.coup.type]) { const c = idx(etat, String(x.coup.cible)); if (c >= 0 && c !== j.id) coup = { type: x.coup.type, cible: c }; }
+  let ouvrir2 = null;
+  if (e.an >= P.B2_AN && !j.b2 && x.ouvrir2) { const l = e.q.locaux.find((y) => y.id === +x.ouvrir2.local); if (l && !occupes(e).has(l.id)) ouvrir2 = { local: l.id, surface: Math.max(20, Math.min(60, Math.round((+x.ouvrir2.surface || 30) / 10) * 10)) }; }
+  const renov = e.an >= P.B2_AN && (j.renov || 0) < 2 && !!x.renov;
+  return { staff, prix, salaire, amelio, agrandir, emprunt, affaires, coup, ouvrir2, renov, valide: x.valide !== false };
+}
+const defaut = (j) => ({ staff: Math.max(1, j.staff), prix: j.prix, salaire: j.salaire || "normal", amelio: [], agrandir: 0, emprunt: 0, affaires: {}, coup: null });
+function resoudre(etat, decisionsHumains) {
+  const e = etat.b4, strat = STRATEGIE[etat.difficulte] || "bon";
+  const decs = {};
+  for (const j of e.joueurs) {
+    const o = etat.joueurs[j.ref];
+    if (o.bot) decs[j.id] = B4.decider(e, j, strat, rngDe(etat, "bot", e.an, j.id));
+    else { const d = decisionsHumains[j.ref]; decs[j.id] = d ? { ...d } : defaut(j); }
+    // sans trésorerie, un humain ne peut pas dépenser ce qu'il n'a pas : on complète par un emprunt automatique si la caisse plonge
+  }
+  const avant = e.joueurs.map((j) => ({ caisse: j.caisse, dette: M4.dette(j), staff: j.staff, rang: M4.classement(e).indexOf(j.id), investi: j.investi, surface: M4.surfTot(j), b2: !!j.b2, renov: j.renov || 0 }));
+  const copie = JSON.parse(JSON.stringify(decs));
+  const rapport = M4.resoudre(e, decs);
+  etat.annee += 1;
+  const cl = M4.classement(e);
+  const batons = (e.batons || []).filter((b) => b.an === e.an), aides = (e.aides || []).filter((a) => a.an === e.an);
+  const entree = {
+    annee: etat.annee, b4: true,
+    classement: cl.map((i) => refDe(etat, i)),
+    scores: Object.fromEntries(e.joueurs.map((j) => [j.ref, Math.round(M4.valeur(j))])),
+    bilans: Object.fromEntries(e.joueurs.map((j) => {
+      const x = j.hist.at(-1), a = avant[j.id], dec = copie[j.id];
+      const capital = a.dette + (dec.emprunt || 0) - M4.dette(j);
+      const frais = x.decouvert ? x.decouvert * P.DECOUVERT : 0;
+      const exploitation = x.marge - x.loyer - x.sal - x.interets - x.impot;
+      const achats = Math.round(a.caisse + (dec.emprunt || 0) + exploitation - capital - frais - j.caisse);
+      return [j.ref, { ca: Math.round(x.ventes), resultat: Math.round(x.resultat), treso: Math.round(j.caisse), dette: Math.round(M4.dette(j)), clients: Math.round(x.servi), demande: Math.round(x.demande),
+        note: Math.round(j.rep * 100) / 100, salaries: j.staff, prix: j.prix, valeur: Math.round(M4.valeur(j)), surface: j.surface + (j.b2 ? j.b2.surface : 0), b2: !!j.b2, renov: j.renov || 0,
+        lignes: { debut: Math.round(a.caisse), emprunt: dec.emprunt || 0, achats, marge: Math.round(x.marge), ventes: Math.round(x.ventes), march: Math.round(x.march), loyer: Math.round(x.loyer), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot), capital: Math.round(capital), frais: Math.round(frais) },
+        decision: dec }];
+    })),
+    rapport: {
+      affaires: rapport.affaires.map((r) => ({ type: r.type, k: K[r.k], candidats: r.candidats.map((c) => ({ id: refDe(etat, c.id), r: c.r })), gagnants: r.gagnants.map((g) => refDe(etat, g)) })),
+      coups: rapport.coups.map((c) => ({ type: c.type, cible: refDe(etat, c.cible), de: c.pris ? refDe(etat, c.de) : null, auteurSecret: refDe(etat, c.de) })),
+      b2: (rapport.b2 || []).map((i) => refDe(etat, i)),
+      renov: e.joueurs.filter((j) => (j.renov || 0) > avant[j.id].renov).map((j) => j.ref),
+      batons: batons.map((b) => ({ id: refDe(etat, b.id), type: b.type, niveau: b.niveau })),
+      aides: aides.map((a) => ({ id: refDe(etat, a.id), type: a.t })),
+      evenement: { k: K[e.evts[e.an].k], pct: Math.round(e.evts[e.an].pct * 100) },
+    },
+  };
+  etat.historique.push(entree);
+  synchroniser(etat);
+  return entree;
+}
+// les champs que lisent le profil, les titres, les succès et l'écran de fin
+function synchroniser(etat) {
+  for (const j of etat.b4.joueurs) {
+    const o = etat.joueurs[j.ref];
+    o.treso = j.caisse; o.dette = M4.dette(j); o.pretsAccordes = 0; o.note = j.rep; o.salaries = j.staff; o.gamme = j.gamme; o.prix = j.prix;
+    o.resultats = j.hist.map((x) => x.resultat); o.caCumule = j.hist.reduce((a, x) => a + x.ventes, 0);
+    o.innovations = o.innovations || []; o.faillites = j.hist.filter((x) => x.caisse < -30000).length; // un découvert n'est pas une faillite
+    o.boutiques = j.b2 ? [{ local: { paye: 0 }, b4: true }] : [];
+    o.coupsTentes = j.coups; o.demasque = j.demasque; o.coupsReussis = j.coups - j.demasque;
+    if (j.local) { o.local = o.local || {}; o.local.m2 = j.surface + (j.b2 ? j.b2.surface : 0); }
+  }
+}
+
+// ---------- ce que voit chaque joueur ----------
+function vueQuartier(etat, id) {
+  const e = etat.b4;
+  const qui = {};
+  for (const j of e.joueurs) if (j.local) { qui[j.local.id] = { joueur: j.ref, surface: j.surface }; if (j.b2) qui[j.b2.local.id] = { joueur: j.ref, surface: j.b2.surface, b2: true }; }
+  return {
+    zones: e.q.zones.map((z, i) => ({ pos: POS[i], k: K[z], metro: e.q.metro === i })),
+    locaux: e.q.locaux.map((l) => ({ id: l.id, pos: POS[l.zone], k: K[l.k], type: l.type, metro: l.metro, loyerM2: Math.round(M4.loyerM2(l)), passage: Math.round(M4.passage(l) * 100) / 100, ...(qui[l.id] || {}) })),
+  };
+}
+function vueProfil(etat, id) { const j = jb(etat, id); return { id: j.profil, ...PROFILS[j.profil], apport: M4.PROFILS[j.profil].apport, travauxM2: travauxM2(j) }; }
+const gammesVue = () => Object.fromEntries(Object.entries(P.GAMMES).map(([g, G]) => [g, { bande: G.bande, ref: G.ref, prod: G.prod, m2: G.m2, vise: Object.entries(G.aff).sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => K[x[0]]) }]));
+function vueOuverture(etat, id) {
+  const e = etat.b4, d = etat.deroule, j = jb(etat, id);
+  return { profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(), pasDePorte: { coin: 8000, calme: 4000 },
+    mien: d.phase === "repli4" ? (d.replis || {})[id] || null : (d.choix || {})[id] || null, repli: d.phase === "repli4", perdant: (d.perdants || []).includes(id),
+    voeu: d.voeux ? d.voeux[id] : null, disputes: d.disputes || [] };
+}
+function vueAnnee(etat, id) {
+  const e = etat.b4, j = jb(etat, id), G = P.GAMMES[j.gamme], ev = e.evts[e.an];
+  const c = M4.chargesFixes(j, j.staff, j.salaire);
+  const der = j.hist.at(-1);
+  const libres = e.q.locaux.filter((l) => !occupes(e).has(l.id));
+  const cl = M4.classement(e);
+  return {
+    an: e.an, annees: e.annees, evenement: { k: K[ev.k], pct: Math.round(ev.pct * 100) },
+    caisse: Math.round(j.caisse), charges: { loyer: Math.round(c.loyer), sal: Math.round(c.sal), remb: Math.round(c.remb) }, dispo: Math.round(B4.disponible(j)),
+    salaireBase: P.SALAIRE, salaireMult: (j.h && j.h.salaire) || 1, loyerMult: (j.h && j.h.loyer) || 1, embauche: P.EMBAUCHE, licencie: P.LICENCIE,
+    staff: j.staff, prix: j.prix, salaire: j.salaire || "normal", gamme: j.gamme, bande: G.bande, prod: G.prod, m2: G.m2,
+    surface: j.surface, surfaceTot: j.surface + (j.b2 ? j.b2.surface : 0), capSalle: Math.round(M4.surfTot(j) * G.m2), jours: P.JOURS, march: P.MARCH, impot: P.IMPOT, carte: j.niv.carte,
+    interets: Math.round(j.dettes.reduce((s, x) => s + x.reste * P.TAUX, 0)),
+    prev: e.prev[j.id], rep: Math.round(j.rep * 100) / 100,
+    dernier: der ? { demande: Math.round(der.demande), servi: Math.round(der.servi), cap: Math.round(der.cap), resultat: Math.round(der.resultat), rep: Math.round(der.rep * 100) / 100 } : null,
+    voisins: e.joueurs.filter((x) => x.id !== j.id).map((x) => ({ id: x.ref, prix: x.prix, gamme: x.gamme })),
+    niv: { ...j.niv }, amelios: Object.entries(FAM).map(([f, nom]) => ({ f, nom, niveau: j.niv[f], cout: P.AMELIO[Math.min(3, j.niv[f])] })),
+    agrandirM2: P.AGRANDIR_M2, loyerM2: Math.round(M4.loyerM2(j.local)),
+    palier: e.an >= P.B2_AN, b2: j.b2 ? { k: K[j.b2.local.k], surface: j.b2.surface } : null,
+    b2Libres: libres.map((l) => ({ id: l.id, pos: POS[l.zone], k: K[l.k], type: l.type, metro: l.metro, loyerM2: Math.round(M4.loyerM2(l)) })), b2Fixe: P.B2_FIXE, travauxM2: travauxM2(j),
+    renov: { niveau: j.renov || 0, cout: (j.renov || 0) < 2 ? P.RENOV[j.renov || 0] : null },
+    emprunt: { taux: P.TAUX, duree: P.DUREE },
+    affaires: e.affaires.map((a, i) => { const o = M4.offreAffaire(e, j, a); return { i, type: a.type, k: K[a.k], ...AFF[a.type], prix: o.prix, m2: o.m2 || null, gagnants: M4.GAGNANTS(e, a) }; }),
+    coups: e.an >= 2 ? Object.entries(COUPS).map(([type, x]) => ({ type, ...x })) : [],
+    cibles: e.joueurs.filter((x) => x.id !== j.id).map((x) => ({ id: x.ref, rang: cl.indexOf(x.id) + 1 })),
+    rang: cl.indexOf(j.id) + 1,
+    handicap: j.h ? { baton: j.h.type ? { type: j.h.type, texte: BATON[j.h.type], niveau: j.h.niveau, effet: j.h.type === "loyer" ? Math.round((j.h.loyer - 1) * 100) : j.h.type === "salaire" ? Math.round((j.h.salaire - 1) * 100) : Math.round((1 - j.h.attrait) * 100) } : null,
+      aide: j.h.aide ? { type: j.h.aide, texte: AIDE[j.h.aide] } : null } : null,
+    annonces: (e.batons || []).filter((b) => b.an === e.an).map((b) => ({ id: refDe(etat, b.id), texte: BATON[b.type], baton: true })).concat((e.aides || []).filter((a) => a.an === e.an).map((a) => ({ id: refDe(etat, a.id), texte: AIDE[a.t], aide: true }))),
+  };
+}
+function vueBilan(etat, id) {
+  const h = etat.historique.at(-1);
+  if (!h || !h.b4) return null;
+  const prec = etat.historique.at(-2), b = h.bilans[id], j = jb(etat, id);
+  return {
+    an: h.annee, annees: etat.duree,
+    classement: h.classement.map((k, i) => ({ id: k, nom: etat.joueurs[k].nom, valeur: h.bilans[k].valeur, treso: h.bilans[k].treso, surface: h.bilans[k].surface, b2: h.bilans[k].b2, renov: h.bilans[k].renov, mouvement: prec ? prec.classement.indexOf(k) - i : 0 })),
+    moi: { ...b.lignes, fin: b.treso, resultat: b.resultat, clients: b.clients, demande: b.demande, note: b.note, valeur: b.valeur },
+    valeur: { caisse: b.treso, investi: Math.round(j.investi * P.INVEST_VALEUR), dettes: b.dette, resultat: Math.round(Math.max(0, b.resultat) * P.RESULTAT_VALEUR) },
+    rapport: { ...h.rapport, coups: h.rapport.coups.map((c) => ({ type: c.type, cible: c.cible, de: c.de || (c.auteurSecret === id ? id : null), pris: !!c.de, nom: COUPS[c.type].nom })) },
+    affairesTitres: AFF, batonsTextes: BATON, aidesTextes: AIDE,
+    quartier: vueQuartier(etat, id),
+  };
+}
+module.exports = { init, nettoyerOuverture, resoudreOuverture, finirOuverture, debuterAnnee, nettoyer, resoudre, synchroniser, vueOuverture, vueAnnee, vueBilan, vueQuartier, vueProfil, PROFILS };
