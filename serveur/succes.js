@@ -19,12 +19,13 @@ const SUCCES = [
   { id: "habitue2", famille: "debut", nom: "Pilier du quartier", palier: 2, desc: "Terminer 50 parties", cible: 50, valeur: (c) => c.r.length },
   { id: "habitue3", famille: "debut", nom: "Légende du quartier", palier: 3, desc: "Terminer 100 parties", cible: 100, valeur: (c) => c.r.length },
 
-  { id: "millionnaire", famille: "gestion", nom: "Millionnaire", desc: "Finir une partie avec 1 million € de trésorerie nette", cible: 1, valeur: (c) => nb(c.r, (x) => x.tresoNette >= 1e6) },
+  { id: "millionnaire", famille: "gestion", nom: "Grosse boîte", desc: "Finir une partie avec une boîte qui vaut 200 000 €", cible: 1, valeur: (c) => nb(c.r, (x) => x.valeur >= 200000 || x.tresoNette >= 1e6) },
   { id: "zerodette", famille: "gestion", nom: "Zéro dette", desc: "Gagner une partie sans aucune dette à la fin", cible: 1, valeur: (c) => nb(c.r, (x) => x.rang === 1 && x.dette === 0) },
   { id: "clientroi", famille: "gestion", nom: "Client roi", desc: "Finir une partie avec une note des clients de 4,5 ou plus", cible: 1, valeur: (c) => nb(c.r, (x) => x.note >= 4.5) },
-  { id: "priseur", famille: "gestion", nom: "Commissaire-priseur", desc: "Remporter 5 enchères disputées", cible: 5, valeur: (c) => somme(c.r, (x) => x.encheres) },
+  { id: "priseur", famille: "gestion", nom: "Homme d'affaires", desc: "Remporter 5 affaires du quartier", cible: 5, valeur: (c) => somme(c.r, (x) => (x.affaires || 0) + (x.encheres || 0)) },
   { id: "phenix", famille: "gestion", nom: "Phénix", desc: "Faire faillite et finir quand même sur le podium", cible: 1, valeur: (c) => nb(c.r, (x) => x.faillites > 0 && x.rang <= 3 && x.nb >= 3) },
-  { id: "visionnaire", famille: "gestion", nom: "Visionnaire", desc: "Réussir 3 innovations dans la même partie", cible: 1, valeur: (c) => nb(c.r, (x) => x.innovations >= 3) },
+  { id: "visionnaire", famille: "gestion", nom: "Visionnaire", desc: "Finir une partie avec le marketing, la salle et la carte au niveau 2", cible: 1, valeur: (c) => nb(c.r, (x) => x.amelio2 || x.innovations >= 3) },
+  { id: "empire", famille: "gestion", nom: "Deux adresses", desc: "Ouvrir une 2e boutique et gagner la partie", cible: 1, valeur: (c) => nb(c.r, (x) => x.b2 && x.rang === 1) },
 
   { id: "pasvu", famille: "coups", nom: "Pas vu, pas pris", desc: "Réussir 3 coups en douce sans te faire prendre", cible: 3, valeur: (c) => somme(c.r, (x) => x.coupsReussis) },
   { id: "incorruptible", famille: "coups", nom: "Incorruptible", desc: "Gagner une partie avec coups bas sans en faire un seul", cible: 1, valeur: (c) => nb(c.r, (x) => x.coups && x.rang === 1 && x.coupsTentes === 0) },

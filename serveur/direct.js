@@ -94,7 +94,11 @@ async function resumer(P) {
       duree: P.etat.duree, classe: !!P.etat.classe, tresoNette: Math.round(M.tresoNette(j)),
       // pour les succès
       note: j.note, dette: Math.round(j.dette), faillites: j.faillites, encheres: j.encheres || 0, coups: !!P.etat.options.coups,
-      coupsReussis: j.coupsReussis || 0, coupsTentes: j.coupsTentes || 0, innovations: (j.innovations || []).filter((i) => i.reussie).length, elo: P.etat.elo && P.etat.elo[place] ? P.etat.elo[place].delta : null,
+      coupsReussis: j.coupsReussis || 0, coupsTentes: j.coupsTentes || 0, innovations: (j.innovations || []).filter((i) => i.reussie).length,
+      // bêta 4 : valeur de la boîte, affaires gagnées, améliorations
+      ...(P.etat.b4 ? (() => { const e4 = P.etat.b4, j4 = e4.joueurs[e4.ordre.indexOf(place)]; const M4 = require("./jeu/beta4/moteur");
+        return j4 ? { valeur: Math.round(M4.valeur(j4)), affaires: P.etat.historique.reduce((s, x) => s + ((x.rapport && x.rapport.affaires) || []).filter((a) => (a.gagnants || []).includes(place)).length, 0),
+          amelio2: Object.values(j4.niv).every((v) => v >= 2), b2: !!j4.b2 } : {}; })() : {}), elo: P.etat.elo && P.etat.elo[place] ? P.etat.elo[place].delta : null,
       forfait: P.etat.deroule.arretee && P.etat.deroule.arretee.par === place ? true : undefined };
     await q("update participants set resume = $3 where partie_id = $1 and joueur_id = $2", [P.id, joueurId, r]);
   }

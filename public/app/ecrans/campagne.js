@@ -117,9 +117,9 @@ function FicheNiveau({ n, d, fermer }) {
       <p class="feuille-sous" style="margin:0 0 12px">${x.histoire}</p>
       <div class="tuiles-niv">
         <div><small>SECTEUR</small>${secteurs.length === 1 ? html`<span class="secteur-niv"><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><rect x="-11" y="-11" width="22" height="22" rx="6" fill=${murDe(secteurs[0])} /><${Glyphe} s=${secteurs[0]} e=${.5} /></svg><b>${NOMS_SECTEURS[secteurs[0]] || secteurs[0]}</b></span>`
-          : html`<b>Au choix</b><span>${secteurs.length ? secteurs.length + " possibles" : "tous les secteurs"}</span>`}${x.gamme ? html`<span>gamme ${x.gamme} imposée</span>` : null}</div>
+          : html`<b>Au choix</b><span>${secteurs.length ? secteurs.length + " possibles" : "tous les secteurs"}</span>`}${x.gamme ? html`<span>gamme ${{ entree: "petit prix", milieu: "classique", premium: "chic" }[x.gamme] || x.gamme} imposée</span>` : null}</div>
         <div><small>DURÉE</small><b>${x.duree} années</b><span>${x.nbBots} ${x.nbBots > 1 ? "rivaux" : "rival"} · ${(DIFF[x.difficulte] || "").split(" ")[1]}</span></div>
-        <div><small>DÉPART</small><b>${kE(x.budget)}</b><span>${x.banque === "genereuse" ? "banque généreuse" : x.banque === "frileuse" ? "banque frileuse" : "banque classique"}</span></div>
+        <div><small>DÉPART</small><b>${kE(x.budget)}</b><span>ton apport</span></div>
       </div>
       ${x.coups && html`<div class="alerte-niv">Coups bas autorisés dans ce niveau.</div>`}
       <div class="etoiles-niv"><div class="etiq">TA MISSION · ${faites.filter(Boolean).length} / 3 ★</div>
