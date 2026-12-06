@@ -26,7 +26,7 @@ const AFF = {
   grossiste: { titre: "Le grossiste casse ses prix", ic: "📦" },
 };
 const FAM = { mkt: "Marketing", salle: "Salle", carte: "Carte" };
-const COUPS = { rumeur: { nom: "Rumeur", cout: 4000, effet: "−10 % de clients cette année pour la cible" }, debaucher: { nom: "Débaucher", cout: 6000, effet: "la cible perd un salarié" } };
+const COUPS = { rumeur: { nom: "Rumeur", cout: 4000, effet: "−10 % de clients cette année pour la cible" }, debaucher: { nom: "Débauchage", cout: 8000, effet: "la cible perd un salarié" } };
 const BATON = { loyer: "Le propriétaire augmente le loyer", salaire: "Les salariés demandent une augmentation", attrait: "Un concurrent s'installe et prend des clients" };
 const AIDE = { subvention: "Subvention de la mairie", bouche: "Bouche-à-oreille", loyer: "Propriétaire compréhensif" };
 
@@ -178,7 +178,7 @@ function resoudre(etat, decisionsHumains) {
     else { const d = decisionsHumains[j.ref]; decs[j.id] = d ? { ...d } : defaut(j); }
     // sans trésorerie, un humain ne peut pas dépenser ce qu'il n'a pas : on complète par un emprunt automatique si la caisse plonge
   }
-  const avant = e.joueurs.map((j) => ({ caisse: j.caisse, dette: M4.dette(j), staff: j.staff, rang: M4.classement(e).indexOf(j.id), investi: j.investi, surface: M4.surfTot(j), b2: !!j.b2, renov: j.renov || 0 }));
+  const avant = e.joueurs.map((j) => ({ caisse: j.caisse, dette: M4.dette(j), staff: j.staff, rang: M4.classement(e).indexOf(j.id), rep: j.rep, investi: j.investi, surface: M4.surfTot(j), b2: !!j.b2, renov: j.renov || 0 }));
   const copie = JSON.parse(JSON.stringify(decs));
   const rapport = M4.resoudre(e, decs);
   etat.annee += 1;
@@ -195,15 +195,27 @@ function resoudre(etat, decisionsHumains) {
       const exploitation = x.marge - x.loyer - x.sal - x.interets - x.impot;
       const avance = x.an === 1 ? Math.round(x.loyerAvance || 0) : 0;
       const achats = Math.round(a.caisse + (dec.emprunt || 0) + exploitation - capital - frais + avance - j.caisse);
-      return [j.ref, { ca: Math.round(x.ventes), resultat: Math.round(x.resultat), treso: Math.round(j.caisse), dette: Math.round(M4.dette(j)), clients: Math.round(x.servi), demande: Math.round(x.demande),
+      // trois paquets pour le bilan : ce qui est rentré, faire tourner la boutique, investir et rembourser (le compte tombe juste)
+      const f = x.fl, emp = dec.emprunt || 0;
+      const rentre = x.ventes + emp + f.dommagesRecus;
+      let tourner = x.march + (x.loyer - (x.loyerAvance || 0)) + x.sal + x.interets + x.impot + frais + f.embauche + f.affaires + f.coups + f.dommagesPayes + f.imprevu;
+      const investir = f.invest + x.capital;
+      tourner += a.caisse + rentre - tourner - investir - j.caisse; // le reste éventuel (arrondis) va dans le fonctionnement
+      const flux = { debut: Math.round(a.caisse), fin: Math.round(j.caisse), emprunt: emp,
+        rentre: Math.round(rentre), tourner: Math.round(tourner), investir: Math.round(investir),
+        detail: { ventes: Math.round(x.ventes), dommagesRecus: Math.round(f.dommagesRecus), march: Math.round(x.march), loyer: Math.round(x.loyer - (x.loyerAvance || 0)), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot),
+          frais: Math.round(frais), embauche: Math.round(f.embauche), affaires: Math.round(f.affaires), coups: Math.round(f.coups), dommagesPayes: Math.round(f.dommagesPayes), imprevu: Math.round(f.imprevu), invest: Math.round(f.invest), capital: Math.round(x.capital) } };
+      const clients = { demande: Math.round(x.demande), servi: Math.round(x.servi), capSalle: Math.round(x.capSalle), capEquipe: Math.round(x.capEquipe), limite: x.limite, debauche: f.debauche, repAvant: Math.round(a.rep * 10) / 10, rep: Math.round(j.rep * 10) / 10 };
+      return [j.ref, { flux, cl: clients, ca: Math.round(x.ventes), resultat: Math.round(x.resultat), treso: Math.round(j.caisse), dette: Math.round(M4.dette(j)), clients: Math.round(x.servi), demande: Math.round(x.demande),
         note: Math.round(j.rep * 100) / 100, salaries: j.staff, prix: j.prix, valeur: Math.round(M4.valeur(j)), surface: j.surface + (j.b2 ? j.b2.surface : 0), b2: !!j.b2, renov: j.renov || 0,
         lignes: { avance, debut: Math.round(a.caisse), emprunt: dec.emprunt || 0, achats, marge: Math.round(x.marge), ventes: Math.round(x.ventes), march: Math.round(x.march), loyer: Math.round(x.loyer), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot), capital: Math.round(capital), frais: Math.round(frais) },
         decision: dec }];
     })),
     rapport: {
       affaires: rapport.affaires.map((r) => ({ type: r.type, k: K[r.k], candidats: r.candidats.map((c) => ({ id: refDe(etat, c.id), r: c.r })), gagnants: r.gagnants.map((g) => refDe(etat, g)) })),
-      coups: rapport.coups.map((c) => ({ type: c.type, cible: refDe(etat, c.cible), de: c.pris ? refDe(etat, c.de) : null, auteurSecret: refDe(etat, c.de) })),
+      coups: rapport.coups.map((c) => ({ type: c.type, cible: refDe(etat, c.cible), de: c.pris ? refDe(etat, c.de) : null, auteurSecret: refDe(etat, c.de), dommages: c.dommages || 0 })),
       b2: (rapport.b2 || []).map((i) => refDe(etat, i)),
+      b2Infos: (rapport.b2 || []).map((i) => { const l = e.joueurs[i].b2.local; return { id: refDe(etat, i), k: K[l.k], type: l.type }; }),
       renov: e.joueurs.filter((j) => (j.renov || 0) > avant[j.id].renov).map((j) => j.ref),
       batons: batons.map((b) => ({ id: refDe(etat, b.id), type: b.type, niveau: b.niveau })),
       aides: aides.map((a) => ({ id: refDe(etat, a.id), type: a.t })),
@@ -285,6 +297,7 @@ function vueAnnee(etat, id) {
     handicap: j.h ? { baton: j.h.type ? { type: j.h.type, texte: BATON[j.h.type], niveau: j.h.niveau, effet: j.h.type === "loyer" ? Math.round((j.h.loyer - 1) * 100) : j.h.type === "salaire" ? Math.round((j.h.salaire - 1) * 100) : Math.round((1 - j.h.attrait) * 100) } : null,
       aide: j.h.aide ? { type: j.h.aide, texte: AIDE[j.h.aide] } : null } : null,
     imprevu: e.imprevuAnnonce ? { ic: e.imprevuAnnonce.ic, nom: e.imprevuAnnonce.nom, texte: e.imprevuAnnonce.texte } : null, embauche: (j.h && j.h.embauche) || P.EMBAUCHE,
+    nouveaux: (() => { const h = etat.historique.at(-1); return h && h.b4 && h.rapport.b2Infos ? h.rapport.b2Infos.filter((x) => x.id !== id) : []; })(),
     annonces: (e.batons || []).filter((b) => b.an === e.an).map((b) => ({ id: refDe(etat, b.id), texte: BATON[b.type], baton: true })).concat((e.aides || []).filter((a) => a.an === e.an).map((a) => ({ id: refDe(etat, a.id), texte: AIDE[a.t], aide: true }))),
   };
 }
@@ -297,7 +310,8 @@ function vueBilan(etat, id) {
     classement: h.classement.map((k, i) => ({ id: k, nom: etat.joueurs[k].nom, valeur: h.bilans[k].valeur, treso: h.bilans[k].treso, surface: h.bilans[k].surface, b2: h.bilans[k].b2, renov: h.bilans[k].renov, mouvement: prec ? prec.classement.indexOf(k) - i : 0 })),
     moi: { ...b.lignes, fin: b.treso, resultat: b.resultat, clients: b.clients, demande: b.demande, note: b.note, valeur: b.valeur },
     valeur: { caisse: b.treso, investi: Math.round(j.investi * P.INVEST_VALEUR), dettes: b.dette, resultat: Math.round(Math.max(0, b.resultat) * P.RESULTAT_VALEUR) },
-    rapport: { ...h.rapport, coups: h.rapport.coups.map((c) => ({ type: c.type, cible: c.cible, de: c.de || (c.auteurSecret === id ? id : null), pris: !!c.de, nom: COUPS[c.type].nom })) },
+    flux: b.flux || null, cl: b.cl || null,
+    rapport: { ...h.rapport, coups: h.rapport.coups.map((c) => ({ type: c.type, cible: c.cible, de: c.de || (c.auteurSecret === id ? id : null), pris: !!c.de, nom: COUPS[c.type].nom, dommages: c.dommages || 0 })) },
     affairesTitres: AFF, batonsTextes: BATON, aidesTextes: AIDE,
     quartier: vueQuartier(etat, id),
   };

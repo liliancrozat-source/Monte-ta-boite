@@ -105,8 +105,10 @@ function decider(e, j, strat, h) {
   // coups
   const cl = M.classement(e), leader = e.joueurs[cl[0] === j.id ? cl[1] : cl[0]];
   if (e.an >= 2 && (strat === "agressif" || (strat !== "prudent" && M.valeur(leader) > M.valeur(j) * 1.15))) {
-    d.coup = (strat === "agressif" || h() < .5) ? { type: leader.staff > 3 ? "debaucher" : "rumeur", cible: leader.id } : null;
-    if (d.coup) dispo -= d.coup.type === "rumeur" ? 4000 : 6000;
+    // débaucher fait mal à une boutique pleine, la rumeur à une boutique qui a de la place
+    const der = leader.hist.at(-1), plein = der && der.servi >= der.demande * .95;
+    d.coup = (strat === "agressif" || h() < .5) ? { type: plein && leader.staff > 2 ? "debaucher" : "rumeur", cible: leader.id } : null;
+    if (d.coup) dispo -= M.COUPS[d.coup.type] * 1.6; // en comptant le risque de payer des dommages
   }
   // choix : par rentabilité, dans la limite de la trésorerie (+ emprunt si très rentable)
   opts.sort((a, b) => (b.v - b.c) / Math.max(1, b.c) - (a.v - a.c) / Math.max(1, a.c));

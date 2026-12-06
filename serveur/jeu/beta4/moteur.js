@@ -15,7 +15,7 @@ const P = {
   ELAST: 2.0, ZONE_CHEZ: 1.4, ZONE_AILLEURS: .8, COIN: 1.2, CALME: .9, METRO: 1.3,
   LOYER_COIN: 400, LOYER_CALME: 200, LOYER_METRO: 1.15, TRAVAUX: 500, AGRANDIR_M2: 700,
   M2_CLIENT: 1.4, PROD: 15, SALAIRE: 6500, EMBAUCHE: 3000, LICENCIE: 3000, MARCH: .40,
-  AMELIO: [15000, 22000, 33000, 50000], AMELIO_PAR_AN: 1, TAUX: .07, DUREE: 5, DECOUVERT: .12,
+  AMELIO: [15000, 22000, 33000, 50000], AMELIO_PAR_AN: 1, DOMMAGES: 2, REP_BIEN: .7, TAUX: .07, DUREE: 5, DECOUVERT: .12,
   INVEST_VALEUR: .5, RESULTAT_VALEUR: 1.5, IMPOT: .25,
 };
 const KS = ["A", "E", "F", "T"];
@@ -54,6 +54,8 @@ function tendance(e, z, an) {
 }
 
 // ---------- L'imprévu : son effet dépend de ce que chacun a préparé ----------
+// coups en douce : leur prix (démasqué, on en verse P.DOMMAGES fois le prix à sa victime)
+const COUPS = { rumeur: 4000, debaucher: 8000 };
 const IMPREVUS = {
   // annoncés au début de l'année, avant les choix : il faut s'adapter
   taxe: { avant: true, ic: "🧾", nom: "Nouvelle taxe locale", texte: "Tout le monde paie 8 000 € tout de suite, avant de faire ses choix." },
@@ -165,9 +167,10 @@ function resultatAn(e, j, d, dem, mods = {}) {
   const impot = Math.max(0, avantImpot) * P.IMPOT;
   const resultat = avantImpot - impot;
   const ratio = dem > 0 ? cap / dem : 1;
-  let cible = 3 + .35 * j.niv.salle + (d.salaire === "bien" ? .4 : d.salaire === "sous" ? -.5 : 0) + (ratio >= 1 ? .3 : -1.6 * (1 - ratio)) + (j.chef ? .5 : 0);
+  let cible = 3 + .35 * j.niv.salle + (d.salaire === "bien" ? P.REP_BIEN : d.salaire === "sous" ? -.5 : 0) + (ratio >= 1 ? .3 : -1.6 * (1 - ratio)) + (j.chef ? .5 : 0);
   const rep = clamp(j.rep * .6 + cible * .4, 1, 5);
-  return { cap, servi, ventes, march, marge, ...ch, interets, impot, resultat, rep, ratio };
+  const capSalle = surfTot(j, d.surface) * P.GAMMES[j.gamme].m2, capEquipe = d.staff * P.GAMMES[j.gamme].prod;
+  return { cap, servi, ventes, march, marge, ...ch, interets, impot, resultat, rep, ratio, capSalle, capEquipe, limite: capEquipe < capSalle ? "equipe" : "salle" };
 }
 
 // ---------- Affaires ----------
@@ -188,7 +191,7 @@ function offreAffaire(e, j, a) {
     case "article": return { prix: Math.round(vref * .03 / 500) * 500 };
   }
 }
-const GAGNANTS = (e, a) => (a.type === "promoteur" ? (e.joueurs.length >= 4 ? 2 : 1) : 1);
+const GAGNANTS = (e, a) => (a.type === "promoteur" ? (e.joueurs.length >= 5 ? 2 : 1) : 1);
 
 // ---------- Une année ----------
 // decs[id] = { staff, prix, salaire, amelio:[fam], agrandir:m2, emprunt, affaires:{idx: pct|null|'oui'}, coup:{type,cible} }
@@ -238,17 +241,18 @@ function resoudre(e, decs) {
   const an = e.an, h = rng(e.seed + ":resolution:" + e.an), J = e.joueurs, rapport = { an, affaires: [], coups: [] };
   const rang = classement(e); // pour les égalités
   const mods = {}; J.forEach((j) => (mods[j.id] = {}));
+  const fl = {}; J.forEach((j) => (fl[j.id] = { invest: 0, affaires: 0, coups: 0, dommagesRecus: 0, dommagesPayes: 0, embauche: 0, imprevu: 0, debauche: 0 }));
   // 1. boutique : équipe, salaires, améliorations, agrandissement direct, emprunt
   for (const j of J) {
     const d = decs[j.id];
     const remise = an >= 2 && rang.indexOf(j.id) >= J.length - 2 ? 1 - P.RATTRAPAGE : 1;
     d.prix = clamp(d.prix, ...P.GAMMES[j.gamme].bande); d.salaire = d.salaire || "normal";
     const delta = d.staff - j.staff;
-    if (j.staff > 0) j.caisse -= delta > 0 ? delta * ((j.h && j.h.embauche) || P.EMBAUCHE) : -delta * P.LICENCIE; // l'équipe de départ s'embauche sans frais
+    if (j.staff > 0) { const c = delta > 0 ? delta * ((j.h && j.h.embauche) || P.EMBAUCHE) : -delta * P.LICENCIE; j.caisse -= c; fl[j.id].embauche += c; } // l'équipe de départ s'embauche sans frais
     if (d.emprunt > 0) { j.caisse += d.emprunt; j.dettes.push({ capital: d.emprunt, reste: d.emprunt }); j.emprunte += d.emprunt; }
-    for (const f of (d.amelio || []).slice(0, P.AMELIO_PAR_AN)) { const c = P.AMELIO[Math.min(3, j.niv[f])] * remise; j.caisse -= c; j.investi += c; j.niv[f]++; }
-    if (d.renov && e.an >= P.B2_AN && (j.renov || 0) < 2) { const c = P.RENOV[j.renov || 0] * remise; j.caisse -= c; j.investi += c; j.renov = (j.renov || 0) + 1; }
-    if (d.agrandir) { const c = d.agrandir * P.AGRANDIR_M2; j.caisse -= c; j.investi += c; j.surface += d.agrandir; }
+    for (const f of (d.amelio || []).slice(0, P.AMELIO_PAR_AN)) { const c = P.AMELIO[Math.min(3, j.niv[f])] * remise; j.caisse -= c; j.investi += c; fl[j.id].invest += c; j.niv[f]++; }
+    if (d.renov && e.an >= P.B2_AN && (j.renov || 0) < 2) { const c = P.RENOV[j.renov || 0] * remise; j.caisse -= c; j.investi += c; fl[j.id].invest += c; j.renov = (j.renov || 0) + 1; }
+    if (d.agrandir) { const c = d.agrandir * P.AGRANDIR_M2; j.caisse -= c; j.investi += c; fl[j.id].invest += c; j.surface += d.agrandir; }
     j.staff = d.staff; j.prix = d.prix; j.salaire = d.salaire;
   }
   // 1b. deuxième boutique (dès l'année B2_AN) ; collision : le moins bien classé passe d'abord
@@ -259,7 +263,7 @@ function resoudre(e, decs) {
     const l = e.q.locaux.find((x) => x.id === o.local);
     if (!l || occupes().has(l.id)) { rapport.b2rate = (rapport.b2rate || 0) + 1; continue; }
     const c = (o.surface * P.TRAVAUX * (PROFILS[j.profil].travaux || 1) + P.B2_FIXE) * (an >= 2 && rang.indexOf(j.id) >= J.length - 2 ? 1 - P.RATTRAPAGE : 1);
-    j.caisse -= c; j.investi += c; j.b2 = { local: l, surface: o.surface }; rapport.b2 = (rapport.b2 || []).concat([id]);
+    j.caisse -= c; j.investi += c; fl[j.id].invest += c; j.b2 = { local: l, surface: o.surface }; rapport.b2 = (rapport.b2 || []).concat([id]);
   }
   // 2. affaires
   e.affaires.forEach((a, idx) => {
@@ -267,13 +271,14 @@ function resoudre(e, decs) {
     const R = { type: a.type, k: a.k, candidats: offres.map((x) => ({ id: x.j.id, r: x.r })), gagnants: [] };
     if (a.type === "grossiste") {
       const n = offres.length;
-      for (const x of offres) { x.j.caisse -= 4000; mods[x.j.id].grossiste = n === 1 ? .3 : n === 2 ? .1 : 0; R.gagnants.push(x.j.id); }
+      for (const x of offres) { x.j.caisse -= 4000; fl[x.j.id].affaires += 4000; mods[x.j.id].grossiste = n === 1 ? .3 : n === 2 ? .1 : 0; R.gagnants.push(x.j.id); }
     } else {
       offres.sort((x, y) => y.r - x.r || rang.indexOf(y.j.id) - rang.indexOf(x.j.id));
       const nG = GAGNANTS(e, a);
       for (const x of offres.slice(0, nG)) {
         const cout = x.o.prix * (1 + x.r);
         R.gagnants.push(x.j.id);
+        if (a.type === "promoteur") fl[x.j.id].invest += cout; else fl[x.j.id].affaires += cout;
         if (a.type === "promoteur") { x.j.caisse -= cout; x.j.investi += cout; x.j.surface += x.o.m2; x.j.vitrines = (x.j.vitrines || 0) + 1; }
         else if (a.type === "chef") { x.j.caisse -= cout; x.j.chef = true; }
         else if (a.type === "contrat") { x.j.caisse -= cout; x.j.contrats.push({ k: a.k, fin: an + 2 }); }
@@ -287,11 +292,14 @@ function resoudre(e, decs) {
     const c = decs[j.id].coup; if (!c) continue;
     const t = J[c.cible]; if (!t || t === j) continue;
     j.coups++;
-    const pris = h() < 1 / 3;
-    if (c.type === "rumeur") { j.caisse -= 4000; mods[t.id].rumeur = true; }
-    if (c.type === "debaucher") { j.caisse -= 6000; if (t.staff > 1) { t.staff--; } }
-    if (pris) { j.demasque++; j.rep = clamp(j.rep - .3, 1, 5); }
-    rapport.coups.push({ de: j.id, cible: t.id, type: c.type, pris });
+    const pris = h() < 1 / 3, cout = COUPS[c.type];
+    j.caisse -= cout; fl[j.id].coups += cout;
+    if (c.type === "rumeur") mods[t.id].rumeur = true;
+    if (c.type === "debaucher" && t.staff > 1) { t.staff--; fl[t.id].debauche++; }
+    // démasqué : il verse le double du prix du coup à sa victime, et sa réputation en prend un coup
+    const dommages = pris ? P.DOMMAGES * cout : 0;
+    if (pris) { j.demasque++; j.rep = clamp(j.rep - .3, 1, 5); j.caisse -= dommages; t.caisse += dommages; fl[j.id].dommagesPayes += dommages; fl[t.id].dommagesRecus += dommages; }
+    rapport.coups.push({ de: j.id, cible: t.id, type: c.type, pris, dommages });
   }
   // 3b. l'imprévu de la partie (une seule fois)
   if (e.imprevuAnnonce) rapport.imprevu = e.imprevuAnnonce;
@@ -299,8 +307,8 @@ function resoudre(e, decs) {
     const t = e.imprevu.type, eff = {};
     for (const j of J) {
       const m = mods[j.id];
-      if (t === "hygiene") { if (!j.niv.salle) { j.caisse -= 6000; j.rep = clamp(j.rep - .3, 1, 5); eff[j.id] = -6000; } else eff[j.id] = 0; }
-      if (t === "panne") { const c = Math.round(surfTot(j) / (1 + .15 * (j.renov || 0)) * 150); j.caisse -= c; eff[j.id] = -c; }
+      if (t === "hygiene") { if (!j.niv.salle) { j.caisse -= 6000; fl[j.id].imprevu += 6000; j.rep = clamp(j.rep - .3, 1, 5); eff[j.id] = -6000; } else eff[j.id] = 0; }
+      if (t === "panne") { const c = Math.round(surfTot(j) / (1 + .15 * (j.renov || 0)) * 150); j.caisse -= c; fl[j.id].imprevu += c; eff[j.id] = -c; }
       if (t === "critique") { m.imprevu = j.rep >= 3.4 ? 1.15 : j.rep < 3 ? .9 : 1; eff[j.id] = Math.round((m.imprevu - 1) * 100); }
       if (t === "greve") { m.marchPlus = 1.1; m.grossiste = 0; eff[j.id] = -10; }
       if (t === "froid") { m.imprevu = j.gamme === "entree" ? 1 : .85; eff[j.id] = Math.round((m.imprevu - 1) * 100); }
@@ -324,7 +332,7 @@ function resoudre(e, decs) {
     let decouvert = 0;
     if (j.caisse < 0) { decouvert = -j.caisse; j.caisse -= decouvert * P.DECOUVERT; j.decouvert++; }
     j.rep = r.rep;
-    j.hist.push({ an, loyerAvance: r.loyerAvance || 0, ...r, demande: dem[j.id], caisse: j.caisse, dette: dette(j), valeur: 0, decouvert, prix: j.prix, staff: j.staff, surface: j.surface });
+    j.hist.push({ an, loyerAvance: r.loyerAvance || 0, ...r, fl: fl[j.id], capital, demande: dem[j.id], caisse: j.caisse, dette: dette(j), valeur: 0, decouvert, prix: j.prix, staff: j.staff, surface: j.surface });
     j.hist.at(-1).valeur = valeur(j);
   }
   e.log.push(rapport);
@@ -341,4 +349,4 @@ function ouvrir(e, j, local, surface, gamme, pasDePorte = 0) {
   const tr = surface * P.TRAVAUX * (PROFILS[j.profil].travaux || 1);
   j.caisse -= tr + pasDePorte; j.investi += tr;
 }
-module.exports = { IMPREVUS, CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS };
+module.exports = { COUPS, IMPREVUS, CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS };

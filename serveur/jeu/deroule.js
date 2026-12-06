@@ -26,6 +26,7 @@ const refuser = (msg) => { throw new ErreurAction(msg); };
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 
 const ids = (etat) => Object.keys(etat.joueurs);
+const SANS_CHRONO_SOLO = new Set(["secteur", "local", "repli", "ouverture4", "offre4", "repli4", "revelation", "creation", "annee", "bilan"]);
 const humains = (etat) => ids(etat).filter((id) => !etat.joueurs[id].bot);
 const bots = (etat) => ids(etat).filter((id) => etat.joueurs[id].bot);
 
@@ -238,6 +239,8 @@ function avancer(etat, now) {
 
 function etape(etat, now) {
   const d = etat.deroule, tous = ids(etat), hum = humains(etat);
+  // seul humain (solo, campagne) : pas de chrono sur les phases où on attend sa décision, il prend son temps
+  if (etat.version >= 3 && hum.length === 1 && SANS_CHRONO_SOLO.has(d.phase) && d.fin) d.fin = null;
   const expire = d.fin && now >= d.fin;
   switch (d.phase) {
     case "secteur": {
