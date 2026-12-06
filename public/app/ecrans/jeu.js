@@ -117,16 +117,16 @@ export function Jeu({ code, partie, joueur }) {
 
 // ---------------- Tutoriel du niveau 1 de campagne : une bulle par étape, une seule fois ----------------
 const TUTO = {
-  secteur: ["Bienvenue dans le Marais", "Voici les cartes de ta partie : le quartier, sa règle, le climat, ton profil et ton budget. Ici ton commerce est imposé : un bar. Le but : que ta boîte vaille le plus cher à la fin (ta trésorerie, moins tes dettes, plus 2 fois ton dernier résultat, plus ce que tu as investi)."],
-  local: ["Choisis ton local", "Chaque îlot du plan a sa clientèle : aisés autour du square, étudiants près du métro, familles et touristes ailleurs. Dans ta zone, tu attires 30 % de plus cette clientèle. Le pas-de-porte se paie une fois, le loyer chaque mois."],
-  enchere: ["Une enchère", "Quelqu'un veut le même local. Monte tant que le prix te paraît raisonnable : celui qui mène quand le temps est écoulé l'emporte. Le perdant se replie sur un autre local."],
-  revelation: ["Qui a ouvert quoi", "Le quartier se dévoile. Tous les commerces se partagent les mêmes clients, mais un concurrent de ton secteur t'en prend plus que les autres."],
-  annee: ["Ton année en 3 écrans", "1. Le quartier : lis l'annonce, l'imprévu et ton marché (les bonshommes gris ne vont encore chez personne). 2. Ta stratégie : qui tu vises, et jusqu'à 2 choses pour grandir. 3. Ta gestion : prix et équipe, en regardant les jauges. La barre du bas montre l'argent qu'il te reste."],
-  bilan: ["Le bilan", "D'abord ce qui s'est passé dans le quartier, puis ton bilan : tes clients gagnés ou perdus, ta part du quartier, et ce qui te manque pour devenir une Bonne adresse."],
+  secteur: ["Bienvenue", "Voici les cartes de ta partie. Ici ton commerce est imposé. Le but : que ta boîte vaille le plus cher à la fin. Ta mission et ses 3 étoiles sont dans le menu ⋯, bouton « 🎯 Objectifs »."],
+  ouverture4: ["Choisis ton local", "Le plan montre 4 zones, chacune avec sa clientèle. Les bonshommes disent s'il y a du monde, les flèches si ça va monter ou baisser. Un coin est plus passant mais plus cher. Puis choisis ta gamme et ta surface : la 1re année de loyer se paie tout de suite."],
+  offre4: ["Un local disputé", "Quelqu'un veut le même local. Chacun propose en secret un pas-de-porte : le plus offrant le prend, l'autre choisit un autre local. Tu ne paies que si tu gagnes."],
+  revelation: ["Qui a ouvert où", "Le quartier se dévoile. Tout le monde se partage les mêmes clients : ta zone, ton prix et ta réputation font la différence."],
+  annee: ["Ton année en 2 étapes", "1. Ta boutique : ton équipe, ton prix, tes salaires. La jauge te dit combien de clients veulent venir, combien tu peux en servir, et ce qui te limite. 2. Les affaires du quartier : chacun répond en secret, tu ne paies que si tu gagnes. Le bas de l'écran te dit ce qu'il te restera fin décembre."],
+  bilan: ["Le bilan", "D'abord ce qui s'est passé, toujours dans le même ordre. Puis ton année en une phrase et trois barres : touche une barre pour voir son détail."],
 };
 const lireTuto = () => { try { return JSON.parse(localStorage.getItem("mtb-tuto") || "[]"); } catch (e) { return []; } };
 function Tuto({ phase }) {
-  const cle = phase === "attribution" ? "enchere" : phase;
+  const cle = phase === "repli4" ? "ouverture4" : phase;
   const [vus, setVus] = useState(lireTuto);
   const t = TUTO[cle];
   if (!t || vus.includes(cle) || vus.includes("tout")) return null;

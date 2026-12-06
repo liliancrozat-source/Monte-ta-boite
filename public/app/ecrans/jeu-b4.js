@@ -79,7 +79,7 @@ export function EcranOuverture4({ code, jeu }) {
   const o = jeu.ouverture4, pr = o.profil, repli = o.repli;
   const base = o.mien || (repli && o.voeu) || {};
   const [local, setLocal] = useState(repli ? null : base.local ?? null);
-  const [gamme, setGamme] = useState(base.gamme || "milieu");
+  const [gamme, setGamme] = useState(o.gammeImposee || base.gamme || "milieu");
   const [surface, setSurface] = useState(base.surface || 40);
   const [emprunt, setEmprunt] = useState(base.emprunt || 0);
   const [agir, occupe] = useAgir(code);
@@ -104,8 +104,8 @@ export function EcranOuverture4({ code, jeu }) {
       <${Plan4} q=${preparerQ(q)} jeu=${jeu} choix=${local} onChoisir=${(x) => setLocal(x.id)} peutChoisir=${(x) => x.joueur === undefined} />
       ${l && html`<div class="b4-info">${K_NOM[l.k]} · ${l.type === "coin" ? "le coin, au carrefour" : "rue calme"}${l.metro ? " · près du métro (plus de passage)" : ""} · loyer ${l.loyerM2} € le m² par an</div>`}
       ${l && html`
-        <div class="b3-sec"><span>TA GAMME</span><small>pour toute la partie</small></div>
-        <div class="b4-gammes">${Object.entries(o.gammes).map(([g, x]) => html`<button type="button" class=${gamme === g ? "sel" : ""} onClick=${() => setGamme(g)}>
+        <div class="b3-sec"><span>TA GAMME</span><small>${o.gammeImposee ? "imposée dans ce niveau" : "pour toute la partie"}</small></div>
+        <div class="b4-gammes">${Object.entries(o.gammes).filter(([g]) => !o.gammeImposee || g === o.gammeImposee).map(([g, x]) => html`<button type="button" class=${gamme === g ? "sel" : ""} onClick=${() => setGamme(g)}>
           <b>${G_NOM[g]}</b><small>${x.bande[0]} à ${x.bande[1]} €</small><span>${x.vise.map((k) => html`<i style=${"background:" + K_COUL[k]} title=${K_NOM[k]}></i>`)}</span><small>${x.vise.map((k) => K_NOM[k].toLowerCase()).join(", ")}</small></button>`)}</div>
         <div class="b3-carte fort">
           <div class="b4-lig"><span><b>Surface</b><small>travaux ${pr.travauxM2} €/m² · loyer ${euros(loyer)} par an</small></span>

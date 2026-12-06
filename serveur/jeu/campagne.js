@@ -2,7 +2,7 @@
 // banque, budget), un ou plusieurs secteurs au choix, des bots avec leur style, une durée, et UNE mission en 3 paliers.
 // ★1 = la mission (c'est elle qui ouvre le niveau suivant), ★2 et ★3 = la même mission, en plus dur.
 // Une faillite ne rapporte rien. Les étoiles gagnées restent acquises d'une tentative à l'autre.
-// Seuils calibrés avec outils/campagne-b3.js (bêta 3, décembre 2026), joueur simulé moyen ou bon en alternance.
+// Seuils de la bêta 4 calibrés en simulation (décembre 2026), joueur simulé moyen ou bon en alternance.
 
 const M = require("./moteur");
 
@@ -28,7 +28,7 @@ const M3 = require("./beta3/marche");
 const valeur = (e, id) => e.b3 ? M3.valeur(e.b3.joueurs.find((x) => x.id === id)) : B2.valeurEntreprise(e.joueurs[id]);
 const anNiveau = (e, id, n) => { const k = e.historique.findIndex((h) => h.bilans[id] && h.bilans[id].niveau >= n); return k < 0 ? null : k + 1; };
 
-const NIVEAUX = [
+const NIVEAUX3 = [
   {
     n: 1, titre: "Le premier comptoir", tuto: true,
     histoire: "Ton premier commerce : un bar dans le Marais. Un seul voisin, un coiffeur. Choisis ton local sur le plan, puis vise une clientèle : on t'explique tout en route.",
@@ -144,6 +144,128 @@ const NIVEAUX = [
   },
 ];
 
+// Bêta 4 (décembre 2026) : la campagne se joue avec les règles des parties entre amis (la trésorerie au cœur).
+// v4 : climat et règle du quartier, imprévu (false = aucun), profil et apport du joueur, style de chaque bot, gamme imposée.
+const M4 = require("./beta4/moteur");
+const j4 = (e, id) => e.b4 && e.b4.joueurs[e.b4.ordre.indexOf(id)];
+const valeur4 = (e, id) => (j4(e, id) ? M4.valeur(j4(e, id)) : 0);
+const rang4 = (e, id) => dernier(e).classement.indexOf(id) + 1;
+const jamaisDecouvert = (e, id) => e.historique.every((h) => h.bilans[id] && h.bilans[id].treso >= 0);
+const coin = (e, id) => { const j = j4(e, id); return !!(j && j.local && j.local.type === "coin"); };
+const NIVEAUX = [
+  {
+    n: 1, titre: "Le premier comptoir", tuto: true,
+    histoire: "Ton premier commerce, dans un quartier tranquille, avec un seul voisin. Choisis ton local sur le plan, règle ton équipe et ton prix : on t'explique tout en route.",
+    secteurs: ["bar"], duree: 3, difficulte: "facile",
+    v4: { bots: ["normal"], climat: "calme", regle: "normal", imprevu: false, profil: "heritier" },
+    bots: [{}],
+    mission: "Fais grandir ta boîte", mesure: valeur4, unite: "€", seuils: [65000, 100000, 130000],
+    palier: (x) => "Finir avec une boîte qui vaut " + kE(x),
+  },
+  {
+    n: 2, titre: "Une boutique pleine",
+    histoire: "Une saison touristique record, des familles partout : les clients ne manquent pas. Regarde la jauge des clients et ce qui te limite : ton équipe ou ta salle. Le but, n'en laisser repartir aucun.",
+    secteurs: ["boulangerie"], duree: 3, difficulte: "facile",
+    v4: { bots: ["normal", "normal"], climat: "touristes", regle: "familial", imprevu: false },
+    bots: [{}, {}],
+    mission: "Sers tout le quartier", mesure: (e, id) => bilan(e, id).clients, unite: "clients/jour", seuils: [40, 55, 70],
+    palier: (x) => "Servir " + x + " clients par jour la dernière année",
+  },
+  {
+    n: 3, titre: "Petit budget",
+    histoire: "Tu démarres avec trois fois rien, et une nouvelle fac ouvre dans le quartier. Chaque euro compte : choisis bien ton local, ta gamme, et ne te mets pas à découvert.",
+    secteurs: ["bar", "restaurant", "boulangerie"], duree: 3, difficulte: "normal",
+    v4: { bots: ["normal", "bon"], climat: "calme", regle: "fac", imprevu: { type: "panne", an: 2 }, profil: "debrouillard", apport: 45000 },
+    bots: [{}, {}],
+    mission: "Fais fructifier un petit budget", mesure: valeur4, unite: "€", seuils: [50000, 75000, 95000],
+    palier: (x) => "Finir avec une boîte qui vaut " + kE(x),
+  },
+  {
+    n: 4, titre: "La bataille du carrefour",
+    histoire: "La rue devient piétonne en année 3 et trois concurrents lorgnent le même carrefour, dont un qui ne recule devant rien. Dispute les affaires du quartier et passe devant.",
+    secteurs: ["restaurant"], duree: 3, difficulte: "normal",
+    v4: { bots: ["agressif", "bon", "normal"], climat: "reprise", regle: "pietonne" },
+    bots: [{}, {}, {}],
+    mission: "Passe devant tout le monde",
+    paliers: [
+      { txt: "Finir dans les 2 premiers", test: (e, id) => rang4(e, id) <= 2 },
+      { txt: "Finir 1er", test: (e, id) => rang4(e, id) === 1 },
+      { txt: "Finir 1er sans jamais être à découvert", test: (e, id) => rang4(e, id) === 1 && jamaisDecouvert(e, id) },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+  {
+    n: 5, titre: "Le coin du carrefour",
+    histoire: "Les touristes affluent et les coins du carrefour sont les plus passants. Trois concurrents bien armés les veulent aussi. Décroche un coin, quitte à surenchérir, puis fais-le rapporter.",
+    secteurs: ["bar", "restaurant", "vetements"], duree: 3, difficulte: "normal",
+    v4: { bots: ["gros", "bon", "bon"], climat: "touristes", regle: "normal", imprevu: { type: "tournage", an: 2 }, profil: "heritier" },
+    bots: [{}, {}, {}],
+    mission: "Décroche un coin et rentabilise-le", mesure: (e, id) => bilan(e, id).resultat, unite: "€", seuils: [8000, 18000, 28000],
+    condition: coin,
+    palier: (x, k) => k === 0 ? "Ouvrir sur un coin et y faire " + kE(x) + " de bénéfice la dernière année" : "Sur un coin, " + kE(x) + " de bénéfice la dernière année",
+  },
+  {
+    n: 6, titre: "Une adresse chic",
+    histoire: "Le quartier s'embourgeoise et ta gamme est chic. Ici, on ne brade pas : soigne tes salariés, ta salle, ne laisse repartir personne, et fais monter ta réputation.",
+    secteurs: ["vetements"], gamme: "premium", duree: 5, difficulte: "normal",
+    v4: { bots: ["bon", "normal", "normal"], climat: "calme", regle: "embourgeoise", gamme: "premium" },
+    bots: [{}, {}, {}],
+    mission: "Deviens une adresse qui compte", mesure: (e, id) => bilan(e, id).note, unite: "★", seuils: [3.4, 3.8, 4.1],
+    palier: (x) => "Finir avec une réputation de " + String(x).replace(".", ",") + " ★",
+  },
+  {
+    n: 7, titre: "La crise",
+    histoire: "Les aisés se serrent la ceinture, le quartier vieillit, et une nouvelle taxe tombera en année 3. Garde de la trésorerie : cinq ans sans jamais passer à découvert.",
+    secteurs: ["boulangerie", "coiffeur", "restaurant", "bar"], duree: 5, difficulte: "normal",
+    v4: { bots: ["bon", "bon", "prudent"], climat: "crise", regle: "vieillit", imprevu: { type: "taxe", an: 3 } },
+    bots: [{}, {}, {}],
+    mission: "Traverse la crise sans jamais être à découvert", mesure: valeur4, unite: "€", seuils: [70000, 115000, 150000], condition: jamaisDecouvert,
+    palier: (x, k) => k === 0 ? "Jamais à découvert et une boîte qui vaut " + kE(x) : "Jamais à découvert et " + kE(x) + " de valeur",
+  },
+  {
+    n: 8, titre: "Coups bas", coups: true,
+    histoire: "Tes quatre voisins ne reculent devant rien : rumeurs et débauchages à tour de bras. Tiens bon, et rends-leur la monnaie si tu l'oses, sans te faire prendre.",
+    secteurs: null, duree: 5, difficulte: "normal",
+    v4: { bots: ["agressif", "agressif", "agressif", "agressif"], climat: "reprise", regle: "normal" },
+    bots: [{}, {}, {}, {}],
+    mission: "Survis aux coups bas et passe devant",
+    paliers: [
+      { txt: "Finir dans les 2 premiers", test: (e, id) => rang4(e, id) <= 2 },
+      { txt: "Finir 1er", test: (e, id) => rang4(e, id) === 1 },
+      { txt: "Finir 1er en ayant réussi un coup sans te faire prendre", test: (e, id) => rang4(e, id) === 1 && (e.joueurs[id].coupsReussis || 0) > 0 && !e.joueurs[id].demasque },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+  {
+    n: 9, titre: "L'institution",
+    histoire: "La reprise est là et les familles sont nombreuses : c'est le moment de grandir. Ouvre une 2e boutique dans une autre zone, garde une bonne réputation, et deviens une institution.",
+    secteurs: null, duree: 5, difficulte: "normal",
+    v4: { bots: ["bon", "bon", "gros"], climat: "reprise", regle: "familial" },
+    bots: [{}, {}, {}],
+    mission: "Deviens une institution du quartier",
+    paliers: [
+      { txt: "Ouvrir une 2e boutique", test: (e, id) => !!(j4(e, id) && j4(e, id).b2) },
+      { txt: "Ouvrir une 2e boutique et finir à 3,3 ★ ou plus", test: (e, id) => !!(j4(e, id) && j4(e, id).b2) && bilan(e, id).note >= 3.3 },
+      { txt: "2e boutique, 3,3 ★ et finir 1er", test: (e, id) => !!(j4(e, id) && j4(e, id).b2) && bilan(e, id).note >= 3.3 && rang4(e, id) === 1 },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+  {
+    n: 10, titre: "Le grand final", boss: true,
+    histoire: "Un grand événement en année 3, des loyers qui s'envolent, et les quatre meilleurs entrepreneurs du quartier en face. Gagne ici et tu as tout vu.",
+    secteurs: null, duree: 5, difficulte: "difficile",
+    v4: { bots: ["expert", "expert", "gros", "agressif"], climat: "jo", regle: "embourgeoise", imprevu: { type: "loyers", an: 4 } },
+    bots: [{}, {}, {}, {}],
+    mission: "Bats les meilleurs du quartier",
+    paliers: [
+      { txt: "Finir dans les 2 premiers", test: (e, id) => rang4(e, id) <= 2 },
+      { txt: "Finir 1er", test: (e, id) => rang4(e, id) === 1 },
+      { txt: "Finir 1er avec une boîte qui vaut au moins 150 000 €", test: (e, id) => rang4(e, id) === 1 && valeur4(e, id) >= 150000 },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+];
+
 // Les 3 paliers d'un niveau : [{ txt, test }]
 function paliersDe(x) {
   if (x.paliers) return x.paliers;
@@ -155,13 +277,13 @@ const niveau = (n) => NIVEAUX.find((x) => x.n === Number(n)) || null;
 // Ce que l'appli affiche d'un niveau (sans les fonctions de test)
 function publicNiveau(x) {
   return { n: x.n, titre: x.titre, histoire: x.histoire, mission: x.mission, secteurs: x.secteurs, gamme: x.gamme || null, duree: x.duree, difficulte: x.difficulte,
-    budget: x.contexte.budget, banque: x.contexte.banque, nbBots: x.bots.length, coups: !!x.coups, boss: !!x.boss, tuto: !!x.tuto,
+    budget: (x.v4 && x.v4.apport) || (x.v4 && x.v4.profil === "heritier" ? 80000 : x.v4 ? 60000 : x.contexte.budget), banque: "normale", nbBots: x.bots.length, coups: !!x.coups, boss: !!x.boss, tuto: !!x.tuto,
     etoiles: paliersDe(x).map((p) => p.txt), unite: x.mesure ? x.unite : null };
 }
 
 // Étoiles d'une partie terminée : chaque palier demande le précédent. Une faillite ou un abandon ne rapporte rien.
 function etoilesDe(etat, id) {
-  const x = niveau(etat.campagne), j = etat.joueurs[id];
+  const x = etat.version === 3 ? NIVEAUX3.find((y) => y.n === Number(etat.campagne)) : niveau(etat.campagne), j = etat.joueurs[id];
   if (!x || !etat.historique.length) return { faites: [false, false, false], mesure: null };
   const fini = etat.historique.length >= etat.duree && !j.forfait;
   const faites = [];
@@ -173,7 +295,8 @@ function etoilesDe(etat, id) {
 
 // Options du moteur pour un niveau
 function optionsMoteur(x) {
-  return { duree: x.duree, region: "paris", coups: !!x.coups, contexte: { lieu: "marais", ...x.contexte } };
+  const ctx = x.contexte || { regle: "pietonne", climat: "croissance", banque: "normale", budget: 100000, victoire: "valeur" };
+  return { duree: x.duree, region: "paris", coups: true, contexte: { lieu: "marais", ...ctx } };
 }
 
-module.exports = { NIVEAUX, SEUIL_CHAPITRE_2, niveau, publicNiveau, etoilesDe, optionsMoteur, paliersDe, euros };
+module.exports = { NIVEAUX3, NIVEAUX, SEUIL_CHAPITRE_2, niveau, publicNiveau, etoilesDe, optionsMoteur, paliersDe, euros };

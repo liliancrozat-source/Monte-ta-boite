@@ -91,8 +91,8 @@ function creerPartie(seed, joueurs, opts = {}) {
   const h = rng(seed + ":creation");
   const q = creerQuartier(h, joueurs.length);
   const e = { seed, annees: opts.annees || P.ANS, q, an: 0, climat: null, regle: null, evts: [], log: [], joueurs: joueurs.map((j, i) => {
-    const pr = j.profil || Object.keys(PROFILS)[Math.floor(h() * 4)];
-    return { id: i, ref: j.ref, nom: j.nom, strat: j.strat, profil: pr, caisse: PROFILS[pr].apport, dettes: [], gamme: null, local: null, surface: 0, staff: 0, prix: 0, salaire: "normal",
+    const tire = Object.keys(PROFILS)[Math.floor(h() * 4)], pr = PROFILS[j.profil] ? j.profil : tire;
+    return { id: i, ref: j.ref, nom: j.nom, strat: j.strat, profil: pr, caisse: j.apport || PROFILS[pr].apport, dettes: [], gamme: null, local: null, surface: 0, staff: 0, prix: 0, salaire: "normal",
       rep: 3, niv: { mkt: PROFILS[pr].mkt || 0, salle: 0, carte: PROFILS[pr].carte || 0 }, investi: 0, contrats: [], chef: false, hist: [], coups: 0, demasque: 0, decouvert: 0, emprunte: 0 };
   }) };
   // climat et règle : jamais une zone pleine qui monte encore (sinon tout le monde fonce au même endroit)
@@ -103,9 +103,13 @@ function creerPartie(seed, joueurs, opts = {}) {
     if (ok) break;
   }
   if (opts.sansClimat) { e.climat = "calme"; e.regle = "normal"; }
+  if (opts.climat && CLIMATS[opts.climat]) e.climat = opts.climat; // campagne : climat et règle imposés
+  if (opts.regle && REGLES[opts.regle]) e.regle = opts.regle;
   // un seul imprévu par partie, jamais l'année 1, dévoilé à la révélation
   const ti = ["taxe", "taxe", "loyers", "loyers", "penurie", "prime", "hygiene", "panne", "panne", "critique", "greve", "froid", "froid", "tournage"];
   e.imprevu = { type: ti[Math.floor(h() * ti.length)], an: 2 + Math.floor(h() * Math.max(1, e.annees - 1)) };
+  if (opts.imprevu === false) e.imprevu = null;
+  else if (opts.imprevu && IMPREVUS[opts.imprevu.type || opts.imprevu]) e.imprevu = { type: opts.imprevu.type || opts.imprevu, an: Math.min(e.annees, opts.imprevu.an || e.imprevu.an) };
   // le loyer suit la foule du début de partie
   for (const l of e.q.locaux) l.foule = foule(e, l.zone, 1);
   return e;

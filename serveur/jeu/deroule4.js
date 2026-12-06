@@ -30,6 +30,7 @@ const COUPS = { rumeur: { nom: "Rumeur", cout: 4000, effet: "−10 % de clients 
 const BATON = { loyer: "Le propriétaire augmente le loyer", salaire: "Les salariés demandent une augmentation", attrait: "Un concurrent s'installe et prend des clients" };
 const AIDE = { subvention: "Subvention de la mairie", bouche: "Bouche-à-oreille", loyer: "Propriétaire compréhensif" };
 
+const stratDe = (etat, j) => j.strat || STRATEGIE[etat.difficulte] || "bon";
 const idx = (etat, id) => etat.b4.ordre.indexOf(id);
 const jb = (etat, id) => etat.b4.joueurs[idx(etat, id)];
 const refDe = (etat, i) => etat.b4.ordre[i];
@@ -38,7 +39,14 @@ const rngDe = (etat, ...t) => M4.rng(etat.b4.seed + ":" + t.join(":"));
 // ---------- création (dès le lancement : le profil et l'apport s'affichent avec les cartes de la partie) ----------
 function init(etat) {
   const ordre = ids(etat);
-  const e = M4.creerPartie(etat.graine + ":b4", ordre.map((id) => ({ nom: etat.joueurs[id].nom, ref: id })), { annees: etat.duree });
+  // campagne : climat, règle, imprévu, profil et style des bots imposés par le niveau
+  const niv = etat.campagne ? require("./campagne").niveau(etat.campagne) : null, c4 = (niv && niv.v4) || {};
+  let k = 0;
+  const joueurs = ordre.map((id) => { const o = etat.joueurs[id];
+    if (o.bot) { const st = (c4.bots || [])[k++]; return { nom: o.nom, ref: id, strat: st || undefined }; }
+    return { nom: o.nom, ref: id, profil: c4.profil, apport: c4.apport }; });
+  const e = M4.creerPartie(etat.graine + ":b4", joueurs, { annees: etat.duree, climat: c4.climat, regle: c4.regle, imprevu: c4.imprevu });
+  if (c4.gamme) e.gammeImposee = c4.gamme;
   e.ordre = ordre;
   etat.b4 = e;
   etat.contexte.victoire = "valeur";
@@ -55,7 +63,7 @@ function nettoyerOuverture(etat, id, x = {}, repli = false) {
   const l = e.q.locaux.find((y) => y.id === +x.local);
   if (!l) throw new Error("Choisis un local.");
   if (repli && occupes(e).has(l.id)) throw new Error("Ce local est déjà pris.");
-  const gamme = P.GAMMES[x.gamme] ? x.gamme : null;
+  const gamme = etat.b4.gammeImposee || (P.GAMMES[x.gamme] ? x.gamme : null);
   if (!gamme) throw new Error("Choisis ta gamme.");
   const surface = Math.max(20, Math.min(90, Math.round((+x.surface || 40) / 5) * 5));
   const emprunt = Math.max(0, Math.min(80000, Math.round((+x.emprunt || 0) / 5000) * 5000));
@@ -94,7 +102,7 @@ function resoudreOuverture(etat, choix) {
   const voeux = {};
   for (const j of e.joueurs) {
     const o = etat.joueurs[j.ref];
-    voeux[j.id] = o.bot || !choix[j.ref] ? voeuBot(etat, j, o.bot ? strat : "bon", h) : choix[j.ref];
+    voeux[j.id] = o.bot || !choix[j.ref] ? voeuBot(etat, j, o.bot ? stratDe(etat, j) : "bon", h) : choix[j.ref];
     if (!o.bot && !choix[j.ref]) (d.auto = d.auto || []).push(j.ref);
   }
   // test local uniquement : un bot vise le même local que le premier humain
@@ -137,7 +145,7 @@ function finirOuverture(etat, replis = {}) {
     if (!v) { const b = voeuBot(etat, j, "bon", h); v = { ...b, gamme: v0.gamme, surface: v0.surface, emprunt: v0.emprunt }; }
     installer(etat, j, v);
   }
-  for (const id of d.perdantsBots || []) { const j = jb(etat, id); installer(etat, j, voeuBot(etat, j, STRATEGIE[etat.difficulte] || "bon", h)); }
+  for (const id of d.perdantsBots || []) { const j = jb(etat, id); installer(etat, j, voeuBot(etat, j, stratDe(etat, j), h)); }
   synchroniser(etat);
 }
 
@@ -174,7 +182,7 @@ function resoudre(etat, decisionsHumains) {
   const decs = {};
   for (const j of e.joueurs) {
     const o = etat.joueurs[j.ref];
-    if (o.bot) decs[j.id] = B4.decider(e, j, strat, rngDe(etat, "bot", e.an, j.id));
+    if (o.bot) decs[j.id] = B4.decider(e, j, stratDe(etat, j), rngDe(etat, "bot", e.an, j.id));
     else { const d = decisionsHumains[j.ref]; decs[j.id] = d ? { ...d } : defaut(j); }
     // sans trésorerie, un humain ne peut pas dépenser ce qu'il n'a pas : on complète par un emprunt automatique si la caisse plonge
   }
@@ -264,7 +272,7 @@ function vueOuverture(etat, id) {
   let conflit = null;
   if (c) { const l = e.q.locaux.find((y) => y.id === c.local), v = d.voeux[id];
     conflit = { local: c.local, k: K[l.k], type: l.type, metro: l.metro, base: BASE_PDP(l), max: offreMax(etat, id), reste: Math.round(resteApres(j, l, v.surface, v.emprunt)), autres: c.ids.filter((x) => x !== id), mienne: (d.offres || {})[id] ?? null }; }
-  return { climat: vueClimat(etat), profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(),
+  return { climat: vueClimat(etat), profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(), gammeImposee: e.gammeImposee || null,
     mien: d.phase === "repli4" ? (d.replis || {})[id] || null : (d.choix || {})[id] || null, repli: d.phase === "repli4", perdant: (d.perdants || []).includes(id),
     voeu: d.voeux ? d.voeux[id] : null, disputes: d.disputes || [], conflit, enDispute: d.phase === "offre4" ? (d.conflits || []).length : 0 };
 }
