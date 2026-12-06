@@ -1450,3 +1450,5 @@ html[data-theme="sombre"] :is(.b4-lig small, .b4-aide, .b4-gris, .b4-voisins sma
 html[data-theme="sombre"] .b4-lig.fin { border-bottom-color: #3A3557; }
 html[data-theme="sombre"] .b4-lig.total { border-top-color: var(--encre); }
 html[data-theme="sombre"] .b3 .pos { color: #5CC994; } html[data-theme="sombre"] .b3 .neg { color: #FF8A75; }
+.b4-voile { position: fixed; inset: 0; z-index: 60; background: rgba(20,18,34,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.b4-plein { background: var(--papier); border-radius: 18px; padding: 14px; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 10px; border: 2px solid #1E1B2E; }

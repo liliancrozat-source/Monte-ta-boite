@@ -19,8 +19,14 @@ const pctTxt = (r) => (r === 0 ? "+0 %" : "+" + Math.round(r * 100) + " %");
 
 // ---------- en-tête ----------
 function Haut({ jeu, titre, etapes, ici }) {
-  return html`<div class="b3-haut">
-    <div class="b3-pills"><span class="b3-pil">${titre}</span></div>
+  const [plan, setPlan] = useState(false);
+  const q = jeu.quartier4 && jeu.quartier4.locaux.some((l) => l.joueur !== undefined) ? jeu.quartier4 : null;
+  return html`${plan && q && html`<div class="b4-voile" onClick=${() => setPlan(false)}><div class="b4-plein" onClick=${(e) => e.stopPropagation()}>
+      <div class="b4-lig"><b class="b3-t" style="font-size:19px">Le quartier</b><button type="button" class="b3-pil clair" onClick=${() => setPlan(false)}>Fermer</button></div>
+      <${Plan4} q=${q} jeu=${jeu} />
+      <div class="b4-voisins">${jeu.joueurs.map((j) => html`<span><${Pt} id=${j.id} />${j.id === jeu.moi.id ? "Toi" : j.nom}</span>`)}</div></div></div>`}
+  <div class="b3-haut">
+    <div class="b3-pills"><span class="b3-pil">${titre}</span>${q && html`<button type="button" class="b3-pil clair" onClick=${() => setPlan(true)}>🗺️ Plan</button>`}</div>
     <${Chrono} jeu=${jeu} /><${MenuPartie} jeu=${jeu} />
   </div>
   ${etapes && html`<div class="b3-etapes">${etapes.map((n, i) => html`<span class=${i + 1 < ici ? "fait" : i + 1 === ici ? "ici" : ""}>${i + 1 < ici ? "✓ " + n : i + 1 + " · " + n}</span>`)}</div>`}`;
