@@ -328,7 +328,6 @@ function resoudre(e, decs) {
     j.caisse += r.marge - r.loyer - r.sal - r.interets - r.impot - capital + (j.creditLoyer || 0); // loyer de l'année 1 déjà payé à l'ouverture
     j.creditLoyer = 0;
     j.dettes.forEach((x) => (x.reste = Math.max(0, x.reste - x.capital / P.DUREE)));
-    if (j.salaire === "sous" && h() < 1 / 3 && j.staff > 1) j.staff--;
     let decouvert = 0;
     if (j.caisse < 0) { decouvert = -j.caisse; j.caisse -= decouvert * P.DECOUVERT; j.decouvert++; }
     j.rep = r.rep;

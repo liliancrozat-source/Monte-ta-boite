@@ -219,7 +219,7 @@ function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, c
     ${cause && html`<div class=${"b4-cause " + cause[0]}><b>${cause[1]}</b>${cause[2] ? " " + cause[2] : ""}</div>`}
   </div>`;
 }
-const EFFET_SAL = { bien: ["+10 % de salaires · ", "ta réputation monte", "pos"], normal: ["Salaires normaux · ", "ta réputation ne bouge pas pour ça", ""], sous: ["−15 % de salaires · ", "ta réputation baisse, et 1 chance sur 3 qu'un salarié parte", "neg"] };
+const EFFET_SAL = { bien: ["+10 % de salaires · ", "ta réputation monte", "pos"], normal: ["Salaires normaux · ", "ta réputation ne bouge pas pour ça", ""], sous: ["−15 % de salaires · ", "ta réputation baisse", "neg"] };
 const EFFET_FAM = { mkt: ["📣", "+8 % de clients qui veulent venir"], salle: ["🛋️", "Ta réputation monte plus haut chaque année"], carte: ["📋", "+5 % de ventes et +4 % de clients"] };
 const AVANT = new Set(["taxe", "loyers", "penurie", "prime"]);
 const pips = (n) => html`<span class="b4-pips">${[0, 1, 2, 3].map((i) => html`<i class=${i < n ? "on" : ""}></i>`)}</span>`;
