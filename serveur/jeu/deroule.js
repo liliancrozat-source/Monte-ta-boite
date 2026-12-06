@@ -635,6 +635,7 @@ function vue4(etat, id, v) {
   const pr = D4.vueProfil(etat, id);
   v.moi.profil = { nom: pr.nom, force: pr.atout, faiblesse: "" };
   v.contexte.budget = { montant: pr.apport, nom: "Ton apport" };
+  { const c = D4.vueClimat(etat); v.contexte.climat = { ic: c.climat.ic, nom: c.climat.nom, desc: c.climat.desc }; v.contexte.regle = { ic: c.regle.ic, nom: c.regle.nom, desc: c.regle.desc }; }
   v.moi.valeur = Math.round(M4.valeur(j4));
   for (const o of v.joueurs) {
     if (d.phase === "ouverture4") o.pret = !!d.choix[o.id] || o.bot;

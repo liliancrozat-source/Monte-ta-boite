@@ -23,6 +23,36 @@ const PROFILS = {
   heritier: { apport: 80000 }, debrouillard: { apport: 60000, travaux: .8 }, cuisinier: { apport: 55000, carte: 1 }, commercial: { apport: 60000, mkt: 1 },
 };
 
+// ---------- Climat et règle du quartier : qui fréquente chaque zone, et comment ça évolue ----------
+// m(k, an) = multiplicateur de la clientèle k l'année an
+const CLIMATS = {
+  touristes: { ic: "🧳", nom: "Saison touristique record", desc: "Les hôtels affichent complet cette année et la suivante. Après, ça redevient normal.", m: (k, an) => (k === "T" && an <= 2 ? 1.45 : 1), tags: [["T", "fort", "années 1 et 2"]] },
+  rentree: { ic: "🎓", nom: "Rentrée record à la fac", desc: "Une promotion géante arrive : beaucoup d'étudiants les deux premières années.", m: (k, an) => (k === "E" && an <= 2 ? 1.45 : 1), tags: [["E", "fort", "années 1 et 2"]] },
+  crise: { ic: "📉", nom: "Crise", desc: "Les clients aisés se serrent la ceinture toute la partie.", m: (k) => (k === "A" ? .75 : 1), tags: [["A", "bas", "toute la partie"]] },
+  jo: { ic: "🏅", nom: "Grand événement en année 3", desc: "Une compétition internationale arrive en année 3 : les touristes affluent cette année-là.", m: (k, an) => (k === "T" && an === 3 ? 1.7 : 1), tags: [["T", "pic", "en année 3"]] },
+  reprise: { ic: "📈", nom: "Reprise économique", desc: "Ça repart doucement : tout le quartier gagne du monde à partir de l'année 3.", m: (k, an) => (an >= 3 ? 1.12 : 1), tags: [] },
+  calme: { ic: "🌤️", nom: "Rien de spécial", desc: "Une année comme les autres pour démarrer.", m: () => 1, tags: [] },
+};
+const REGLES = {
+  embourgeoise: { ic: "🏛️", nom: "Le quartier s'embourgeoise", desc: "De nouveaux habitants aisés arrivent, les étudiants partent peu à peu.", m: (k, an) => (k === "A" ? Math.pow(1.09, an - 1) : k === "E" ? Math.pow(.91, an - 1) : 1), tags: [["A", "monte", "chaque année"], ["E", "baisse", "chaque année"]] },
+  fac: { ic: "🏗️", nom: "Une nouvelle fac ouvre", desc: "Les étudiants seront de plus en plus nombreux à partir de l'année 2.", m: (k, an) => (k === "E" ? Math.pow(1.1, Math.max(0, an - 1)) : 1), tags: [["E", "monte", "dès l'année 2"]] },
+  familial: { ic: "🧺", nom: "Quartier familial", desc: "Écoles, square, marché : les familles sont nombreuses toute la partie.", m: (k) => (k === "F" ? 1.3 : 1), tags: [["F", "fort", "toute la partie"]] },
+  vieillit: { ic: "👵", nom: "Le quartier vieillit", desc: "Les familles restent, les étudiants se font rares.", m: (k, an) => (k === "E" ? Math.pow(.92, an - 1) : k === "F" ? 1.1 : 1), tags: [["E", "baisse", "chaque année"], ["F", "fort", "toute la partie"]] },
+  pietonne: { ic: "🚶", nom: "La rue devient piétonne en année 3", desc: "Plus de promeneurs à partir de l'année 3 : touristes et familles en profitent.", m: (k, an) => (an >= 3 && (k === "T" || k === "F") ? 1.2 : 1), tags: [["T", "monte", "dès l'année 3"], ["F", "monte", "dès l'année 3"]] },
+  normal: { ic: "🏙️", nom: "Quartier sans histoire", desc: "Rien ne bouge particulièrement.", m: () => 1, tags: [] },
+};
+const FOULE_LOYER = { 1: .8, 2: 1, 3: 1.3 };
+const multK = (e, k, an) => (e.climat ? CLIMATS[e.climat].m(k, an) * REGLES[e.regle].m(k, an) : 1);
+// fréquentation d'une zone : 1 peu de monde, 2 du monde, 3 la foule ; tendance sur 2 ans
+function foule(e, z, an) {
+  const k = e.q.zones[z], v = multK(e, k, an);
+  return v >= 1.12 ? 3 : v <= .9 ? 1 : 2;
+}
+function tendance(e, z, an) {
+  const k = e.q.zones[z], a = multK(e, k, an), b = multK(e, k, Math.min(e.annees, an + 2));
+  return b / a >= 1.12 ? "+" : b / a <= .88 ? "-" : "";
+}
+
 // ---------- Quartier ----------
 function creerQuartier(h, n) {
   const pool = ["A", "E", "F", "T", "A", "E", "F", "T"];
@@ -36,17 +66,27 @@ function creerQuartier(h, n) {
   while (locaux.length > garder) { const i = locaux.findIndex((l, j) => l.type === "calme" && j % 3 === locaux.length % 3) ; locaux.splice(i >= 0 ? i : locaux.findIndex((l) => l.type === "calme"), 1); }
   return { zones, metro, locaux };
 }
-const loyerM2 = (l) => (l.type === "coin" ? P.LOYER_COIN : P.LOYER_CALME) * (l.metro ? P.LOYER_METRO : 1);
+const loyerM2 = (l) => (l.type === "coin" ? P.LOYER_COIN : P.LOYER_CALME) * (l.metro ? P.LOYER_METRO : 1) * (FOULE_LOYER[l.foule] || 1);
 const passage = (l) => (l.type === "coin" ? P.COIN : P.CALME) * (l.metro ? P.METRO : 1);
 
 function creerPartie(seed, joueurs, opts = {}) {
   const h = rng(seed + ":creation");
   const q = creerQuartier(h, joueurs.length);
-  const e = { seed, annees: opts.annees || P.ANS, q, an: 0, evts: [], log: [], joueurs: joueurs.map((j, i) => {
+  const e = { seed, annees: opts.annees || P.ANS, q, an: 0, climat: null, regle: null, evts: [], log: [], joueurs: joueurs.map((j, i) => {
     const pr = j.profil || Object.keys(PROFILS)[Math.floor(h() * 4)];
     return { id: i, ref: j.ref, nom: j.nom, strat: j.strat, profil: pr, caisse: PROFILS[pr].apport, dettes: [], gamme: null, local: null, surface: 0, staff: 0, prix: 0, salaire: "normal",
       rep: 3, niv: { mkt: PROFILS[pr].mkt || 0, salle: 0, carte: PROFILS[pr].carte || 0 }, investi: 0, contrats: [], chef: false, hist: [], coups: 0, demasque: 0, decouvert: 0, emprunte: 0 };
   }) };
+  // climat et règle : jamais une zone pleine qui monte encore (sinon tout le monde fonce au même endroit)
+  const cs = Object.keys(CLIMATS), rs = Object.keys(REGLES);
+  for (let essai = 0; essai < 40; essai++) {
+    e.climat = cs[Math.floor(h() * cs.length)]; e.regle = rs[Math.floor(h() * rs.length)];
+    const ok = e.q.zones.every((k, z) => !(foule(e, z, 1) === 3 && tendance(e, z, 1) === "+") && multK(e, k, 1) * multK(e, k, e.annees) < 1.9);
+    if (ok) break;
+  }
+  if (opts.sansClimat) { e.climat = "calme"; e.regle = "normal"; }
+  // le loyer suit la foule du début de partie
+  for (const l of e.q.locaux) l.foule = foule(e, l.zone, 1);
   return e;
 }
 
@@ -55,7 +95,7 @@ function population(e, k, an) {
   const n = e.q.zones.filter((z) => z === k).length;
   let p = (P.POP_BASE + P.POP_ZONE * n) * Math.pow(1 + P.CROISS, an - 1) * (e.joueurs.length / 4 * .5 + .5) * 1.0;
   const ev = e.evts[an]; if (ev && ev.k === k) p *= 1 + ev.pct;
-  return p;
+  return p * multK(e, k, an);
 }
 function attrait(e, j, k, d, mods = {}) {
   const G = P.GAMMES[d.gamme || j.gamme];
@@ -253,4 +293,4 @@ function ouvrir(e, j, local, surface, gamme, pasDePorte = 0) {
   const tr = surface * P.TRAVAUX * (PROFILS[j.profil].travaux || 1);
   j.caisse -= tr + pasDePorte; j.investi += tr;
 }
-module.exports = { surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS };
+module.exports = { CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS };

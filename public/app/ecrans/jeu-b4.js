@@ -18,7 +18,7 @@ const Pt = ({ id }) => html`<i class="b4-pt" style=${"background:" + couleurJoue
 const pctTxt = (r) => (r === 0 ? "+0 %" : "+" + Math.round(r * 100) + " %");
 
 // ---------- en-tête ----------
-function Haut({ jeu, titre, etapes, ici }) {
+function Haut({ jeu, titre, etapes, ici, onEtape }) {
   const [plan, setPlan] = useState(false);
   const q = jeu.quartier4 && jeu.quartier4.locaux.some((l) => l.joueur !== undefined) ? jeu.quartier4 : null;
   return html`${plan && q && html`<div class="b4-voile" onClick=${() => setPlan(false)}><div class="b4-plein" onClick=${(e) => e.stopPropagation()}>
@@ -29,7 +29,8 @@ function Haut({ jeu, titre, etapes, ici }) {
     <div class="b3-pills"><span class="b3-pil">${titre}</span>${q && html`<button type="button" class="b3-pil clair" onClick=${() => setPlan(true)}>🗺️ Plan</button>`}</div>
     <${Chrono} jeu=${jeu} /><${MenuPartie} jeu=${jeu} />
   </div>
-  ${etapes && html`<div class="b3-etapes">${etapes.map((n, i) => html`<span class=${i + 1 < ici ? "fait" : i + 1 === ici ? "ici" : ""}>${i + 1 < ici ? "✓ " + n : i + 1 + " · " + n}</span>`)}</div>`}`;
+  ${etapes && html`<div class="b3-etapes">${etapes.map((n, i) => onEtape ? html`<button type="button" class=${i + 1 < ici ? "fait" : i + 1 === ici ? "ici" : ""} onClick=${() => onEtape(i + 1)}>${i + 1 < ici ? "✓ " + n : i + 1 + " · " + n}</button>`
+    : html`<span class=${i + 1 < ici ? "fait" : i + 1 === ici ? "ici" : ""}>${i + 1 < ici ? "✓ " + n : i + 1 + " · " + n}</span>`)}</div>`}`;
 }
 function Barre({ reste, base, sous, retour, suite, texte, occupe, desactive }) {
   const r = base > 0 ? Math.max(0, Math.min(1, reste / base)) : reste > 0 ? 1 : 0;
@@ -50,7 +51,7 @@ export function Plan4({ q, jeu, choix, onChoisir, peutChoisir, petit }) {
   const metro = q.zones.find((z) => z.metro);
   return html`<div class=${"b4-plan" + (petit ? " petit" : "")}>
     ${q.zones.map((z) => html`<div class="b4-zone" style=${`left:${QUAD[z.pos][0]}%;top:${QUAD[z.pos][1]}%;background:${K_CLAIR[z.k]}`}>
-      <span class=${"b4-zone-nom " + (z.pos[0] === "n" ? "haut" : "bas")}>${K_NOM[z.k].toUpperCase()}</span>
+      <span class=${"b4-zone-nom " + (z.pos[0] === "n" ? "haut" : "bas")}>${K_NOM[z.k].toUpperCase()}${z.foule && html` <span class="b4-foule">${[1, 2, 3].map((n) => html`<i style=${n <= z.foule ? "background:" + K_FONCE[z.k] : ""}></i>`)}</span>`}${z.tendance && html`<b class=${"b4-tend " + (z.tendance === "+" ? "up" : "down")}>${z.tendance === "+" ? "↗" : "↘"}</b>`}</span>
       ${q.locaux.filter((l) => l.pos === z.pos).map((l) => {
         const [x, y] = PLACE[l.pos][l.type], pris = l.joueur !== undefined, sel = choix === l.id;
         const ok = !!onChoisir && (!peutChoisir || peutChoisir(l));
@@ -61,7 +62,8 @@ export function Plan4({ q, jeu, choix, onChoisir, peutChoisir, petit }) {
     </div>`)}
     <div class="b4-rue h"><span>GRANDE RUE</span></div><div class="b4-rue v"></div>
     ${metro && html`<span class=${"b4-metro " + metro.pos}>Ⓜ Métro</span>`}
-  </div>`;
+  </div>
+  ${q.zones.some((z) => z.foule) && html`<div class="b4-legende"><span><span class="b4-foule"><i class="on"></i><i></i><i></i></span> peu de monde</span><span><span class="b4-foule"><i class="on"></i><i class="on"></i><i></i></span> du monde</span><span><span class="b4-foule"><i class="on"></i><i class="on"></i><i class="on"></i></span> la foule</span><span><b class="b4-tend up">↗</b> ça va monter</span><span><b class="b4-tend down">↘</b> ça va baisser</span></div>`}`;
 }
 const preparerQ = (q) => q;
 
@@ -88,11 +90,12 @@ export function EcranOuverture4({ code, jeu }) {
   const reste = o.caisse + emprunt - travaux - loyer - pdp;
   const perdu = repli && o.disputes.find((x) => x.offres.some((y) => y.id === jeu.moi.id));
   return html`<div class="b3">
-    <${Haut} jeu=${jeu} titre="Ouverture" etapes=${["Emplacement", "Ta boutique"]} ici=${l ? 2 : 1} />
+    <${Haut} jeu=${jeu} titre="Ouverture" etapes=${["Emplacement", "Ta boutique"]} ici=${l ? 2 : 1} onEtape=${(n) => { const el = document.querySelector(n === 1 ? ".b4-plan" : ".b4-gammes"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
     <div class="b3-corps">
       ${repli ? html`<div class="b4-bandeau rouge">${perdu ? html`${nomJ(jeu, perdu.gagnant)} a pris ce local avec une meilleure offre (${pctTxt(perdu.offres[0].pct)}). Choisis-en un autre.` : "Ce local est parti. Choisis-en un autre."}</div>`
-        : html`<div class="b4-bandeau nuit"><span class="b4-ic">🧑‍💼</span><span><small>TON PROFIL, TIRÉ POUR CETTE PARTIE</small><b>${pr.nom}</b><small>Apport ${euros(pr.apport)} · ${pr.atout}</small></span></div>`}
-      <div class="b3-sec"><span>OÙ OUVRIR ?</span><small>au carrefour : passant et cher · rue calme : plus grand pour le même argent</small></div>
+        : html`${[["LE CLIMAT", o.climat.climat], ["LA RÈGLE DU QUARTIER", o.climat.regle]].map(([t, c]) => html`<div class="b4-bandeau nuit"><span class="b4-ic">${c.ic}</span><span><small>${t}</small><b>${c.nom}</b><small class="b4-desc">${c.desc}</small>${c.tags.length > 0 && html`<span class="b4-tags">${c.tags.map((x) => html`<span><i style=${"background:" + K_COUL[x.k]}></i>${K_NOM[x.k]} ${x.fleche} ${x.quand}</span>`)}</span>`}</span></div>`)}
+          <div class="b4-info"><b>${pr.nom}</b> · apport ${euros(pr.apport)} · ${pr.atout}</div>`}
+      <div class="b3-sec"><span>OÙ OUVRIR ?</span><small>coin : passant et cher · rue calme : plus grand pour le même argent · la foule fait monter le loyer</small></div>
       <${Plan4} q=${preparerQ(q)} jeu=${jeu} choix=${local} onChoisir=${(x) => setLocal(x.id)} peutChoisir=${(x) => x.joueur === undefined} />
       ${l && html`<div class="b4-info">${K_NOM[l.k]} · ${l.type === "coin" ? "le coin, au carrefour" : "rue calme"}${l.metro ? " · près du métro (plus de passage)" : ""} · loyer ${l.loyerM2} € le m² par an</div>`}
       ${l && html`
@@ -194,7 +197,7 @@ export function EcranAnnee4({ code, jeu }) {
   const verdict = c.cap < c.dem * .95 ? ["rouge", c.cap < a.surfaceTot * a.m2 ? "Ton équipe ne suit pas : des clients repartent." : "Ta salle est trop petite : des clients repartent."]
     : c.cap > c.dem * 1.3 ? ["orange", "Beaucoup de place en trop : ça coûte des salaires pour rien."] : ["vert", "Équilibré : tout le monde est servi."];
   const valider = async () => { const ok = await agir("decisions", { ...d, valide: true }); if (ok) jouer("caisse"); };
-  const haut = html`<${Haut} jeu=${jeu} titre=${"Année " + a.an + " sur " + a.annees} etapes=${["Ta boutique", "Le quartier"]} ici=${etape} />`;
+  const haut = html`<${Haut} jeu=${jeu} titre=${"Année " + a.an + " sur " + a.annees} etapes=${["Ta boutique", "Le quartier"]} ici=${etape} onEtape=${(n) => { setEtape(n); window.scrollTo(0, 0); }} />`;
   const annonces = html`
     <div class="b4-bandeau nuit"><span class="b4-ic">📣</span><span><small>CETTE ANNÉE, ANNONCÉ À TOUS</small><b>${ev.pct > 0 ? "+" : "−"}${Math.abs(ev.pct)} % ${deK(ev.k)} dans le quartier</b></span></div>
     ${a.handicap && a.handicap.baton && html`<div class="b4-bandeau rouge"><b>Tu es 1er : ${a.handicap.baton.texte.toLowerCase()}</b> (${a.handicap.baton.type === "attrait" ? "−" : "+"}${a.handicap.baton.effet} % cette année${a.handicap.baton.niveau > 1 ? ", " + a.handicap.baton.niveau + "e année en tête" : ""}).</div>`}

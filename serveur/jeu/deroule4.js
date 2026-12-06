@@ -209,15 +209,21 @@ function vueQuartier(etat, id) {
   const qui = {};
   for (const j of e.joueurs) if (j.local) { qui[j.local.id] = { joueur: j.ref, surface: j.surface }; if (j.b2) qui[j.b2.local.id] = { joueur: j.ref, surface: j.b2.surface, b2: true }; }
   return {
-    zones: e.q.zones.map((z, i) => ({ pos: POS[i], k: K[z], metro: e.q.metro === i })),
+    zones: e.q.zones.map((z, i) => ({ pos: POS[i], k: K[z], metro: e.q.metro === i, foule: M4.foule(e, i, Math.max(1, e.an)), tendance: M4.tendance(e, i, Math.max(1, e.an)) })),
     locaux: e.q.locaux.map((l) => ({ id: l.id, pos: POS[l.zone], k: K[l.k], type: l.type, metro: l.metro, loyerM2: Math.round(M4.loyerM2(l)), passage: Math.round(M4.passage(l) * 100) / 100, ...(qui[l.id] || {}) })),
   };
+}
+const TAG = { fort: "en nombre", monte: "↗ en hausse", baisse: "↘ en baisse", bas: "moins nombreux", pic: "en affluence" };
+function vueClimat(etat) {
+  const e = etat.b4, c = M4.CLIMATS[e.climat], r = M4.REGLES[e.regle];
+  const carte = (x) => ({ ic: x.ic, nom: x.nom, desc: x.desc, tags: x.tags.map(([k, t, quand]) => ({ k: K[k], fleche: TAG[t], quand })) });
+  return { climat: carte(c), regle: carte(r) };
 }
 function vueProfil(etat, id) { const j = jb(etat, id); return { id: j.profil, ...PROFILS[j.profil], apport: M4.PROFILS[j.profil].apport, travauxM2: travauxM2(j) }; }
 const gammesVue = () => Object.fromEntries(Object.entries(P.GAMMES).map(([g, G]) => [g, { bande: G.bande, ref: G.ref, prod: G.prod, m2: G.m2, vise: Object.entries(G.aff).sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => K[x[0]]) }]));
 function vueOuverture(etat, id) {
   const e = etat.b4, d = etat.deroule, j = jb(etat, id);
-  return { profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(), pasDePorte: { coin: 8000, calme: 4000 },
+  return { climat: vueClimat(etat), profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(), pasDePorte: { coin: 8000, calme: 4000 },
     mien: d.phase === "repli4" ? (d.replis || {})[id] || null : (d.choix || {})[id] || null, repli: d.phase === "repli4", perdant: (d.perdants || []).includes(id),
     voeu: d.voeux ? d.voeux[id] : null, disputes: d.disputes || [] };
 }
@@ -266,4 +272,4 @@ function vueBilan(etat, id) {
     quartier: vueQuartier(etat, id),
   };
 }
-module.exports = { init, nettoyerOuverture, resoudreOuverture, finirOuverture, debuterAnnee, nettoyer, resoudre, synchroniser, vueOuverture, vueAnnee, vueBilan, vueQuartier, vueProfil, PROFILS };
+module.exports = { vueClimat, init, nettoyerOuverture, resoudreOuverture, finirOuverture, debuterAnnee, nettoyer, resoudre, synchroniser, vueOuverture, vueAnnee, vueBilan, vueQuartier, vueProfil, PROFILS };
