@@ -1466,3 +1466,11 @@ html[data-theme="sombre"] .b3 .pos { color: #5CC994; } html[data-theme="sombre"]
 .b4-tags i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #1E1B2E; }
 html[data-theme="sombre"] .b3-etapes button:not(.fait):not(.ici) { background: #2E2A47; color: var(--encre-2); }
 html[data-theme="sombre"] .b4-legende { color: var(--encre-2); }
+.b4-imprevu { background: #22203A; color: #FFF8EE; border: 3px solid #1E1B2E; border-radius: 18px; box-shadow: 5px 5px 0 #1E1B2E; padding: 14px; animation: b4-pop .5s ease-out; }
+.b4-imprevu-h { display: flex; gap: 10px; align-items: center; }
+.b4-imprevu-h small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #FF9C8F; }
+.b4-imprevu-h b { font-size: 19px; font-family: 'Bricolage Grotesque', Inter, sans-serif; }
+.b4-imprevu p { font-size: 13.5px; color: #E8E2F2; margin: 8px 0; }
+.b4-imprevu .b4-lig.fin { border-bottom-color: #3E3856; }
+@keyframes b4-pop { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .b4-imprevu { animation: none; } }

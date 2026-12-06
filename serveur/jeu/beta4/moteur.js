@@ -53,6 +53,16 @@ function tendance(e, z, an) {
   return b / a >= 1.12 ? "+" : b / a <= .88 ? "-" : "";
 }
 
+// ---------- L'imprévu : son effet dépend de ce que chacun a préparé ----------
+const IMPREVUS = {
+  hygiene: { ic: "🧪", nom: "Contrôle d'hygiène surprise", texte: "Les boutiques dont la salle n'a jamais été améliorée paient une amende et perdent un peu de réputation." },
+  panne: { ic: "🔌", nom: "Grosse panne dans l'immeuble", texte: "Tout le monde paie les réparations, selon la taille de sa boutique : 150 € le m²." },
+  critique: { ic: "🍷", nom: "Un critique passe dans le quartier", texte: "Très bonne réputation : +15 % de clients cette année. Réputation basse : −10 %." },
+  greve: { ic: "🚚", nom: "Grève des livreurs", texte: "Les marchandises coûtent 10 % plus cher cette année, et la remise du grossiste tombe à l'eau." },
+  froid: { ic: "🥶", nom: "Vague de froid", texte: "−15 % de clients pour tout le monde, sauf les boutiques petit prix qui tiennent le coup." },
+  tournage: { ic: "🎬", nom: "Un film se tourne dans le quartier", texte: "Les coins au carrefour profitent du monde : +20 % de clients cette année, +5 % pour les rues calmes." },
+};
+
 // ---------- Quartier ----------
 function creerQuartier(h, n) {
   const pool = ["A", "E", "F", "T", "A", "E", "F", "T"];
@@ -85,6 +95,9 @@ function creerPartie(seed, joueurs, opts = {}) {
     if (ok) break;
   }
   if (opts.sansClimat) { e.climat = "calme"; e.regle = "normal"; }
+  // un seul imprévu par partie, jamais l'année 1, dévoilé à la révélation
+  const ti = Object.keys(IMPREVUS);
+  e.imprevu = { type: ti[Math.floor(h() * ti.length)], an: 2 + Math.floor(h() * Math.max(1, e.annees - 1)) };
   // le loyer suit la foule du début de partie
   for (const l of e.q.locaux) l.foule = foule(e, l.zone, 1);
   return e;
@@ -111,6 +124,7 @@ function attrait(e, j, k, d, mods = {}) {
   if (mods.article) a *= 1.25;
   if (j.chef) a *= 1.15;
   if (mods.rumeur) a *= .9;
+  if (mods.imprevu) a *= mods.imprevu;
   if (j.h) a *= j.h.attrait || 1;
   return a;
 }
@@ -137,7 +151,7 @@ function resultatAn(e, j, d, dem, mods = {}) {
   const cap = capacite(j, d.staff, d.surface);
   const servi = Math.min(dem, cap);
   const ventes = servi * d.prix * P.JOURS * (1 + .05 * j.niv.carte);
-  const march = ventes * P.MARCH * (1 - (mods.grossiste || 0));
+  const march = ventes * P.MARCH * (1 - (mods.grossiste || 0)) * (mods.marchPlus || 1);
   const ch = chargesFixes(j, d.staff, d.salaire, d.surface);
   const interets = j.dettes.reduce((s, x) => s + x.reste * P.TAUX, 0);
   const marge = ventes - march;
@@ -260,6 +274,20 @@ function resoudre(e, decs) {
     if (pris) { j.demasque++; j.rep = clamp(j.rep - .3, 1, 5); }
     rapport.coups.push({ de: j.id, cible: t.id, type: c.type, pris });
   }
+  // 3b. l'imprévu de la partie (une seule fois)
+  if (e.imprevu && e.imprevu.an === an) {
+    const t = e.imprevu.type, eff = {};
+    for (const j of J) {
+      const m = mods[j.id];
+      if (t === "hygiene") { if (!j.niv.salle) { j.caisse -= 6000; j.rep = clamp(j.rep - .3, 1, 5); eff[j.id] = -6000; } else eff[j.id] = 0; }
+      if (t === "panne") { const c = Math.round(surfTot(j) / (1 + .15 * (j.renov || 0)) * 150); j.caisse -= c; eff[j.id] = -c; }
+      if (t === "critique") { m.imprevu = j.rep >= 3.4 ? 1.15 : j.rep < 3 ? .9 : 1; eff[j.id] = Math.round((m.imprevu - 1) * 100); }
+      if (t === "greve") { m.marchPlus = 1.1; m.grossiste = 0; eff[j.id] = -10; }
+      if (t === "froid") { m.imprevu = j.gamme === "entree" ? 1 : .85; eff[j.id] = Math.round((m.imprevu - 1) * 100); }
+      if (t === "tournage") { m.imprevu = j.local.type === "coin" ? 1.2 : 1.05; eff[j.id] = Math.round((m.imprevu - 1) * 100); }
+    }
+    rapport.imprevu = { type: t, ...IMPREVUS[t], effets: eff };
+  }
   // 4. marché
   const dd = {}; J.forEach((j) => (dd[j.id] = { gamme: j.gamme, prix: j.prix }));
   const dem = demandes(e, dd, mods);
@@ -293,4 +321,4 @@ function ouvrir(e, j, local, surface, gamme, pasDePorte = 0) {
   const tr = surface * P.TRAVAUX * (PROFILS[j.profil].travaux || 1);
   j.caisse -= tr + pasDePorte; j.investi += tr;
 }
-module.exports = { CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS };
+module.exports = { IMPREVUS, CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS };

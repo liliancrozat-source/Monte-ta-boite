@@ -292,6 +292,12 @@ export function EcranBilan4({ code, jeu }) {
   return html`<div class="b3"><${Haut} jeu=${jeu} titre=${"Bilan · année " + b.an + " sur " + b.annees} />
     <div class="b3-corps">
       <b class="b3-t" style="font-size:22px">Ce qui s'est passé</b>
+      ${r.imprevu && (() => { const im = r.imprevu, moi = im.effets[jeu.moi.id];
+        const txt = (v) => (im.type === "hygiene" || im.type === "panne" ? (v < 0 ? "− " + euros(-v) : "rien") : im.type === "greve" ? "marchandises +10 %" : v === 0 ? "aucun effet" : (v > 0 ? "+" : "−") + Math.abs(v) + " % de clients");
+        return html`<div class="b4-imprevu"><div class="b4-imprevu-h"><span class="b4-ic">${im.ic}</span><span><small>L'IMPRÉVU DE LA PARTIE</small><b>${im.nom}</b></span></div>
+          <p>${im.texte}</p>
+          <div class="b4-lig fin gras"><span>Pour toi</span><span>${txt(moi)}</span></div>
+          ${Object.entries(im.effets).filter(([id]) => id !== jeu.moi.id).map(([id, v]) => html`<div class="b4-lig fin"><span><${Pt} id=${id} />${nomJ(jeu, id)}</span><span>${txt(v)}</span></div>`)}</div>`; })()}
       ${r.affaires.map((af) => html`<div class=${"b3-carte" + (af.gagnants.includes(jeu.moi.id) ? " b4-gagne" : "")}>
         <b>${b.affairesTitres[af.type].ic} ${b.affairesTitres[af.type].titre}</b>
         ${af.candidats.length ? af.candidats.slice().sort((x, y) => (y.r || 0) - (x.r || 0)).map((x) => html`<div class=${"b4-lig fin" + (af.gagnants.includes(x.id) ? " gras" : "")}><span><${Pt} id=${x.id} />${nomJ(jeu, x.id)}${af.gagnants.includes(x.id) ? " 🏆" : ""}</span><span>${af.type === "grossiste" ? "accepte" : pctTxt(x.r)}</span></div>`)

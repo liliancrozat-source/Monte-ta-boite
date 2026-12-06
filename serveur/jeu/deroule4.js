@@ -184,6 +184,7 @@ function resoudre(etat, decisionsHumains) {
       batons: batons.map((b) => ({ id: refDe(etat, b.id), type: b.type, niveau: b.niveau })),
       aides: aides.map((a) => ({ id: refDe(etat, a.id), type: a.t })),
       evenement: { k: K[e.evts[e.an].k], pct: Math.round(e.evts[e.an].pct * 100) },
+      imprevu: rapport.imprevu ? { ...rapport.imprevu, effets: Object.fromEntries(Object.entries(rapport.imprevu.effets).map(([i, v]) => [refDe(etat, +i), v])) } : null,
     },
   };
   etat.historique.push(entree);
