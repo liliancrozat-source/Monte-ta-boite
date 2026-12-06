@@ -38,7 +38,7 @@ function demarrer(graine, participants, reglages, now) {
     : { duree: reglages.exercices || 5, coups: !!reglages.coups, region: reglages.region || "paris", classe: !!reglages.classe };
   const etat = M.creerPartie(graine, participants, options);
   etat.difficulte = niv ? niv.difficulte : reglages.difficulte || "normal";
-  // serveur de test : les parties hors campagne se jouent en bêta 4 (la trésorerie au cœur), la campagne reste en bêta 3
+  // les parties hors campagne se jouent en bêta 4 (la trésorerie au cœur), la campagne reste en bêta 3
   if (reglages.version !== 2) etat.version = niv || reglages.version === 3 ? 3 : 4;
   if (niv && niv.gamme) etat.gammeImposee = niv.gamme;
   etat.deroule = { phase: "secteur", fin: now + DUREES.lancement, prets: {}, choix: {}, attribution: {}, file: [], perdants: [], creations: {}, decisions: {}, tour: 0 };
