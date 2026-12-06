@@ -74,25 +74,23 @@ export function EcranOuverture4({ code, jeu }) {
   const [local, setLocal] = useState(repli ? null : base.local ?? null);
   const [gamme, setGamme] = useState(base.gamme || "milieu");
   const [surface, setSurface] = useState(base.surface || 40);
-  const [pct, setPct] = useState(base.pct || 0);
   const [emprunt, setEmprunt] = useState(base.emprunt || 0);
   const [agir, occupe] = useAgir(code);
   const q = o.quartier;
   if (o.mien) {
-    return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">${repli ? "Repli enregistré" : "Ton choix est enregistré"}</b><p>On attend les autres. Si quelqu'un veut le même local, la meilleure offre l'emporte.</p></div></div><${Attente} jeu=${jeu} /></div>`;
+    return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">${repli ? "Repli enregistré" : "Ton choix est enregistré"}</b><p>On attend les autres. Si quelqu'un a choisi le même local, vous ferez chacun une offre.</p></div></div><${Attente} jeu=${jeu} /></div>`;
   }
   if (repli && !o.perdant) return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">Tu as ton local</b><p>D'autres joueurs choisissent un autre local, ça ne prend que quelques secondes.</p></div></div><${Attente} jeu=${jeu} /></div>`;
   const l = q.locaux.find((x) => x.id === local && x.joueur === undefined);
   const G = o.gammes[gamme];
   const travaux = surface * pr.travauxM2;
   const loyer = l ? surface * l.loyerM2 : 0;
-  const pdp = l && pct ? Math.round((l.type === "coin" ? o.pasDePorte.coin : o.pasDePorte.calme) * (1 + pct)) : 0;
-  const reste = o.caisse + emprunt - travaux - loyer - pdp;
+  const reste = o.caisse + emprunt - travaux - loyer;
   const perdu = repli && o.disputes.find((x) => x.offres.some((y) => y.id === jeu.moi.id));
   return html`<div class="b3">
     <${Haut} jeu=${jeu} titre="Ouverture" etapes=${["Emplacement", "Ta boutique"]} ici=${l ? 2 : 1} onEtape=${(n) => { const el = document.querySelector(n === 1 ? ".b4-plan" : ".b4-gammes"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
     <div class="b3-corps">
-      ${repli ? html`<div class="b4-bandeau rouge">${perdu ? html`${nomJ(jeu, perdu.gagnant)} a pris ce local avec une meilleure offre (${pctTxt(perdu.offres[0].pct)}). Choisis-en un autre.` : "Ce local est parti. Choisis-en un autre."}</div>`
+      ${repli ? html`<div class="b4-bandeau rouge">${perdu ? html`${nomJ(jeu, perdu.gagnant)} a pris ce local avec une meilleure offre (${euros(perdu.offres[0].montant)}). Choisis-en un autre.` : "Ce local est parti. Choisis-en un autre."}</div>`
         : html`${[["LE CLIMAT", o.climat.climat], ["LA RÈGLE DU QUARTIER", o.climat.regle]].map(([t, c]) => html`<div class="b4-bandeau nuit"><span class="b4-ic">${c.ic}</span><span><small>${t}</small><b>${c.nom}</b><small class="b4-desc">${c.desc}</small>${c.tags.length > 0 && html`<span class="b4-tags">${c.tags.map((x) => html`<span><i style=${"background:" + K_COUL[x.k]}></i>${K_NOM[x.k]} ${x.fleche} ${x.quand}</span>`)}</span>`}</span></div>`)}
           <div class="b4-info"><b>${pr.nom}</b> · apport ${euros(pr.apport)} · ${pr.atout}</div>`}
       <div class="b3-sec"><span>OÙ OUVRIR ?</span><small>coin : passant et cher · rue calme : plus grand pour le même argent · la foule fait monter le loyer</small></div>
@@ -108,17 +106,34 @@ export function EcranOuverture4({ code, jeu }) {
           <div class="b4-chiffres"><span><small>Travaux</small><b>${euros(travaux)}</b></span><span><small>1 an de loyer</small><b>${euros(loyer)}</b></span><span><small>Clients max par jour</small><b>${Math.round(surface * G.m2)}</b></span></div>
           <small class="b4-aide">${G_NOM[gamme]} : 1 salarié sert ${G.prod} clients par jour. La 1re année de loyer se paie à l'ouverture. Ensuite, loyer et salaires se paient au fil de l'année avec tes ventes.</small>
         </div>
-        ${!repli && (() => { const baseP = l.type === "coin" ? o.pasDePorte.coin : o.pasDePorte.calme; return html`<div class="b3-carte">
-          <b>Si un autre joueur choisit aussi ce local</b>
-          <small class="b4-aide" style="margin-top:2px">Le local va à celui qui paie le plus gros pas-de-porte (${euros(baseP)} de base). Chacun choisit en secret ce qu'il est prêt à rajouter. Si personne d'autre ne le veut, tu ne paies rien de plus.</small>
-          <${Puces} val=${pct} onChoix=${setPct} options=${[0, .1, .2, .3, .5].map((v) => [v, v ? "+" + v * 100 + " % · " + euros(Math.round(baseP * (1 + v))) : "Rien de plus"])} />
-          <small class="b4-aide">${pct ? `S'il y a un autre joueur : tu paies ${euros(pdp)}, sauf s'il offre plus que toi.` : "S'il y a un autre joueur et qu'il offre plus, tu devras choisir un autre local."}</small></div>`; })()}
         <div class="b3-carte"><div class="b4-lig"><span><b>Emprunter pour ouvrir</b><small>7 % par an · remboursé sur 5 ans</small></span>
           <${Pas} label="Emprunt" val=${euros(emprunt)} moins=${() => setEmprunt(Math.max(0, emprunt - 5000))} plus=${() => setEmprunt(Math.min(80000, emprunt + 5000))} aMoins=${emprunt > 0} aPlus=${emprunt < 80000} /></div></div>`}
     </div>
-    <${Barre} reste=${reste} base=${o.caisse + emprunt} sous=${l ? "Après les travaux et 1 an de loyer" + (pdp ? " (+ pas-de-porte si disputé)" : "") : "Ton apport"} occupe=${occupe} desactive=${!l || reste < 5000}
+    <${Barre} reste=${reste} base=${o.caisse + emprunt} sous=${l ? "Après les travaux et 1 an de loyer" : "Ton apport"} occupe=${occupe} desactive=${!l || reste < 5000}
       texte=${!l ? "Choisis un local" : reste < 5000 ? "Pas assez d'argent" : "Ouvrir ma boutique"}
-      suite=${async () => { const ok = await agir("ouverture", { local, gamme, surface, pct, emprunt }); if (ok) jouer("caisse"); }} />
+      suite=${async () => { const ok = await agir("ouverture", { local, gamme, surface, emprunt }); if (ok) jouer("caisse"); }} />
+  </div>`;
+}
+
+export function EcranOffre4({ code, jeu }) {
+  const o = jeu.ouverture4, c = o.conflit;
+  const [montant, setMontant] = useState(c ? c.mienne ?? c.base : 0);
+  const [agir, occupe] = useAgir(code);
+  if (!c) return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">Un local est disputé</b><p>${o.enDispute > 1 ? "Des joueurs ont" : "Deux joueurs ont"} choisi le même local et font leur offre. Ça ne prend que quelques secondes.</p></div></div><${Attente} jeu=${jeu} /></div>`;
+  if (c.mienne !== null) return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">Offre envoyée : ${euros(c.mienne)}</b><p>Résultat dans quelques secondes. Si quelqu'un offre plus, tu choisiras un autre local.</p></div></div><${Attente} jeu=${jeu} /></div>`;
+  const reste = c.reste - montant;
+  return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" />
+    <div class="b3-corps">
+      <div class="b4-imprevu"><div class="b4-imprevu-h"><span class="b4-ic">🔥</span><span><small>LOCAL DISPUTÉ</small><b>${c.autres.map((x) => nomJ(jeu, x)).join(", ")} ${c.autres.length > 1 ? "veulent" : "veut"} aussi ${c.type === "coin" ? "le coin" : "la rue calme"} des ${K_NOM[c.k].toLowerCase()}</b></span></div>
+        <p>Chacun propose en secret un pas-de-porte. Le plus offrant prend le local, les autres en choisissent un autre. Tu ne paies que si tu gagnes.</p></div>
+      <div class="b3-carte fort">
+        <div class="b4-lig"><b>Ton offre</b><b class="b3-t" style="font-size:26px">${euros(montant)}</b></div>
+        <input type="range" class="b4-curseur" min=${c.base} max=${c.max} step="100" value=${montant} onInput=${(ev) => setMontant(+ev.target.value)} aria-label="Montant de ton offre" />
+        <div class="b4-lig"><small>${euros(c.base)} minimum</small><small>${euros(c.max)} au plus</small></div>
+        <small class="b4-aide">Si tu gagnes, il te restera ${euros(reste)} pour démarrer.</small>
+      </div>
+    </div>
+    <${Barre} reste=${reste} base=${c.reste} sous="Si tu gagnes le local" occupe=${occupe} texte="Envoyer mon offre" suite=${() => agir("offre", { montant })} />
   </div>`;
 }
 
@@ -131,10 +146,10 @@ export function Revelation4({ code, jeu }) {
     <div class="b3-corps">
       <b class="b3-t" style="font-size:22px">Qui a ouvert où</b>
       <${Plan4} q=${q} jeu=${jeu} />
-      ${o.disputes.length ? o.disputes.map((d) => { const l = q.locaux.find((x) => x.id === d.local) || {}; const baseP = l.type === "coin" ? o.pasDePorte.coin : o.pasDePorte.calme;
+      ${o.disputes.length ? o.disputes.map((d) => { const l = q.locaux.find((x) => x.id === d.local) || {}; const baseP = l.type === "coin" ? 8000 : 4000;
         return html`<div class="b3-carte b4-dispute"><b>🔥 Local disputé : ${l.type === "coin" ? "le coin" : "la rue calme"} des ${K_NOM[l.k] ? K_NOM[l.k].toLowerCase() : ""}</b>
-          <small class="b4-aide" style="margin-top:2px">Chacun a dit en secret ce qu'il rajoutait au pas-de-porte (${euros(baseP)}). Le plus offrant l'emporte.</small>
-          ${d.offres.map((x) => html`<div class=${"b4-lig fin" + (x.id === d.gagnant ? " gras" : "")}><span><${Pt} id=${x.id} />${nomJ(jeu, x.id)}${x.id === d.gagnant ? " 🏆" : ""}</span><span>${x.pct ? pctTxt(x.pct) + " · " + euros(Math.round(baseP * (1 + x.pct))) : "rien de plus"}</span></div>`)}
+          <small class="b4-aide" style="margin-top:2px">Chacun a proposé en secret un pas-de-porte (${euros(baseP)} minimum). Le plus offrant l'emporte.</small>
+          ${d.offres.map((x) => html`<div class=${"b4-lig fin" + (x.id === d.gagnant ? " gras" : "")}><span><${Pt} id=${x.id} />${nomJ(jeu, x.id)}${x.id === d.gagnant ? " 🏆" : ""}</span><span>${euros(x.montant)}</span></div>`)}
           <small class="b4-aide">${(() => { const p = d.offres.filter((x) => x.id !== d.gagnant).map((x) => x.id); return p.length > 1 ? p.map((x) => nomJ(jeu, x)).join(", ") + " ont pris d'autres locaux." : p[0] === jeu.moi.id ? "Tu as pris un autre local." : nomJ(jeu, p[0]) + " a pris un autre local."; })()}</small></div>`; })
         : html`<div class="b4-info">Aucun local disputé : chacun a eu celui qu'il voulait.</div>`}
       <div class="b3-carte">${locs.map((l) => html`<div class="b4-lig fin"><span><${Pt} id=${l.joueur} /><b>${nomJ(jeu, l.joueur)}${l.b2 ? " (2e boutique)" : ""}</b> <small>${K_NOM[l.k]} · ${l.type === "coin" ? "coin" : "rue calme"}${l.metro ? " · métro" : ""}</small></span><b>${l.surface} m²</b></div>`)}</div>

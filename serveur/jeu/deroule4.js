@@ -46,7 +46,9 @@ function init(etat) {
 }
 
 // ---------- ouverture ----------
-const pasDePorte = (l, pct) => Math.round((l.type === "coin" ? 8000 : 4000) * (1 + pct));
+// Chacun choisit son local en même temps. Si plusieurs veulent le même, ceux-là (et eux seuls) font une offre secrète
+// sur le pas-de-porte avec un curseur ; la plus forte l'emporte, les autres choisissent un autre local.
+const BASE_PDP = (l) => (l.type === "coin" ? 8000 : 4000);
 const travauxM2 = (j) => P.TRAVAUX * (M4.PROFILS[j.profil].travaux || 1);
 function nettoyerOuverture(etat, id, x = {}, repli = false) {
   const e = etat.b4, j = jb(etat, id);
@@ -57,63 +59,85 @@ function nettoyerOuverture(etat, id, x = {}, repli = false) {
   if (!gamme) throw new Error("Choisis ta gamme.");
   const surface = Math.max(20, Math.min(90, Math.round((+x.surface || 40) / 5) * 5));
   const emprunt = Math.max(0, Math.min(80000, Math.round((+x.emprunt || 0) / 5000) * 5000));
-  const pct = repli ? 0 : Math.max(0, Math.min(.5, Math.round((+x.pct || 0) * 10) / 10));
-  const reste = j.caisse + emprunt - surface * travauxM2(j) - surface * M4.loyerM2(l) - (pct ? pasDePorte(l, pct) : 0);
-  if (reste < 5000) throw new Error("Pas assez d'argent : réduis la surface ou emprunte.");
-  return { local: l.id, gamme, surface, emprunt, pct };
+  if (resteApres(j, l, surface, emprunt) < 5000) throw new Error("Pas assez d'argent : réduis la surface ou emprunte.");
+  return { local: l.id, gamme, surface, emprunt };
 }
+const resteApres = (j, l, surface, emprunt) => j.caisse + emprunt - surface * travauxM2(j) - surface * M4.loyerM2(l);
 function occupes(e) { return new Set(e.joueurs.filter((j) => j.local).flatMap((j) => [j.local.id].concat(j.b2 ? [j.b2.local.id] : []))); }
-// le vœu d'un bot : le meilleur local libre, et l'offre selon l'écart avec le suivant
+// le vœu d'un bot : le meilleur local libre, et l'offre qu'il ferait s'il est disputé (selon l'écart avec le suivant)
 function voeuBot(etat, j, strat, h) {
   const e = etat.b4, libres = e.q.locaux.filter((l) => !occupes(e).has(l.id));
   const opts = libres.map((l) => ({ l, p: B4.planOuverture(e, j, l, strat, h) })).filter((x) => x.p).sort((a, b) => b.p.sc - a.p.sc);
   if (!opts.length) return { local: libres[0].id, gamme: "milieu", surface: 30, emprunt: 0, pct: 0 };
   const ecart = opts[1] ? opts[0].p.sc - opts[1].p.sc : 0;
-  return { local: opts[0].l.id, gamme: opts[0].p.gamme, surface: opts[0].p.surface, emprunt: opts[0].p.emprunt, pct: Math.max(0, Math.min(.5, Math.round(ecart / 40000 * 10) / 10)) };
+  return { local: opts[0].l.id, gamme: opts[0].p.gamme, surface: opts[0].p.surface, emprunt: opts[0].p.emprunt, pct: Math.max(0, Math.min(.6, ecart / 40000 + (h() - .5) * .1)) };
 }
-function installer(etat, j, v, dispute) {
+function installer(etat, j, v, pdp = 0) {
   const e = etat.b4, l = e.q.locaux.find((y) => y.id === v.local);
   if (v.emprunt > 0) { j.caisse += v.emprunt; j.dettes.push({ capital: v.emprunt, reste: v.emprunt }); j.emprunte += v.emprunt; }
-  const pdp = dispute ? pasDePorte(l, v.pct) : 0;
   M4.ouvrir(e, j, l, v.surface, v.gamme, pdp);
-  j.staff = 0; j.prix = P.GAMMES[v.gamme].ref; j.pdp = pdp; j.dispute = !!dispute;
+  j.staff = 0; j.prix = P.GAMMES[v.gamme].ref; j.pdp = pdp; j.dispute = pdp > 0;
   // la première année de loyer se paie à l'ouverture : un local cher se sent tout de suite dans la caisse
   j.creditLoyer = Math.round(v.surface * M4.loyerM2(l)); j.caisse -= j.creditLoyer;
 }
-// Résout les vœux : renvoie les humains qui doivent se replier
+// offre maximale possible pour un joueur sur un local disputé (il doit lui rester 5 000 €)
+function offreMax(etat, id) { const d = etat.deroule, v = d.voeux[id], j = jb(etat, id), l = etat.b4.q.locaux.find((y) => y.id === v.local); return Math.max(BASE_PDP(l), Math.floor((resteApres(j, l, v.surface, v.emprunt) - 5000) / 100) * 100); }
+function nettoyerOffre(etat, id, x = {}) {
+  const d = etat.deroule, c = (d.conflits || []).find((k) => k.ids.includes(id));
+  if (!c) throw new Error("Tu n'es pas dans une dispute.");
+  const l = etat.b4.q.locaux.find((y) => y.id === c.local);
+  return Math.max(BASE_PDP(l), Math.min(offreMax(etat, id), Math.round((+x.montant || BASE_PDP(l)) / 100) * 100));
+}
+// 1. les vœux de tous : ceux qui sont seuls sur leur local s'installent ; renvoie les disputes
 function resoudreOuverture(etat, choix) {
-  const e = etat.b4, h = rngDe(etat, "ouverture"), strat = STRATEGIE[etat.difficulte] || "bon";
+  const e = etat.b4, d = etat.deroule, h = rngDe(etat, "ouverture"), strat = STRATEGIE[etat.difficulte] || "bon";
   const voeux = {};
   for (const j of e.joueurs) {
     const o = etat.joueurs[j.ref];
     voeux[j.id] = o.bot || !choix[j.ref] ? voeuBot(etat, j, o.bot ? strat : "bon", h) : choix[j.ref];
-    if (!o.bot && !choix[j.ref]) (etat.deroule.auto = etat.deroule.auto || []).push(j.ref);
+    if (!o.bot && !choix[j.ref]) (d.auto = d.auto || []).push(j.ref);
   }
-  etat.deroule.voeux = Object.fromEntries(Object.entries(voeux).map(([i, v]) => [refDe(etat, +i), v]));
+  // test local uniquement : un bot vise le même local que le premier humain
+  if (process.env.MTB_TEST_DISPUTE) { const hum = e.joueurs.find((j) => !etat.joueurs[j.ref].bot && choix[j.ref]), bot = e.joueurs.find((j) => etat.joueurs[j.ref].bot); if (hum && bot) voeux[bot.id] = { ...voeux[bot.id], local: choix[hum.ref].local }; }
+  d.voeux = Object.fromEntries(Object.entries(voeux).map(([i, v]) => [refDe(etat, +i), v]));
   const parLocal = {};
-  for (const [i, v] of Object.entries(voeux)) (parLocal[v.local] = parLocal[v.local] || []).push({ i: +i, v });
-  const perdantsHumains = [], perdantsBots = [];
-  etat.deroule.disputes = [];
+  for (const [i, v] of Object.entries(voeux)) (parLocal[v.local] = parLocal[v.local] || []).push(+i);
+  d.conflits = []; d.offres = {}; d.disputes = [];
   for (const lid of Object.keys(parLocal)) {
-    const vs = parLocal[lid].sort((a, b) => b.v.pct - a.v.pct || h() - .5);
-    const dispute = vs.length > 1;
-    installer(etat, e.joueurs[vs[0].i], vs[0].v, dispute);
-    if (dispute) etat.deroule.disputes.push({ local: +lid, gagnant: refDe(etat, vs[0].i), offres: vs.map((x) => ({ id: refDe(etat, x.i), pct: x.v.pct })) });
-    for (const x of vs.slice(1)) (etat.joueurs[refDe(etat, x.i)].bot ? perdantsBots : perdantsHumains).push(x.i);
+    const is = parLocal[lid];
+    if (is.length === 1) { installer(etat, e.joueurs[is[0]], voeux[is[0]]); continue; }
+    const ids = is.map((i) => refDe(etat, i)), l = e.q.locaux.find((y) => y.id === +lid);
+    d.conflits.push({ local: +lid, ids });
+    // les bots font leur offre tout de suite
+    for (const i of is) if (etat.joueurs[refDe(etat, i)].bot) d.offres[refDe(etat, i)] = Math.min(offreMax(etat, refDe(etat, i)), Math.round(BASE_PDP(l) * (1 + voeux[i].pct) / 100) * 100);
   }
-  etat.deroule.perdantsBots = perdantsBots;
-  return perdantsHumains.map((i) => refDe(etat, i));
+  return d.conflits.some((c) => c.ids.some((id) => !etat.joueurs[id].bot));
 }
+// 2. les disputes se tranchent : la plus grosse offre l'emporte ; renvoie les humains qui doivent se replier
+function resoudreOffres(etat) {
+  const e = etat.b4, d = etat.deroule, h = rngDe(etat, "offres");
+  const perdantsHumains = [], perdantsBots = [];
+  for (const c of d.conflits) {
+    const l = e.q.locaux.find((y) => y.id === c.local);
+    const offres = c.ids.map((id) => ({ id, montant: d.offres[id] || BASE_PDP(l), t: h() })).sort((a, b) => b.montant - a.montant || a.t - b.t);
+    const g = offres[0];
+    installer(etat, jb(etat, g.id), d.voeux[g.id], g.montant);
+    d.disputes.push({ local: c.local, gagnant: g.id, offres: offres.map((x) => ({ id: x.id, montant: x.montant })) });
+    for (const x of offres.slice(1)) (etat.joueurs[x.id].bot ? perdantsBots : perdantsHumains).push(x.id);
+  }
+  d.perdantsBots = perdantsBots;
+  return perdantsHumains;
+}
+// 3. ceux qui ont perdu une dispute choisissent un autre local (sans dispute cette fois)
 function finirOuverture(etat, replis = {}) {
   const e = etat.b4, h = rngDe(etat, "repli"), d = etat.deroule;
-  // les humains qui se repliaient : leur choix s'il est encore libre, sinon le meilleur local restant
   for (const id of d.perdants || []) {
     const j = jb(etat, id), v0 = d.voeux[id], r = replis[id];
     let v = r && !occupes(e).has(r.local) ? r : null;
     if (!v) { const b = voeuBot(etat, j, "bon", h); v = { ...b, gamme: v0.gamme, surface: v0.surface, emprunt: v0.emprunt }; }
-    installer(etat, j, { ...v, pct: 0 }, false);
+    installer(etat, j, v);
   }
-  for (const i of d.perdantsBots || []) { const j = e.joueurs[i]; installer(etat, j, { ...voeuBot(etat, j, STRATEGIE[etat.difficulte] || "bon", h), pct: 0 }, false); }
+  for (const id of d.perdantsBots || []) { const j = jb(etat, id); installer(etat, j, voeuBot(etat, j, STRATEGIE[etat.difficulte] || "bon", h)); }
   synchroniser(etat);
 }
 
@@ -224,9 +248,13 @@ function vueProfil(etat, id) { const j = jb(etat, id); return { id: j.profil, ..
 const gammesVue = () => Object.fromEntries(Object.entries(P.GAMMES).map(([g, G]) => [g, { bande: G.bande, ref: G.ref, prod: G.prod, m2: G.m2, vise: Object.entries(G.aff).sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => K[x[0]]) }]));
 function vueOuverture(etat, id) {
   const e = etat.b4, d = etat.deroule, j = jb(etat, id);
-  return { climat: vueClimat(etat), profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(), pasDePorte: { coin: 8000, calme: 4000 },
+  const c = d.phase === "offre4" ? (d.conflits || []).find((k) => k.ids.includes(id)) : null;
+  let conflit = null;
+  if (c) { const l = e.q.locaux.find((y) => y.id === c.local), v = d.voeux[id];
+    conflit = { local: c.local, k: K[l.k], type: l.type, metro: l.metro, base: BASE_PDP(l), max: offreMax(etat, id), reste: Math.round(resteApres(j, l, v.surface, v.emprunt)), autres: c.ids.filter((x) => x !== id), mienne: (d.offres || {})[id] ?? null }; }
+  return { climat: vueClimat(etat), profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(),
     mien: d.phase === "repli4" ? (d.replis || {})[id] || null : (d.choix || {})[id] || null, repli: d.phase === "repli4", perdant: (d.perdants || []).includes(id),
-    voeu: d.voeux ? d.voeux[id] : null, disputes: d.disputes || [] };
+    voeu: d.voeux ? d.voeux[id] : null, disputes: d.disputes || [], conflit, enDispute: d.phase === "offre4" ? (d.conflits || []).length : 0 };
 }
 function vueAnnee(etat, id) {
   const e = etat.b4, j = jb(etat, id), G = P.GAMMES[j.gamme], ev = e.evts[e.an];
@@ -274,4 +302,4 @@ function vueBilan(etat, id) {
     quartier: vueQuartier(etat, id),
   };
 }
-module.exports = { vueClimat, init, nettoyerOuverture, resoudreOuverture, finirOuverture, debuterAnnee, nettoyer, resoudre, synchroniser, vueOuverture, vueAnnee, vueBilan, vueQuartier, vueProfil, PROFILS };
+module.exports = { vueClimat, init, nettoyerOuverture, nettoyerOffre, resoudreOffres, resoudreOuverture, finirOuverture, debuterAnnee, nettoyer, resoudre, synchroniser, vueOuverture, vueAnnee, vueBilan, vueQuartier, vueProfil, PROFILS };

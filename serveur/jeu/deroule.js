@@ -14,7 +14,7 @@ const CAMP = require("./campagne");
 const D3 = require("./deroule3");
 const D4 = require("./deroule4");
 
-const DUREES = { ouverture4: 150000, repli4: 45000, annee4: 180000, annee4Premiere: 240000, annee3: 150000, annee3Premiere: 210000, lancement: 155000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
+const DUREES = { ouverture4: 150000, offre4: 40000, repli4: 45000, annee4: 180000, annee4Premiere: 240000, annee3: 150000, annee3Premiere: 210000, lancement: 155000, enchere: 6000, enchereBots: 2500, repli: 30000, revelation: 15000, creation: 90000, annee: 120000, bilan: 90000 };
 const DESC_SECTEURS = {
   restaurant: "Gros volume, marges serrées", boulangerie: "Clients chaque matin, petits tickets", bar: "Grosse marge, tout se joue le soir",
   coiffeur: "Peu de stock, clientèle fidèle", vetements: "Du stock à financer, la mode tourne", sport: "Abonnements, il faut de la place",
@@ -102,6 +102,11 @@ function agir(etat, id, type, data = {}, now) {
       if (!s.bandes[data.gamme]) refuser("Gamme inconnue.");
       if (niveauDe(etat) && niveauDe(etat).gamme && data.gamme !== niveauDe(etat).gamme) refuser("Dans ce niveau, la gamme est imposée.");
       d.creations[id] = { enseigne: String(data.enseigne || "").trim().slice(0, 30) || s.nom, gamme: data.gamme, prix: +data.prix, salaries: +data.salaries, emprunt: Math.max(0, +data.emprunt || 0) };
+      return;
+    }
+    case "offre": {
+      if (etat.version !== 4 || d.phase !== "offre4") refuser("Les offres sont terminées.");
+      try { d.offres[id] = D4.nettoyerOffre(etat, id, data); } catch (e) { refuser(e.message); }
       return;
     }
     case "ouverture": {
@@ -307,7 +312,14 @@ function etape(etat, now) {
     }
     case "ouverture4": {
       if (!(hum.every((id) => d.choix[id]) || expire)) return d.fin;
-      d.perdants = D4.resoudreOuverture(etat, d.choix);
+      const humainsEnDispute = D4.resoudreOuverture(etat, d.choix);
+      if (humainsEnDispute) { d.phase = "offre4"; d.fin = now + DUREES.offre4; return "encore"; }
+      d.phase = "offre4"; d.fin = now; return "encore";
+    }
+    case "offre4": {
+      const attendus = (d.conflits || []).flatMap((c) => c.ids).filter((id) => !etat.joueurs[id].bot);
+      if (!(attendus.every((id) => d.offres[id] !== undefined) || expire)) return d.fin;
+      d.perdants = D4.resoudreOffres(etat);
       if (d.perdants.length) { d.phase = "repli4"; d.fin = now + DUREES.repli4; d.replis = {}; return "encore"; }
       D4.finirOuverture(etat); d.phase = "revelation"; d.fin = now + DUREES.revelation + 10000; d.prets = {}; return "encore";
     }
@@ -639,9 +651,10 @@ function vue4(etat, id, v) {
   v.moi.valeur = Math.round(M4.valeur(j4));
   for (const o of v.joueurs) {
     if (d.phase === "ouverture4") o.pret = !!d.choix[o.id] || o.bot;
+    if (d.phase === "offre4") o.pret = !(d.conflits || []).some((c) => c.ids.includes(o.id)) || (d.offres || {})[o.id] !== undefined || o.bot;
     if (d.phase === "repli4") o.pret = !(d.perdants || []).includes(o.id) || !!(d.replis || {})[o.id] || o.bot;
   }
-  if (["ouverture4", "repli4", "revelation"].includes(d.phase)) v.ouverture4 = D4.vueOuverture(etat, id);
+  if (["ouverture4", "offre4", "repli4", "revelation"].includes(d.phase)) v.ouverture4 = D4.vueOuverture(etat, id);
   if (d.phase !== "secteur") v.quartier4 = D4.vueQuartier(etat, id);
   if (d.phase === "annee") { v.annee4 = D4.vueAnnee(etat, id); v.mesDecisions = d.decisions[id] || null; }
   if (d.phase === "bilan" || d.phase === "fin") { v.bilan4 = D4.vueBilan(etat, id); v.bilan = vueBilan(etat, id); }
@@ -678,7 +691,7 @@ function vueFin(etat, id) {
 function resume(etat, place, now) {
   const v = vue(etat, place, now), m = v.moi || {};
   const attendu = { secteur: !m.secteur, local: v.monChoix === undefined || v.monChoix === null, repli: (v.perdants || []).includes(place) && !m.local,
-    creation: !v.maCreation, annee: !v.mesDecisions, ouverture4: !(etat.deroule.choix || {})[place], repli4: (etat.deroule.perdants || []).includes(place) && !(etat.deroule.replis || {})[place], enchere: v.enchere && v.enchere.actifs && v.enchere.actifs.includes(place) }[v.phase] || false;
+    creation: !v.maCreation, annee: !v.mesDecisions, ouverture4: !(etat.deroule.choix || {})[place], offre4: (etat.deroule.conflits || []).some((c) => c.ids.includes(place)) && (etat.deroule.offres || {})[place] === undefined, repli4: (etat.deroule.perdants || []).includes(place) && !(etat.deroule.replis || {})[place], enchere: v.enchere && v.enchere.actifs && v.enchere.actifs.includes(place) }[v.phase] || false;
   const h = etat.historique.at(-1);
   return { phase: v.phase, annee: v.annee, duree: v.duree, fin: etat.pauseDepuis ? null : v.fin, aJouer: !!attendu, pause: !!etat.pauseDepuis, campagne: etat.campagne || null,
     rang: h ? h.classement.indexOf(place) + 1 : null, nb: Object.keys(etat.joueurs).length,

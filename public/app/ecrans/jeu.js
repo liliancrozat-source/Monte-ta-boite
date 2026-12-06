@@ -6,7 +6,7 @@ import { agirJeu } from "../temps-reel.js";
 import { jouer, changerAmbiance, lireReglages, couperTout } from "../son.js";
 import { EcranAnnee, EcranBilan, EcranFin } from "./jeu-annee.js";
 import { EcranAnnee3, EcranBilan3 } from "./jeu-b3.js";
-import { EcranOuverture4, Revelation4, EcranAnnee4, EcranBilan4 } from "./jeu-b4.js";
+import { EcranOuverture4, EcranOffre4, Revelation4, EcranAnnee4, EcranBilan4 } from "./jeu-b4.js";
 import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe, RueEnchere } from "./vitrine.js";
 import { Plan } from "./plan.js";
 import { dejaVu, marquerVu } from "../vus.js";
@@ -141,6 +141,7 @@ function ecranPhase(jeu, p) {
     case "attribution": case "enchere": case "enchereLocal": return html`<${Encheres} ...${p} />`;
     case "repli": return html`<${Repli} ...${p} />`;
     case "ouverture4": case "repli4": return html`<${EcranOuverture4} ...${p} />`;
+    case "offre4": return html`<${EcranOffre4} ...${p} />`;
     case "revelation": return jeu.b4 ? html`<${Revelation4} ...${p} />` : html`<${Revelation} ...${p} />`;
     case "creation": return html`<${Creation} ...${p} />`;
     case "annee": return jeu.b4 ? html`<${EcranAnnee4} ...${p} />` : jeu.b3 ? html`<${EcranAnnee3} ...${p} />` : html`<${EcranAnnee} ...${p} />`;

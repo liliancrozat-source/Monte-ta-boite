@@ -1474,3 +1474,4 @@ html[data-theme="sombre"] .b4-legende { color: var(--encre-2); }
 .b4-imprevu .b4-lig.fin { border-bottom-color: #3E3856; }
 @keyframes b4-pop { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .b4-imprevu { animation: none; } }
+.b4-curseur { width: 100%; margin: 10px 0 4px; accent-color: #C8553D; height: 28px; }
