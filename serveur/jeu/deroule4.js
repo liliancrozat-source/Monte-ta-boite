@@ -237,7 +237,7 @@ function vueAnnee(etat, id) {
   return {
     an: e.an, annees: e.annees, evenement: { k: K[ev.k], pct: Math.round(ev.pct * 100) },
     caisse: Math.round(j.caisse), charges: { loyer: Math.round(c.loyer), sal: Math.round(c.sal), remb: Math.round(c.remb) }, dispo: Math.round(B4.disponible(j)),
-    salaireBase: P.SALAIRE, salaireMult: (j.h && j.h.salaire) || 1, loyerMult: (j.h && j.h.loyer) || 1, embauche: P.EMBAUCHE, licencie: P.LICENCIE,
+    salaireBase: P.SALAIRE, salaireMult: (j.h && j.h.salaire) || 1, loyerMult: (j.h && j.h.loyer) || 1, licencie: P.LICENCIE,
     staff: j.staff, prix: j.prix, salaire: j.salaire || "normal", gamme: j.gamme, bande: G.bande, prod: G.prod, m2: G.m2,
     surface: j.surface, surfaceTot: j.surface + (j.b2 ? j.b2.surface : 0), capSalle: Math.round(M4.surfTot(j) * G.m2), jours: P.JOURS, march: P.MARCH, impot: P.IMPOT, carte: j.niv.carte,
     interets: Math.round(j.dettes.reduce((s, x) => s + x.reste * P.TAUX, 0)), loyerPaye: Math.round(j.creditLoyer || 0),
@@ -256,6 +256,7 @@ function vueAnnee(etat, id) {
     rang: cl.indexOf(j.id) + 1,
     handicap: j.h ? { baton: j.h.type ? { type: j.h.type, texte: BATON[j.h.type], niveau: j.h.niveau, effet: j.h.type === "loyer" ? Math.round((j.h.loyer - 1) * 100) : j.h.type === "salaire" ? Math.round((j.h.salaire - 1) * 100) : Math.round((1 - j.h.attrait) * 100) } : null,
       aide: j.h.aide ? { type: j.h.aide, texte: AIDE[j.h.aide] } : null } : null,
+    imprevu: e.imprevuAnnonce ? { ic: e.imprevuAnnonce.ic, nom: e.imprevuAnnonce.nom, texte: e.imprevuAnnonce.texte } : null, embauche: (j.h && j.h.embauche) || P.EMBAUCHE,
     annonces: (e.batons || []).filter((b) => b.an === e.an).map((b) => ({ id: refDe(etat, b.id), texte: BATON[b.type], baton: true })).concat((e.aides || []).filter((a) => a.an === e.an).map((a) => ({ id: refDe(etat, a.id), texte: AIDE[a.t], aide: true }))),
   };
 }

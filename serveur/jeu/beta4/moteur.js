@@ -55,6 +55,12 @@ function tendance(e, z, an) {
 
 // ---------- L'imprévu : son effet dépend de ce que chacun a préparé ----------
 const IMPREVUS = {
+  // annoncés au début de l'année, avant les choix : il faut s'adapter
+  taxe: { avant: true, ic: "🧾", nom: "Nouvelle taxe locale", texte: "Tout le monde paie 8 000 € tout de suite, avant de faire ses choix." },
+  loyers: { avant: true, ic: "🏢", nom: "Les propriétaires augmentent les loyers", texte: "Tous les loyers prennent +20 % cette année." },
+  penurie: { avant: true, ic: "🧑‍🍳", nom: "Pénurie de personnel", texte: "Embaucher coûte 6 000 € par personne cette année, et tous les salaires prennent +8 %." },
+  prime: { avant: true, ic: "🎁", nom: "Prime de la mairie aux commerçants", texte: "Tout le monde reçoit 5 000 € tout de suite." },
+  // dévoilés à la révélation, après les choix
   hygiene: { ic: "🧪", nom: "Contrôle d'hygiène surprise", texte: "Les boutiques dont la salle n'a jamais été améliorée paient une amende et perdent un peu de réputation." },
   panne: { ic: "🔌", nom: "Grosse panne dans l'immeuble", texte: "Tout le monde paie les réparations, selon la taille de sa boutique : 150 € le m²." },
   critique: { ic: "🍷", nom: "Un critique passe dans le quartier", texte: "Très bonne réputation : +15 % de clients cette année. Réputation basse : −10 %." },
@@ -96,7 +102,7 @@ function creerPartie(seed, joueurs, opts = {}) {
   }
   if (opts.sansClimat) { e.climat = "calme"; e.regle = "normal"; }
   // un seul imprévu par partie, jamais l'année 1, dévoilé à la révélation
-  const ti = Object.keys(IMPREVUS);
+  const ti = ["taxe", "taxe", "loyers", "loyers", "penurie", "prime", "hygiene", "panne", "panne", "critique", "greve", "froid", "froid", "tournage"];
   e.imprevu = { type: ti[Math.floor(h() * ti.length)], an: 2 + Math.floor(h() * Math.max(1, e.annees - 1)) };
   // le loyer suit la foule du début de partie
   for (const l of e.q.locaux) l.foule = foule(e, l.zone, 1);
@@ -191,6 +197,7 @@ function debutAnnee(e) {
   const h = rng(e.seed + ":annee:" + e.an);
   e.evts[e.an] = { k: KS[Math.floor(h() * 4)], pct: h() < .5 ? .3 : -.2 };
   e.affaires = tirerAffaires(e, h);
+  e.imprevuAnnonce = null;
   // bâtons dans les roues : le 1er subit un coup annoncé, de pire en pire s'il reste 1er
   e.joueurs.forEach((j) => (j.h = null));
   if (P.BATONS && e.an >= 2 && e.joueurs.length >= 2) {
@@ -214,6 +221,18 @@ function debutAnnee(e) {
     D.h = Object.assign(D.h || {}, { aide: t, attrait: (D.h && D.h.attrait || 1) * (t === "bouche" ? 1 + .1 * f : 1), loyer: (D.h && D.h.loyer || 1) * (t === "loyer" ? 1 - .15 * f : 1) });
     e.aides = (e.aides || []).concat([{ an: e.an, id: D.id, t, f }]);
   }
+  // l'imprévu de la partie, s'il tombe avant les choix
+  if (e.imprevu && e.imprevu.an === e.an && IMPREVUS[e.imprevu.type].avant) {
+    const t = e.imprevu.type, eff = {};
+    for (const j of e.joueurs) {
+      const H = (j.h = j.h || {});
+      if (t === "taxe") { j.caisse -= 8000; eff[j.id] = -8000; }
+      if (t === "prime") { j.caisse += 5000; eff[j.id] = 5000; }
+      if (t === "loyers") { H.loyer = (H.loyer || 1) * 1.2; eff[j.id] = 20; }
+      if (t === "penurie") { H.embauche = 6000; H.salaire = (H.salaire || 1) * 1.08; eff[j.id] = 8; }
+    }
+    e.imprevuAnnonce = { type: t, ...IMPREVUS[t], effets: eff };
+  }
 }
 function resoudre(e, decs) {
   const an = e.an, h = rng(e.seed + ":resolution:" + e.an), J = e.joueurs, rapport = { an, affaires: [], coups: [] };
@@ -225,7 +244,7 @@ function resoudre(e, decs) {
     const remise = an >= 2 && rang.indexOf(j.id) >= J.length - 2 ? 1 - P.RATTRAPAGE : 1;
     d.prix = clamp(d.prix, ...P.GAMMES[j.gamme].bande); d.salaire = d.salaire || "normal";
     const delta = d.staff - j.staff;
-    if (j.staff > 0) j.caisse -= delta > 0 ? delta * P.EMBAUCHE : -delta * P.LICENCIE; // l'équipe de départ s'embauche sans frais
+    if (j.staff > 0) j.caisse -= delta > 0 ? delta * ((j.h && j.h.embauche) || P.EMBAUCHE) : -delta * P.LICENCIE; // l'équipe de départ s'embauche sans frais
     if (d.emprunt > 0) { j.caisse += d.emprunt; j.dettes.push({ capital: d.emprunt, reste: d.emprunt }); j.emprunte += d.emprunt; }
     for (const f of (d.amelio || []).slice(0, P.AMELIO_PAR_AN)) { const c = P.AMELIO[Math.min(3, j.niv[f])] * remise; j.caisse -= c; j.investi += c; j.niv[f]++; }
     if (d.renov && e.an >= P.B2_AN && (j.renov || 0) < 2) { const c = P.RENOV[j.renov || 0] * remise; j.caisse -= c; j.investi += c; j.renov = (j.renov || 0) + 1; }
@@ -275,7 +294,8 @@ function resoudre(e, decs) {
     rapport.coups.push({ de: j.id, cible: t.id, type: c.type, pris });
   }
   // 3b. l'imprévu de la partie (une seule fois)
-  if (e.imprevu && e.imprevu.an === an) {
+  if (e.imprevuAnnonce) rapport.imprevu = e.imprevuAnnonce;
+  if (e.imprevu && e.imprevu.an === an && !IMPREVUS[e.imprevu.type].avant) {
     const t = e.imprevu.type, eff = {};
     for (const j of J) {
       const m = mods[j.id];

@@ -200,6 +200,7 @@ export function EcranAnnee4({ code, jeu }) {
   const haut = html`<${Haut} jeu=${jeu} titre=${"Année " + a.an + " sur " + a.annees} etapes=${["Ta boutique", "Le quartier"]} ici=${etape} onEtape=${(n) => { setEtape(n); window.scrollTo(0, 0); }} />`;
   const annonces = html`
     <div class="b4-bandeau nuit"><span class="b4-ic">📣</span><span><small>CETTE ANNÉE, ANNONCÉ À TOUS</small><b>${ev.pct > 0 ? "+" : "−"}${Math.abs(ev.pct)} % ${deK(ev.k)} dans le quartier</b></span></div>
+    ${a.imprevu && html`<div class="b4-imprevu"><div class="b4-imprevu-h"><span class="b4-ic">${a.imprevu.ic}</span><span><small>L'IMPRÉVU DE LA PARTIE</small><b>${a.imprevu.nom}</b></span></div><p>${a.imprevu.texte}</p></div>`}
     ${a.handicap && a.handicap.baton && html`<div class="b4-bandeau rouge"><b>Tu es 1er : ${a.handicap.baton.texte.toLowerCase()}</b> (${a.handicap.baton.type === "attrait" ? "−" : "+"}${a.handicap.baton.effet} % cette année${a.handicap.baton.niveau > 1 ? ", " + a.handicap.baton.niveau + "e année en tête" : ""}).</div>`}
     ${a.handicap && a.handicap.aide && html`<div class="b4-bandeau vert"><b>Coup de pouce : ${a.handicap.aide.texte.toLowerCase()}</b> cette année.</div>`}`;
   if (etape === 1) return html`<div class="b3">${haut}
@@ -293,7 +294,7 @@ export function EcranBilan4({ code, jeu }) {
     <div class="b3-corps">
       <b class="b3-t" style="font-size:22px">Ce qui s'est passé</b>
       ${r.imprevu && (() => { const im = r.imprevu, moi = im.effets[jeu.moi.id];
-        const txt = (v) => (im.type === "hygiene" || im.type === "panne" ? (v < 0 ? "− " + euros(-v) : "rien") : im.type === "greve" ? "marchandises +10 %" : v === 0 ? "aucun effet" : (v > 0 ? "+" : "−") + Math.abs(v) + " % de clients");
+        const txt = (v) => (["hygiene", "panne", "taxe", "prime"].includes(im.type) ? (v < 0 ? "− " + euros(-v) : v > 0 ? "+ " + euros(v) : "rien") : im.type === "greve" ? "marchandises +10 %" : im.type === "loyers" ? "loyer +20 %" : im.type === "penurie" ? "salaires +8 %, embauches à 6 000 €" : v === 0 ? "aucun effet" : (v > 0 ? "+" : "−") + Math.abs(v) + " % de clients");
         return html`<div class="b4-imprevu"><div class="b4-imprevu-h"><span class="b4-ic">${im.ic}</span><span><small>L'IMPRÉVU DE LA PARTIE</small><b>${im.nom}</b></span></div>
           <p>${im.texte}</p>
           <div class="b4-lig fin gras"><span>Pour toi</span><span>${txt(moi)}</span></div>
