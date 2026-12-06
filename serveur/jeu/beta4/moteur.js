@@ -15,7 +15,7 @@ const P = {
   ELAST: 2.0, ZONE_CHEZ: 1.4, ZONE_AILLEURS: .8, COIN: 1.2, CALME: .9, METRO: 1.3,
   LOYER_COIN: 400, LOYER_CALME: 200, LOYER_METRO: 1.15, TRAVAUX: 500, AGRANDIR_M2: 700,
   M2_CLIENT: 1.4, PROD: 15, SALAIRE: 6500, EMBAUCHE: 3000, LICENCIE: 3000, MARCH: .40,
-  AMELIO: [8000, 12000, 18000, 27000], TAUX: .07, DUREE: 5, DECOUVERT: .12,
+  AMELIO: [15000, 22000, 33000, 50000], AMELIO_PAR_AN: 1, TAUX: .07, DUREE: 5, DECOUVERT: .12,
   INVEST_VALEUR: .5, RESULTAT_VALEUR: 1.5, IMPOT: .25,
 };
 const KS = ["A", "E", "F", "T"];
@@ -173,7 +173,7 @@ function resoudre(e, decs) {
     const delta = d.staff - j.staff;
     if (j.staff > 0) j.caisse -= delta > 0 ? delta * P.EMBAUCHE : -delta * P.LICENCIE; // l'équipe de départ s'embauche sans frais
     if (d.emprunt > 0) { j.caisse += d.emprunt; j.dettes.push({ capital: d.emprunt, reste: d.emprunt }); j.emprunte += d.emprunt; }
-    for (const f of d.amelio || []) { const c = P.AMELIO[Math.min(3, j.niv[f])] * remise; j.caisse -= c; j.investi += c; j.niv[f]++; }
+    for (const f of (d.amelio || []).slice(0, P.AMELIO_PAR_AN)) { const c = P.AMELIO[Math.min(3, j.niv[f])] * remise; j.caisse -= c; j.investi += c; j.niv[f]++; }
     if (d.renov && e.an >= P.B2_AN && (j.renov || 0) < 2) { const c = P.RENOV[j.renov || 0] * remise; j.caisse -= c; j.investi += c; j.renov = (j.renov || 0) + 1; }
     if (d.agrandir) { const c = d.agrandir * P.AGRANDIR_M2; j.caisse -= c; j.investi += c; j.surface += d.agrandir; }
     j.staff = d.staff; j.prix = d.prix; j.salaire = d.salaire;

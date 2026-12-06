@@ -232,8 +232,8 @@ export function EcranAnnee4({ code, jeu }) {
         <div class="b4-lig total"><b>Ce que ta boutique rapporte</b><b class=${c.activite < 0 ? "neg" : "pos"}>${c.activite < 0 ? "− " : "+ "}${euros(Math.abs(c.activite))}</b></div>
         <small class="b4-aide">${a.dernier ? `L'an dernier : bénéfice ${euros(a.dernier.resultat)} · réputation ${String(a.rep).replace(".", ",")}/5. ` : ""}Les rivaux sont supposés garder leurs prix : une indication, pas une promesse.</small>
       </div>
-      <div class="b3-sec"><span>AMÉLIORER</span><small>le prix monte à chaque achat d'une famille</small></div>
-      ${a.amelios.map((x) => { const sel = d.amelio.includes(x.f); return html`<button type="button" class=${"b3-choix" + (sel ? " sel" : "")} onClick=${() => maj({ amelio: sel ? d.amelio.filter((f) => f !== x.f) : d.amelio.concat(x.f) })}>
+      <div class="b3-sec"><span>AMÉLIORER</span><small>1 par an · le prix monte à chaque achat d'une famille</small></div>
+      ${a.amelios.map((x) => { const sel = d.amelio.includes(x.f); return html`<button type="button" class=${"b3-choix" + (sel ? " sel" : "")} onClick=${() => maj({ amelio: sel ? [] : [x.f] })}>
         <span class="b3-choix-c"><b>${x.nom} <small style="display:inline;color:#7B4FC0">niveau ${x.niveau} → ${x.niveau + 1}</small></b><small>${x.f === "mkt" ? "+8 % de clients, pour toujours" : x.f === "salle" ? "Meilleure réputation, pour toujours" : "+5 % de ventes et +4 % de clients, pour toujours"}</small></span>
         <b class="b3-prix">${euros(x.cout)}</b>${sel ? html`<span class="b3-ok">✓</span>` : html`<span class="b4-rond"></span>`}</button>`; })}
       <div class="b3-carte"><div class="b4-lig"><span><b>Agrandir ta boutique</b><small>${euros(a.agrandirM2)} le m² · ${a.surfaceTot} m² aujourd'hui</small></span>

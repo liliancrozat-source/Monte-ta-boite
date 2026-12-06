@@ -132,7 +132,7 @@ function nettoyer(etat, id, x = {}) {
   const prix = Math.max(G.bande[0], Math.min(G.bande[1], Math.round((+x.prix || j.prix) * 2) / 2));
   const staff = Math.max(1, Math.min(30, Math.round(+x.staff || j.staff || 1)));
   const salaire = ["bien", "normal", "sous"].includes(x.salaire) ? x.salaire : "normal";
-  const amelio = [...new Set((Array.isArray(x.amelio) ? x.amelio : []).filter((f) => FAM[f]))];
+  const amelio = [...new Set((Array.isArray(x.amelio) ? x.amelio : []).filter((f) => FAM[f]))].slice(0, P.AMELIO_PAR_AN);
   const agrandir = [0, 10, 20].includes(+x.agrandir) ? +x.agrandir : 0;
   const emprunt = Math.max(0, Math.min(100000, Math.round((+x.emprunt || 0) / 1000) * 1000));
   const affaires = {};

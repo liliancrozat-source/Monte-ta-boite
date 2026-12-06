@@ -113,6 +113,7 @@ function decider(e, j, strat, h) {
   const peutEmprunter = strat !== "prudent";
   for (const o of opts) {
     if (o.v <= o.c * (strat === "gros" ? 1.05 : 1.2)) continue;
+    if (o.t === "amelio" && d.amelio.length >= P.AMELIO_PAR_AN) continue;
     let cout = o.c;
     if (o.t === "affaire" && o.a.type !== "grossiste") {
       // surenchère en % : plus l'affaire vaut par rapport à son prix, plus on monte
