@@ -113,6 +113,12 @@ export function Accueil({ joueur }) {
   const [parties, setParties] = useState(() => enCache("parties"));
   const [invitations, setInvitations] = useState(() => enCache("invitations") || []);
   const [feuille, setFeuille] = useState(null);
+  // le niveau 1 de la campagne sert de tuto : on y pousse les nouveaux, sans les obliger
+  const [tutoFait, setTutoFait] = useState(() => { const c = enCache("tutoFait"); return c === null || c === undefined ? true : c; });
+  const [rappel, setRappel] = useState(null);
+  useEffect(() => { api("/campagne").then((r) => setTutoFait(mettreEnCache("tutoFait", !!(r.progres && r.progres[1] && r.progres[1].etoiles > 0) || !!(r.enCours && r.enCours.campagne === 1)))).catch(() => {}); }, []);
+  const lancerTuto = async () => { try { const r = await api("/campagne/1/jouer", {}); location.hash = "#/partie/" + r.code; } catch (e) { toast(e.message || "Impossible de lancer le tuto"); } };
+  const ouvrir = (f) => (tutoFait ? setFeuille(f) : setRappel(f));
   useEffect(() => {
     api("/parties").then((r) => setParties(mettreEnCache("parties", r.parties))).catch(() => setParties((x) => x || []));
     // les invitations arrivent en direct, et on revérifie quand l'appli revient au premier plan
@@ -131,8 +137,8 @@ export function Accueil({ joueur }) {
   const vitrine = avecVitrine ? avecVitrine.resume.vitrine : null;
   const vide = false; // toujours la même disposition ; sans partie en cours, un cadre en pointillés
   const cartes = (grand) => html`<div class=${"modes" + (grand ? " grand" : "")}>
-    <button type="button" class="mode" style="background:#C8553D" onClick=${() => setFeuille("ligne")}>${ILL_LIGNE}<b>${grand ? "Jouer en ligne" : "En ligne"}</b><span>${grand ? "Crée une partie privée ou classée, ou rejoins tes potes" : "Avec tes potes, privée ou classée"}</span></button>
-    <button type="button" class="mode" style="background:#2A9D8F" onClick=${() => setFeuille("solo")}>${ILL_SOLO}<b>${grand ? "Jouer en solo" : "Solo"}</b><span>${grand ? "Une partie contre des bots, à ton rythme" : "Contre des bots, 3 niveaux"}</span></button></div>`;
+    <button type="button" class="mode" style="background:#C8553D" onClick=${() => ouvrir("ligne")}>${ILL_LIGNE}<b>${grand ? "Jouer en ligne" : "En ligne"}</b><span>${grand ? "Crée une partie privée ou classée, ou rejoins tes potes" : "Avec tes potes, privée ou classée"}</span></button>
+    <button type="button" class="mode" style="background:#2A9D8F" onClick=${() => ouvrir("solo")}>${ILL_SOLO}<b>${grand ? "Jouer en solo" : "Solo"}</b><span>${grand ? "Une partie contre des bots, à ton rythme" : "Contre des bots, 3 niveaux"}</span></button></div>`;
 
   return html`<div class="ecran accueil2">
     ${vide ? html`<div class="scene hero-nuit"><${RueAccueil} vitrine=${vitrine} nuit=${true} hauteur=${350} />
@@ -148,10 +154,14 @@ export function Accueil({ joueur }) {
         <div class="etiq">TES PARTIES</div>
         ${!parties ? html`<${Squelette} n=${2} haut=${86} />` : html`${enCours.length ? enCours.slice(0, 2).map((p) => html`<${CarteEnCours} p=${p} />`) : html`<div class="carte vide">Aucune partie en cours pour l'instant.</div>`}
           ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`}
+        ${!tutoFait && html`<button type="button" class="carte-tuto" onClick=${lancerTuto}><span class="ct-ic">🎓</span><span><small>NOUVEAU ? COMMENCE ICI</small><b>Le tuto : niveau 1 de la campagne</b><span>Environ 10 minutes pour comprendre les règles en jouant.</span></span><b class="ct-go">›</b></button>`}
         <div class="etiq" style="margin-top:4px">NOUVELLE PARTIE</div>
         ${cartes(false)}
         <${SaisieCode} />
       </main>`}
+    ${rappel && html`<div class="voile-rappel" onClick=${() => setRappel(null)}><div class="feuille-rappel" role="dialog" aria-label="Le tuto" onClick=${(e) => e.stopPropagation()}>
+      <span class="ct-ic">🎓</span><b>Tu n'as pas encore fait le tuto</b><p>Le niveau 1 de la campagne explique les règles en jouant, en 10 minutes environ. Tu comprendras mieux tes parties ensuite.</p>
+      <button type="button" class="b-ok" onClick=${lancerTuto}>Faire le tuto</button><button type="button" class="b-non" onClick=${() => { const f = rappel; setRappel(null); setFeuille(f); }}>Jouer quand même</button></div></div>`}
     ${feuille === "ligne" && html`<${FeuilleEnLigne} fermer=${() => setFeuille(null)} />`}
     ${feuille === "solo" && html`<${FeuilleSolo} fermer=${() => setFeuille(null)} />`}
     <${Barre} actif="accueil" />

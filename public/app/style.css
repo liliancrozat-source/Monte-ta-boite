@@ -1585,3 +1585,19 @@ html[data-theme="sombre"] :is(.b4-classe-l, .b4-rev-af) { border-top-color: #3A3
 html[data-theme="sombre"] .b4-coup, html[data-theme="sombre"] .b4-coup-ligne { background: #3A1F1B; }
 html[data-theme="sombre"] .b4-fam-chez { background: #2E2A47; }
 .b4-moyen { font-size: 16px !important; }
+
+/* accueil : pousser vers le tuto (niveau 1 de la campagne), sans obliger */
+.carte-tuto { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #FFF1CF; color: #1E1B2E; border: 2.5px solid #1E1B2E; border-radius: 16px; padding: 12px 14px; box-shadow: 3px 3px 0 #1E1B2E; margin: 4px 0 8px; }
+.carte-tuto .ct-ic, .feuille-rappel .ct-ic { font-size: 30px; }
+.carte-tuto > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.carte-tuto small { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: #C8553D; }
+.carte-tuto b { font-size: 15px; } .carte-tuto span span { font-size: 12.5px; color: #6E6758; }
+.carte-tuto .ct-go { font-size: 22px; }
+.voile-rappel { position: fixed; inset: 0; z-index: 9000; background: rgba(20, 18, 32, .55); display: flex; align-items: center; justify-content: center; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.feuille-rappel { width: 100%; max-width: 420px; background: #FFF8EE; color: #1E1B2E; border: 2.5px solid #1E1B2E; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.feuille-rappel b { font-size: 18px; } .feuille-rappel p { margin: 0 0 6px; font-size: 14px; color: #6E6758; }
+.feuille-rappel button { width: 100%; border-radius: 14px; padding: 13px; font-weight: 800; font-size: 15px; border: 2px solid #1E1B2E; }
+.feuille-rappel .b-ok { background: #C8553D; color: #fff; box-shadow: 3px 3px 0 #1E1B2E; } .feuille-rappel .b-non { background: #fff; color: #1E1B2E; }
+html[data-theme="sombre"] :is(.carte-tuto, .feuille-rappel) { background: #2A2640; color: var(--encre); border-color: #4A4466; box-shadow: none; }
+html[data-theme="sombre"] .feuille-rappel .b-non { background: #2E2A47; color: var(--encre); }
+html[data-theme="sombre"] :is(.carte-tuto span span, .feuille-rappel p) { color: var(--encre-2); }

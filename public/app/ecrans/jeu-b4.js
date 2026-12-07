@@ -271,7 +271,8 @@ export function EcranAnnee4({ code, jeu }) {
 
   const valider = async () => { const ok = await agir("decisions", { ...d, valide: true }); if (ok) jouer("caisse"); };
   const aller = (n) => { setVue(null); setEtape(n); };
-  const haut = html`<${Haut} jeu=${jeu} titre=${titre} etapes=${["Ta boutique", "Les affaires"]} ici=${etape} onEtape=${aller} />`;
+  const seule = !a.affaires.length && !a.coups.length; // campagne, niveau 1 : pas d'affaires, une seule étape
+  const haut = seule ? html`<${Haut} jeu=${jeu} titre=${titre} />` : html`<${Haut} jeu=${jeu} titre=${titre} etapes=${["Ta boutique", "Les affaires"]} ici=${etape} onEtape=${aller} />`;
   const ouvrirVue = (v) => { setAvantVue({ agrandir: d.agrandir, ouvrir2: d.ouvrir2, amelio: d.amelio, renov: d.renov }); setVue(v); };
   const annuler = () => { if (avantVue) maj(avantVue); setVue(null); };
   const finSous = "Il te restera fin décembre";
@@ -372,12 +373,12 @@ export function EcranAnnee4({ code, jeu }) {
         ${c.impot > 0 && html`<div class="b4-lig fin"><span>Impôt</span><b class="neg">− ${euros(c.impot)}</b></div>`}
         <small class="b4-aide">Les rivaux sont supposés garder leurs prix : une indication, pas une promesse.</small>
       </details>
-      <button type="button" class="b4-entree" onClick=${() => ouvrirVue("grandir")}><span class="b4-ic">🏗️</span><span><b>Grandir</b><small>${d.ouvrir2 && loB2 ? "2e boutique : " + K_NOM[loB2.k] + " · " + (loB2.type === "coin" ? "coin" : "rue calme") + " · " + d.ouvrir2.surface + " m²" : d.agrandir ? "Agrandir de " + d.agrandir + " m²" : a.palier && !a.b2 ? "Agrandir ta boutique ou en ouvrir une 2e" : "Agrandir ta boutique"}</small></span>${d.ouvrir2 || d.agrandir ? html`<span class="b3-ok">✓</span>` : html`<b class="b4-chev">›</b>`}</button>
-      <button type="button" class="b4-entree" onClick=${() => ouvrirVue("ameliorer")}><span class="b4-ic">⭐</span><span><b>Améliorer</b><small>${am ? am.nom + " niveau " + (am.niveau + 1) + (d.renov ? " + grande rénovation" : "") : d.renov ? "Grande rénovation" : "1 amélioration par an"}</small></span>${am || d.renov ? html`<span class="b3-ok">✓</span>` : html`<b class="b4-chev">›</b>`}</button>
+      ${!seule && html`<button type="button" class="b4-entree" onClick=${() => ouvrirVue("grandir")}><span class="b4-ic">🏗️</span><span><b>Grandir</b><small>${d.ouvrir2 && loB2 ? "2e boutique : " + K_NOM[loB2.k] + " · " + (loB2.type === "coin" ? "coin" : "rue calme") + " · " + d.ouvrir2.surface + " m²" : d.agrandir ? "Agrandir de " + d.agrandir + " m²" : a.palier && !a.b2 ? "Agrandir ta boutique ou en ouvrir une 2e" : "Agrandir ta boutique"}</small></span>${d.ouvrir2 || d.agrandir ? html`<span class="b3-ok">✓</span>` : html`<b class="b4-chev">›</b>`}</button>
+      <button type="button" class="b4-entree" onClick=${() => ouvrirVue("ameliorer")}><span class="b4-ic">⭐</span><span><b>Améliorer</b><small>${am ? am.nom + " niveau " + (am.niveau + 1) + (d.renov ? " + grande rénovation" : "") : d.renov ? "Grande rénovation" : "1 amélioration par an"}</small></span>${am || d.renov ? html`<span class="b3-ok">✓</span>` : html`<b class="b4-chev">›</b>`}</button>`}
       <div class="b3-carte"><div class="b4-lig"><span><b>Emprunter</b><small>7 % par an · remboursé sur 5 ans dès l'an prochain</small></span>
         <${Pas} label="Emprunt" val=${euros(d.emprunt)} moins=${() => maj({ emprunt: Math.max(0, d.emprunt - 5000) })} plus=${() => maj({ emprunt: Math.min(100000, d.emprunt + 5000) })} aMoins=${d.emprunt > 0} aPlus=${d.emprunt < 100000} /></div></div>
     </div>
-    <${Barre} fin=${true} reste=${c.fin} base=${Math.max(1, Math.abs(c.base) + c.activite)} sous=${finSous} occupe=${occupe} texte="Suivant : les affaires →" suite=${() => aller(2)} />
+    <${Barre} fin=${true} reste=${c.fin} base=${Math.max(1, Math.abs(c.base) + c.activite)} sous=${finSous} occupe=${occupe} texte=${seule ? "Valider l'année" : "Suivant : les affaires →"} suite=${seule ? valider : () => aller(2)} />
   </div>`;
   }
 

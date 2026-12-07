@@ -203,11 +203,11 @@ function debutAnnee(e) {
   e.an++;
   const h = rng(e.seed + ":annee:" + e.an);
   e.evts[e.an] = { k: KS[Math.floor(h() * 4)], pct: h() < .5 ? .3 : -.2 };
-  e.affaires = tirerAffaires(e, h);
+  e.affaires = e.sansAffaires ? [] : tirerAffaires(e, h); // campagne : les premiers niveaux introduisent les règles une à une
   e.imprevuAnnonce = null;
   // bâtons dans les roues : le 1er subit un coup annoncé, de pire en pire s'il reste 1er
   e.joueurs.forEach((j) => (j.h = null));
-  if (P.BATONS && e.an >= 2 && e.joueurs.length >= 2) {
+  if (P.BATONS && !e.sansHandicaps && e.an >= 2 && e.joueurs.length >= 2) {
     const cl = classement(e), L = e.joueurs[cl[0]], S = e.joueurs[cl[1]];
     L.serie = (e.leaderPrec === L.id ? (L.serie || 0) : 0) + 1; e.leaderPrec = L.id;
     const avance = clamp((valeur(L) - valeur(S)) / Math.max(1, Math.abs(valeur(L))), 0, .5);
@@ -218,7 +218,7 @@ function debutAnnee(e) {
     e.batons = (e.batons || []).concat([{ an: e.an, id: L.id, ...L.h, avance }]);
   }
   // coup de pouce au dernier : aide annoncée, plus forte s'il est loin et s'il reste dernier
-  if (P.AIDE && e.an >= 2 && e.joueurs.length >= 2) {
+  if (P.AIDE && !e.sansHandicaps && e.an >= 2 && e.joueurs.length >= 2) {
     const cl = classement(e), D = e.joueurs[cl.at(-1)], A = e.joueurs[cl.at(-2)];
     D.serieD = (e.dernierPrec === D.id ? (D.serieD || 0) : 0) + 1; e.dernierPrec = D.id;
     const retard = clamp((valeur(A) - valeur(D)) / Math.max(1, Math.abs(valeur(A))), 0, .6);
@@ -293,7 +293,7 @@ function resoudre(e, decs) {
   });
   // 3. coups
   for (const j of J) {
-    const c = decs[j.id].coup; if (!c) continue;
+    const c = decs[j.id].coup; if (!c || e.sansCoups) continue;
     const t = J[c.cible]; if (!t || t === j) continue;
     j.coups++;
     const pris = h() < 1 / 3, cout = COUPS[c.type];

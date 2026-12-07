@@ -47,6 +47,9 @@ function init(etat) {
     return { nom: o.nom, ref: id, profil: c4.profil, apport: c4.apport }; });
   const e = M4.creerPartie(etat.graine + ":b4", joueurs, { annees: etat.duree, climat: c4.climat, regle: c4.regle, imprevu: c4.imprevu });
   if (c4.gamme) e.gammeImposee = c4.gamme;
+  if (c4.affaires === false) e.sansAffaires = true;
+  if (c4.coups === false) e.sansCoups = true;
+  if (c4.handicaps === false) e.sansHandicaps = true;
   e.ordre = ordre;
   etat.b4 = e;
   etat.contexte.victoire = "valeur";
@@ -299,7 +302,7 @@ function vueAnnee(etat, id) {
     renov: { niveau: j.renov || 0, cout: (j.renov || 0) < 2 ? P.RENOV[j.renov || 0] : null },
     emprunt: { taux: P.TAUX, duree: P.DUREE },
     affaires: e.affaires.map((a, i) => { const o = M4.offreAffaire(e, j, a); return { i, type: a.type, k: K[a.k], ...AFF[a.type], prix: o.prix, m2: o.m2 || null, gagnants: M4.GAGNANTS(e, a) }; }),
-    coups: e.an >= 2 ? Object.entries(COUPS).map(([type, x]) => ({ type, ...x })) : [],
+    coups: e.an >= 2 && !e.sansCoups ? Object.entries(COUPS).map(([type, x]) => ({ type, ...x })) : [],
     cibles: e.joueurs.filter((x) => x.id !== j.id).map((x) => ({ id: x.ref, rang: cl.indexOf(x.id) + 1 })),
     rang: cl.indexOf(j.id) + 1,
     handicap: j.h ? { baton: j.h.type ? { type: j.h.type, texte: BATON[j.h.type], niveau: j.h.niveau, effet: j.h.type === "loyer" ? Math.round((j.h.loyer - 1) * 100) : j.h.type === "salaire" ? Math.round((j.h.salaire - 1) * 100) : Math.round((1 - j.h.attrait) * 100) } : null,

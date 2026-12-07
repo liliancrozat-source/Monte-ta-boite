@@ -112,7 +112,7 @@ export function Jeu({ code, partie, joueur }) {
   if (!jeu) return html`<div class="ecran"><main class="contenu"><div class="carte vide">Chargement de la partie…</div></main></div>`;
   codeCourant = code;
   const p = { code, jeu, joueur };
-  return html`<${BandeauArret} jeu=${jeu} />${ecranPhase(jeu, p)}${jeu.campagne && jeu.campagne.tuto && html`<${Tuto} phase=${jeu.phase} />`}`;
+  return html`<${BandeauArret} jeu=${jeu} />${ecranPhase(jeu, p)}${jeu.campagne && jeu.campagne.tuto && html`<${Tuto} phase=${jeu.phase} />`}${jeu.campagne && jeu.campagne.nouveau && jeu.phase === "annee" && html`<${Tuto} phase=${"nouveau-" + jeu.campagne.n} texte=${jeu.campagne.nouveau} />`}`;
 }
 
 // ---------------- Tutoriel du niveau 1 de campagne : une bulle par étape, une seule fois ----------------
@@ -121,15 +121,15 @@ const TUTO = {
   ouverture4: ["Choisis ton local", "Le plan montre 4 zones, chacune avec sa clientèle. Les bonshommes disent s'il y a du monde, les flèches si ça va monter ou baisser. Un coin est plus passant mais plus cher. Puis choisis ta gamme et ta surface : la 1re année de loyer se paie tout de suite."],
   offre4: ["Un local disputé", "Quelqu'un veut le même local. Chacun propose en secret un pas-de-porte : le plus offrant le prend, l'autre choisit un autre local. Tu ne paies que si tu gagnes."],
   revelation: ["Qui a ouvert où", "Le quartier se dévoile. Tout le monde se partage les mêmes clients : ta zone, ton prix et ta réputation font la différence."],
-  annee: ["Ton année en 2 étapes", "1. Ta boutique : ton équipe, ton prix, tes salaires. La jauge te dit combien de clients veulent venir, combien tu peux en servir, et ce qui te limite. 2. Les affaires du quartier : chacun répond en secret, tu ne paies que si tu gagnes. Le bas de l'écran te dit ce qu'il te restera fin décembre."],
+  annee: ["Ton année", "Règle ton équipe, ton prix et tes salaires. La jauge te dit combien de clients veulent venir, combien tu peux en servir, et ce qui te limite : ton équipe ou ta salle. Le bas de l'écran te dit ce qu'il te restera fin décembre. Le loyer et les salaires sont payés par tes ventes de l'année."],
   bilan: ["Le bilan", "D'abord ce qui s'est passé, toujours dans le même ordre. Puis ton année en une phrase et trois barres : touche une barre pour voir son détail."],
 };
 const lireTuto = () => { try { return JSON.parse(localStorage.getItem("mtb-tuto") || "[]"); } catch (e) { return []; } };
-function Tuto({ phase }) {
+function Tuto({ phase, texte }) {
   const cle = phase === "repli4" ? "ouverture4" : phase;
   const [vus, setVus] = useState(lireTuto);
-  const t = TUTO[cle];
-  if (!t || vus.includes(cle) || vus.includes("tout")) return null;
+  const t = texte || TUTO[cle];
+  if (!t || vus.includes(cle) || (!texte && vus.includes("tout"))) return null;
   const marquer = (k) => { const v = vus.concat(k); setVus(v); try { localStorage.setItem("mtb-tuto", JSON.stringify(v)); } catch (e) {} };
   return html`<div class="tuto" role="note"><div class="t-h"><b>${t[0]}</b></div><p>${t[1]}</p>
     <div class="t-b"><button type="button" onClick=${() => marquer("tout")}>Passer le tuto</button><button type="button" class="ok" onClick=${() => marquer(cle)}>Compris</button></div></div>`;
