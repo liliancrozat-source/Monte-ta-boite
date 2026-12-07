@@ -180,14 +180,16 @@ function Contexte({ code, jeu, suite }) {
       <${Quartier} ville=${c.lieu.ville} nuit=${jeu.nuit} hauteur=${250} /></${Scene}>
     <main class="panneau">
       <div class=${cl(1)}><${PlaqueLieu} lieu=${c.lieu} />
-        <div class="sous" style="margin:2px 0 8px">${c.lieu.desc}</div>
-        <div class="jauges4">${c.lieu.jauges.slice(0, 4).map(([n, v]) => html`<div>${n}<${Points} n=${v} /></div>`)}</div></div>
+        ${jeu.b4 ? html`<div class="sous" style="margin:2px 0 8px">4 zones, une par clientèle : les aisés, les étudiants, les familles et les touristes. Tu découvres le plan en choisissant ton local.</div>`
+          : html`<div class="sous" style="margin:2px 0 8px">${c.lieu.desc}</div>
+        <div class="jauges4">${c.lieu.jauges.slice(0, 4).map(([n, v]) => html`<div>${n}<${Points} n=${v} /></div>`)}</div>`}</div>
       <div class=${"deux-cartes " + cl(2)}>
         <div><small style="color:#2A6FB0">RÈGLE DU QUARTIER</small><b>${c.regle.nom}</b><span>${c.regle.desc}</span></div>
         <div><small style="color:#A86A00">CLIMAT</small><b>${c.climat.nom}</b><span>${c.climat.desc}</span></div></div>
       <div class=${"carte-profil " + cl(3)}><${Portrait} />
         <div style="flex:1;min-width:0"><small>TON PROFIL</small><b>${m.profil.nom}</b><span>${m.profil.force}. ${m.profil.faiblesse}</span></div></div>
-      <div class=${"ligne-treso " + cl(4)}><${Coffre} /><span>Tu démarres avec <b>${euros(m.treso)}</b>${m.treso !== c.budget.montant ? html` (les autres : ${euros(c.budget.montant)})` : ""} · ta banque (${c.banque.nom}) te prête jusqu'à ${euros(m.pretMax)} à ${taux} %</span></div>
+      ${jeu.b4 ? html`<div class=${"ligne-treso " + cl(4)}><${Coffre} /><span>Tu démarres avec <b>${euros(m.treso)}</b>${jeu.sansEmprunt ? " · pas d'emprunt possible dans ce niveau" : " · tu pourras emprunter à 7 % par an pour ouvrir plus grand"}</span></div>`
+      : html`<div class=${"ligne-treso " + cl(4)}><${Coffre} /><span>Tu démarres avec <b>${euros(m.treso)}</b>${m.treso !== c.budget.montant ? html` (les autres : ${euros(c.budget.montant)})` : ""} · ta banque (${c.banque.nom}) te prête jusqu'à ${euros(m.pretMax)} à ${taux} %</span></div>`}
       <div class=${"noms " + cl(5)}>${jeu.joueurs.map((j) => html`<span style=${"background:" + COUL[+j.id % COUL.length]}>${j.id === m.id ? "Toi" : j.nom}${j.bot ? " · bot" : ""}</span>`)}</div>
       ${vu < 6 && html`<button type="button" class="passer" onClick=${(e) => { e.stopPropagation(); setVu(9); }}>Tout voir</button>`}
     </main>
