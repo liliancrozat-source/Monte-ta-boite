@@ -153,7 +153,8 @@ function FicheNiveau({ n, d, fermer }) {
         ${x.etoiles.map((t, k) => html`<div class=${"l" + (faites[k] ? " fait" : "")}><span aria-hidden="true">${faites[k] ? "★" : "☆"}</span><span style="flex:1">${t}</span>${faites[k] ? html`<em>fait</em>` : null}</div>`)}
         ${p && p.record != null && x.unite ? html`<small class="record-niv">Ton record : ${enChiffre(p.record, x.unite)}</small>` : null}
         <small class="record-niv">La 1re étoile ouvre le niveau suivant.</small></div>
-      ${etat === "verrou" ? html`<button type="button" class="btn btn-plein btn-large" disabled>${n > 10 && etoilesChap(d.progres, 1) < d.seuilChapitre2 ? "Il te faut " + d.seuilChapitre2 + " ★ au chapitre 1" : "Finis d'abord le niveau " + (n - 1)}</button>`
+      ${etat === "verrou" && d.admin ? html`<button type="button" class="btn btn-plein btn-large" disabled=${occupe} onClick=${() => jouer(false)}>Tester ce niveau (admin)</button>`
+        : etat === "verrou" ? html`<button type="button" class="btn btn-plein btn-large" disabled>${n > 10 && etoilesChap(d.progres, 1) < d.seuilChapitre2 ? "Il te faut " + d.seuilChapitre2 + " ★ au chapitre 1" : "Finis d'abord le niveau " + (n - 1)}</button>`
         : enCours ? html`<button type="button" class="btn btn-plein btn-large" disabled=${occupe} onClick=${() => jouer(false)}>Reprendre ma partie</button>
           <button type="button" class="lien-mod" style="display:block;margin:10px auto 0" disabled=${occupe} onClick=${() => jouer(true)}>Abandonner et recommencer</button>`
         : html`<button type="button" class="btn btn-plein btn-large" disabled=${occupe} onClick=${() => jouer(false)}>${p && p.etoiles > 0 ? "Rejouer" : "Jouer"}</button>`}
@@ -168,14 +169,22 @@ export function Campagne() {
   const seuil = d ? d.seuilChapitre2 : 15;
   const etats = etatsDe(progres, seuil), suivant = etats.indexOf("actuel") + 1;
   const chap = suivant > 10 || (suivant === 0 && etoilesChap(progres, 1) >= seuil && progres[11]) ? 2 : 1;
-  const etoiles = etoilesChap(progres, chap);
+  const [vue, setVue] = useState(null); // le chapitre affiché en haut : celui où on a fait défiler la carte
+  const vueC = vue || chap;
+  const etoiles = etoilesChap(progres, vueC);
+  // on peut toujours aller voir l'autre chapitre, même fermé
+  const allerChap = () => { const el = document.querySelector(".carte-campagne"); if (!el) return; const k = el.getBoundingClientRect().width / 390;
+    const y = vueC === 2 ? NIVEAUX[0][1] : NIVEAUX[19][1]; scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY + y * k - innerHeight * (vueC === 2 ? .7 : .25)), behavior: "smooth" }); };
+  useEffect(() => { const f = () => { const el = document.querySelector(".carte-campagne"); if (!el) return; const k = el.getBoundingClientRect().width / 390;
+    const milieu = (innerHeight / 2 - el.getBoundingClientRect().top) / k; setVue(milieu < OFF + 380 ? 2 : 1); };
+    addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f); }, []);
   // on ouvre la carte sur le prochain niveau à jouer
   useEffect(() => { const el = document.querySelector(".carte-campagne"); if (!el) return;
     const i = suivant > 0 ? suivant - 1 : chap === 2 ? 19 : 9, k = el.getBoundingClientRect().width / 390;
     scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY + NIVEAUX[i][1] * k - innerHeight * .55)); }, [suivant, !!d]);
   return html`<div class="ecran campagne2">
-    <div class="chap-entete"><div class="l1"><div style="flex:1"><small>${chap === 2 ? "CHAPITRE 2 · MARSEILLE" : "CHAPITRE 1 · PARIS"}</small><b>${chap === 2 ? "Le Vieux-Port" : "Le Marais"}</b></div><span class="et">${etoiles}<span> / 30</span> <i>★</i></span></div>
-      <div class="jauge-et"><i style=${"width:" + Math.round(etoiles / 30 * 100) + "%"}></i>${chap === 1 && html`<b class="cran" style=${"left:" + Math.round(seuil / 30 * 100) + "%"} title=${seuil + " étoiles pour le chapitre 2"}></b>`}</div></div>
+    <div class="chap-entete"><div class="l1"><div style="flex:1;min-width:0"><small>${vueC === 2 ? "CHAPITRE 2 · MARSEILLE" : "CHAPITRE 1 · PARIS"}</small><b>${vueC === 2 ? "Le Vieux-Port" : "Le Marais"}${vueC === 2 && etoilesChap(progres, 1) < seuil ? " 🔒" : ""}</b></div><button type="button" class="chap-saut" onClick=${allerChap} aria-label=${vueC === 2 ? "Descendre au Marais" : "Monter au Vieux-Port"}>${vueC === 2 ? "↓ Chap. 1" : "↑ Chap. 2"}</button><span class="et">${etoiles}<span> / 30</span> <i>★</i></span></div>
+      <div class="jauge-et"><i style=${"width:" + Math.round(etoiles / 30 * 100) + "%"}></i>${vueC === 1 && html`<b class="cran" style=${"left:" + Math.round(seuil / 30 * 100) + "%"} title=${seuil + " étoiles pour le chapitre 2"}></b>`}</div></div>
     <${Carte} progres=${progres} choisir=${(n) => d && setFiche(n)} seuil=${seuil} />
     <div class="pied pied-campagne">${suivant > 0 ? html`<button type="button" class="btn btn-plein btn-large" disabled=${!d} onClick=${() => setFiche(suivant)}>Niveau ${suivant} · ${d && d.enCours[suivant] ? "Reprendre" : "Jouer"}</button>`
       : html`<div class="chap-fini">${etoilesChap(progres, 1) < seuil ? "Chapitre 1 fini. Encore " + (seuil - etoilesChap(progres, 1)) + " ★ pour ouvrir le Vieux-Port : rejoue des niveaux pour gagner des étoiles." : "Campagne bouclée, bravo ! D'autres chapitres arrivent."}</div>`}</div>

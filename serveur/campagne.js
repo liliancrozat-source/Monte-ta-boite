@@ -34,7 +34,8 @@ function routes() {
 
   r.get("/campagne", action(async (req, res) => {
     const progres = await progresDe(req.joueur.id);
-    res.json({ niveaux: CAMP.NIVEAUX.map(CAMP.publicNiveau), progres, enCours: await enCours(req.joueur.id), seuilChapitre2: CAMP.SEUIL_CHAPITRE_2 });
+    const admin = await require("./avis").estAdmin(req.joueur.id).catch(() => false);
+    res.json({ niveaux: CAMP.NIVEAUX.map(CAMP.publicNiveau), progres, enCours: await enCours(req.joueur.id), seuilChapitre2: CAMP.SEUIL_CHAPITRE_2, admin });
   }));
 
   // Jouer un niveau : reprend la partie en cours de ce niveau s'il y en a une, sinon en lance une nouvelle.
@@ -43,7 +44,8 @@ function routes() {
     const n = parseInt(req.params.n, 10), niv = CAMP.niveau(n);
     if (!niv) throw erreur(404, "Ce niveau n'existe pas.");
     const progres = await progresDe(req.joueur.id);
-    if (!ouvert(n, progres)) throw erreur(403, n === 11 && progres[10] && progres[10].etoiles > 0 ? "Il te faut " + CAMP.SEUIL_CHAPITRE_2 + " étoiles au chapitre 1 pour ouvrir le Vieux-Port." : "Finis d'abord le niveau " + (n - 1) + ".");
+    // l'admin peut tester n'importe quel niveau
+    if (!ouvert(n, progres) && !(await require("./avis").estAdmin(req.joueur.id).catch(() => false))) throw erreur(403, n === 11 && progres[10] && progres[10].etoiles > 0 ? "Il te faut " + CAMP.SEUIL_CHAPITRE_2 + " étoiles au chapitre 1 pour ouvrir le Vieux-Port." : "Finis d'abord le niveau " + (n - 1) + ".");
     const encours = (await enCours(req.joueur.id))[n];
     if (encours && !(req.body || {}).nouvelle) return res.json({ code: encours, reprise: true });
     if (encours) await require("./direct").agir(encours, req.joueur.id, "arreter", {}).catch(() => {});

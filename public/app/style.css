@@ -1609,3 +1609,4 @@ html[data-theme="sombre"] :is(.carte-tuto span span, .feuille-rappel p) { color:
 .b4-rev-pj > span.moi { outline: 2.5px solid #F2B134; outline-offset: -2px; }
 .b4-rev-pj .b4-avnom { gap: 2px; } .b4-rev-pj .b4-avnom small { font-size: 10.5px; }
 .b4-rev-qui { gap: 6px; align-items: flex-start; }
+.chap-saut { flex: none; border: 2px solid var(--nuit); border-radius: 99px; background: #2A9D8F; color: #fff; font-weight: 800; font-size: 12px; padding: 5px 10px; box-shadow: 2px 2px 0 var(--nuit); }
