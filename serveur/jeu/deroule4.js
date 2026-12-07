@@ -197,6 +197,21 @@ function resoudre(etat, decisionsHumains) {
   }
   const avant = e.joueurs.map((j) => ({ caisse: j.caisse, dette: M4.dette(j), staff: j.staff, rang: M4.classement(e).indexOf(j.id), rep: j.rep, investi: j.investi, surface: M4.surfTot(j), b2: !!j.b2, renov: j.renov || 0 }));
   const copie = JSON.parse(JSON.stringify(decs));
+  // ce que la jauge annonçait (situation de départ) et ce qu'y ajoutent tes propres achats : pour expliquer l'écart au bilan
+  const prevus = e.an >= 1 ? e.joueurs.map((j) => { try {
+    const d = decs[j.id], prix = Math.min(Math.max(d.prix ?? j.prix, P.GAMMES[j.gamme].bande[0]), P.GAMMES[j.gamme].bande[1]);
+    const p0 = B4.prevoir(e, j, { staff: 99, prix }).demande;
+    const niv = { ...j.niv }; for (const f of (d.amelio || []).slice(0, P.AMELIO_PAR_AN)) niv[f]++;
+    const l2 = d.ouvrir2 && e.an >= P.B2_AN && !j.b2 ? e.q.locaux.find((x) => x.id === d.ouvrir2.local) : null;
+    const tmp = { niv, renov: !!(d.renov && e.an >= P.B2_AN && (j.renov || 0) < 2), b2: l2 ? { local: l2, surface: d.ouvrir2.surface } : undefined };
+    const p1 = B4.prevoir(e, j, { staff: 99, prix }, tmp).demande;
+    const raisons = [];
+    if ((d.amelio || []).includes("mkt")) raisons.push("ton marketing");
+    if ((d.amelio || []).includes("carte")) raisons.push("ta carte");
+    if (tmp.renov) raisons.push("ta rénovation");
+    if (tmp.b2) raisons.push("ta 2e boutique");
+    return { p0, p1, raisons };
+  } catch (_) { return null; } }) : [];
   const rapport = M4.resoudre(e, decs);
   etat.annee += 1;
   const cl = M4.classement(e);
@@ -223,6 +238,14 @@ function resoudre(etat, decisionsHumains) {
         detail: { ventes: Math.round(x.ventes), dommagesRecus: Math.round(f.dommagesRecus), march: Math.round(x.march), loyer: Math.round(x.loyer - (x.loyerAvance || 0)), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot),
           frais: Math.round(frais), embauche: Math.round(f.embauche), affaires: Math.round(f.affaires), coups: Math.round(f.coups), dommagesPayes: Math.round(f.dommagesPayes), imprevu: Math.round(f.imprevu), invest: Math.round(f.invest), capital: Math.round(x.capital) } };
       const clients = { demande: Math.round(x.demande), servi: Math.round(x.servi), capSalle: Math.round(x.capSalle), capEquipe: Math.round(x.capEquipe), limite: x.limite, debauche: f.debauche, repAvant: Math.round(a.rep * 10) / 10, rep: Math.round(j.rep * 10) / 10 };
+      const pv = prevus[j.id];
+      if (pv) {
+        clients.prevu = Math.round(pv.p0);
+        const r = pv.p1 - pv.p0 >= 1 ? pv.raisons.slice() : [];
+        if (rapport.affaires.some((af) => af.type === "contrat" && af.gagnants.includes(j.id))) r.push("ton contrat");
+        if (x.demande - pv.p1 >= 2) r.push("les rivaux et le quartier");
+        clients.raisons = r;
+      }
       return [j.ref, { flux, cl: clients, ca: Math.round(x.ventes), resultat: Math.round(x.resultat), treso: Math.round(j.caisse), dette: Math.round(M4.dette(j)), clients: Math.round(x.servi), demande: Math.round(x.demande),
         note: Math.round(j.rep * 100) / 100, salaries: j.staff, prix: j.prix, valeur: Math.round(M4.valeur(j)), surface: j.surface + (j.b2 ? j.b2.surface : 0), b2: !!j.b2, renov: j.renov || 0,
         lignes: { avance, debut: Math.round(a.caisse), emprunt: dec.emprunt || 0, achats, marge: Math.round(x.marge), ventes: Math.round(x.ventes), march: Math.round(x.march), loyer: Math.round(x.loyer), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot), capital: Math.round(capital), frais: Math.round(frais) },

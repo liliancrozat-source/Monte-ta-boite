@@ -203,15 +203,27 @@ function calculer(a, d) {
   const activite = marge - loyer - sal - impot + (a.loyerPaye || 0); // ce qui rentre en caisse au fil de l'année (les intérêts sont dans le remboursement ; le loyer de l'année 1 est déjà payé)
   return { reste, achats, enjeux, totalAchats, totalEnjeux, embauche, sal, loyer, marge, impot, activite, cap, capSalle, capEquipe, dem, servi, ventes, resultat, base, fin: reste + activite };
 }
+// tes achats de l'année qui amènent des clients (la prévision ne les compte pas)
+function achatsClients(d) {
+  const l = [];
+  if ((d.amelio || []).includes("mkt")) l.push("marketing");
+  if ((d.amelio || []).includes("carte")) l.push("carte");
+  if (d.renov) l.push("rénovation");
+  if (d.ouvrir2) l.push("2e boutique");
+  return l.join(", ");
+}
 // ce qui limite les clients servis : l'équipe ou la salle
-function causeClients(dem, cap, capSalle, capEquipe, debauche) {
+function causeClients(dem, cap, capSalle, capEquipe, debauche, prevu, raisons) {
   const refus = Math.round(dem - cap);
+  const plus = prevu != null ? Math.round(dem - prevu) : 0;
+  if (refus >= 1 && !debauche && plus >= 2 && prevu < cap) return ["rouge", refus + (refus > 1 ? " repartent" : " repart") + " sans être servis.",
+    plus + " clients de plus que prévu" + (raisons && raisons.length ? " (" + raisons.join(", ") + ")" : "") + " : " + (capEquipe < capSalle ? "ton équipe" : "ta salle") + " n'a pas suivi."];
   if (refus >= 1) return ["rouge", refus + (refus > 1 ? " repartent" : " repart") + " sans être servis.",
     capEquipe < capSalle ? (debauche ? "Limité par ton équipe : " + debauche + " salarié" + (debauche > 1 ? "s débauchés." : " débauché.") : "Limité par ton équipe : ta salle pourrait en servir " + Math.round(capSalle) + ".") : "Limité par ta salle : ton équipe pourrait en servir " + Math.round(capEquipe) + "."];
   if (capEquipe > dem * 1.3) return ["orange", "Tout le monde est servi.", "Ton équipe pourrait en servir " + Math.round(capEquipe) + " : des salaires en trop."];
   return ["vert", "Tout le monde est servi.", ""];
 }
-function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, cause }) {
+function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, cause, note }) {
   const mx = Math.max(dem, cap, 1) * 1.12, w = (v) => Math.max(0, Math.min(100, v / mx * 100)) + "%";
   const fl = repAvant == null ? "" : rep > repAvant + .04 ? "↑" : rep < repAvant - .04 ? "↓" : "";
   return html`<div class="b3-carte b4-jauge">
@@ -219,6 +231,7 @@ function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, c
     <div class="b4-jauge-b"><i class="dem" style=${"width:" + w(dem)}></i><i class="servi" style=${"width:" + w(Math.min(dem, cap))}></i><i class="cap" style=${"left:" + w(cap)}></i></div>
     <div class="b4-jauge-l"><span><i></i>veulent venir : ${Math.round(dem)}</span><span><b>|</b> ${servisTxt} : ${Math.round(cap)}</span></div>
     ${cause && html`<div class=${"b4-cause " + cause[0]}><b>${cause[1]}</b>${cause[2] ? " " + cause[2] : ""}</div>`}
+    ${note && html`<small class="b4-jauge-note">${note}</small>`}
   </div>`;
 }
 const EFFET_SAL = { bien: ["+10 % de salaires · ", "ta réputation monte", "pos"], normal: ["Salaires normaux · ", "ta réputation ne bouge pas pour ça", ""], sous: ["−15 % de salaires · ", "ta réputation baisse", "neg"] };
@@ -367,7 +380,8 @@ export function EcranAnnee4({ code, jeu }) {
         <${Puces} val=${d.salaire} onChoix=${(v) => maj({ salaire: v })} options=${[["sous", "Bas"], ["normal", "Normal"], ["bien", "Bien payés"]]} />
         <small class="b4-aide">${eff[0]}<b class=${eff[2]}>${eff[1]}</b></small>
       </div>
-      <${Jauge} titre="CLIENTS PAR JOUR" dem=${c.dem} cap=${c.cap} rep=${a.rep} cause=${causeClients(c.dem, c.cap, c.capSalle, c.capEquipe)} />
+      <${Jauge} titre="CLIENTS PAR JOUR" dem=${c.dem} cap=${c.cap} rep=${a.rep} cause=${causeClients(c.dem, c.cap, c.capSalle, c.capEquipe)}
+        note=${achatsClients(d) ? "Avant tes achats de cette année (" + achatsClients(d) + ") : ils t'amèneront plus de clients." : ""} />
       <details class="b3-carte b4-details"><summary><b>Ton année estimée</b><small>${c.activite < 0 ? "− " : "+ "}${euros(Math.abs(c.activite))}</small></summary>
         <div class="b4-lig fin"><span>Ventes − marchandises</span><b class="pos">+ ${euros(c.marge)}</b></div>
         <div class="b4-lig fin"><span>Loyer${a.loyerPaye ? " (déjà payé à l'ouverture)" : a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""}</span><b class="neg">${a.loyerPaye ? "0 €" : "− " + euros(c.loyer)}</b></div>
@@ -504,7 +518,7 @@ export function EcranBilan4({ code, jeu }) {
         <small class="b4-gris" style="text-align:center;margin-top:-4px">touche une barre pour voir son détail</small>`
         : html`<div class="b3-carte fort"><div class="b4-lig"><b>Ta caisse au 31 décembre</b><b class="b3-t">${euros(m.fin)}</b></div></div>`}
       ${cl ? html`<${Jauge} titre="TES CLIENTS, PAR JOUR" dem=${cl.demande} cap=${Math.min(cl.capSalle, cl.capEquipe)} servisTxt="tu pouvais servir" rep=${cl.rep} repAvant=${cl.repAvant}
-          cause=${causeClients(cl.demande, Math.min(cl.capSalle, cl.capEquipe), cl.capSalle, cl.capEquipe, cl.debauche)} />`
+          cause=${causeClients(cl.demande, Math.min(cl.capSalle, cl.capEquipe), cl.capSalle, cl.capEquipe, cl.debauche, cl.prevu, cl.raisons)} />`
         : html`<div class="b3-carte"><small>${m.clients} clients par jour servis sur ${m.demande}</small></div>`}
       <div class="b3-sec"><span>CLASSEMENT</span><small>valeur de ta boutique</small></div>
       <div class="b3-carte b4-classe">${b.classement.map((x, i) => html`<div class=${"b4-classe-l" + (x.id === moi ? " moi" : "")}><b class="b4-classe-r">${i + 1}</b><${Avatar} jeu=${jeu} id=${x.id} t=${26} /><b class="b4-rang-n">${nomJ(jeu, x.id)}</b><b>${euros(x.valeur)}</b><b class=${"b4-classe-m " + (x.mouvement > 0 ? "pos" : x.mouvement < 0 ? "neg" : "")}>${x.mouvement > 0 ? "↑" : x.mouvement < 0 ? "↓" : "="}</b></div>`)}</div>
