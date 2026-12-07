@@ -84,49 +84,65 @@ async function tableau(admin) {
 
   // campagne : essais et réussites (★1) par niveau
   const campagne = CAMP.NIVEAUX.map((x) => ({ n: x.n, titre: x.titre, essais: 0, reussites: 0, joueurs: new Set() }));
+  for (const x of (await q(`select niveau, count(*) filter (where etoiles > 0) reussi, count(*) n from campagne where joueur_id <> $1 group by niveau`, [admin])).rows) {
+    const c = campagne[x.niveau - 1]; if (c) { c.joueursReussi = Number(x.reussi); }
+  }
   for (const p of parties) if (p.reglages.campagne && p.etat === "terminee") {
     const c = campagne[p.reglages.campagne - 1]; if (!c) continue;
     c.essais++; if (p.jeu.campagneRes && p.jeu.campagneRes.faites && p.jeu.campagneRes.faites[0]) c.reussites++;
   }
 
-  // équilibrage : les humains des parties allées au bout
+  // équilibrage bêta 4 : les humains des parties allées au bout
   const places = (await q(`select pa.partie_id, pa.place, pa.resume from participants pa join parties p on p.id = pa.partie_id
     where p.etat = 'terminee' and pa.joueur_id is not null and pa.joueur_id <> $1 and pa.dernier_an >= 3 and p.lance_le > now() - interval '60 days'`, [admin])).rows;
   const parId = new Map(parties.map((p) => [p.id, p]));
-  const secteurs = {}, gammes = {}, prises = {}, vues = {};
+  const gammes = {}, eq = { joueurs: 0, emprunt: 0, b2: 0, renov: 0, coups: 0, demasques: 0, parties: 0, leaderGagne: 0 };
+  const vusParties = new Set();
   for (const x of places) {
-    const p = parId.get(x.partie_id), j = p && p.jeu.joueurs && p.jeu.joueurs[x.place];
-    if (!j || !j.secteur || (p.jeu.deroule && p.jeu.deroule.arretee)) continue;
-    const s = secteurs[j.secteur] = secteurs[j.secteur] || { parties: 0, victoires: 0 };
-    s.parties++; if (x.resume && x.resume.rang === 1 && x.resume.nb > 1) s.victoires++;
-    if (j.gamme) gammes[j.gamme] = (gammes[j.gamme] || 0) + 1;
-    for (const a of j.actionsFaites || []) prises[a] = (prises[a] || 0) + 1;
-    for (const l of Object.values(j.actionsVues || {})) for (const a of l) vues[a] = (vues[a] || 0) + 1;
+    const p = parId.get(x.partie_id), e4 = p && p.jeu.b4;
+    if (!e4 || (p.jeu.deroule && p.jeu.deroule.arretee)) continue;
+    const j = e4.joueurs[e4.ordre.indexOf(x.place)]; if (!j) continue;
+    const g = gammes[j.gamme] = gammes[j.gamme] || { joueurs: 0, victoires: 0 };
+    g.joueurs++; if (x.resume && x.resume.rang === 1 && x.resume.nb > 1) g.victoires++;
+    eq.joueurs++; if (j.emprunte > 0) eq.emprunt++; if (j.b2) eq.b2++; if (j.renov) eq.renov++;
+    for (const h of p.jeu.historique || []) for (const c of (h.rapport && h.rapport.coups) || []) if (c.auteurSecret === x.place) { eq.coups++; if (c.de) eq.demasques++; }
+    // le 1er après l'année 2 finit-il par gagner ?
+    const hist = p.jeu.historique || [];
+    if (!vusParties.has(p.id) && hist.length >= 3 && hist[1].classement && hist.at(-1).classement) { vusParties.add(p.id); eq.parties++; if (hist[1].classement[0] === hist.at(-1).classement[0]) eq.leaderGagne++; }
   }
-  const actions = Object.keys({ ...vues, ...prises }).map((k) => ({ id: k, nom: (A.ACTIONS[k] || {}).nom || k, proposee: vues[k] || 0, prise: prises[k] || 0 }))
-    .sort((a, b) => b.prise - a.prise || b.proposee - a.proposee);
 
   // joueurs
   const joueurs = (await q(`select j.id, j.pseudo, coalesce(j.vu_le, j.cree_le) vu_le, j.cree_le,
       coalesce((select sum(secondes) from activite a where a.joueur_id = j.id), 0) secondes,
+      (select count(distinct jour) from activite a where a.joueur_id = j.id) jours,
+      exists (select 1 from activite a where a.joueur_id = j.id and a.jour > (j.cree_le at time zone 'Europe/Paris')::date and a.jour <= (j.cree_le at time zone 'Europe/Paris')::date + 7) revenu,
+      (select count(*) from participants pa where pa.joueur_id = j.id) lancees,
+      (select coalesce(max(niveau), 0) from campagne c where c.joueur_id = j.id and c.etoiles > 0) niveau_max,
+      exists (select 1 from campagne c where c.joueur_id = j.id and c.niveau = 1 and c.etoiles > 0) tuto,
       (select count(*) from participants pa join parties p on p.id = pa.partie_id where pa.joueur_id = j.id and p.etat = 'terminee' and pa.dernier_an >= 3 and not coalesce((pa.resume->>'forfait')::boolean, false)) terminees,
       (select count(*) from participants pa join parties p on p.id = pa.partie_id where pa.joueur_id = j.id and (
         (p.etat = 'terminee' and (p.jeu->'deroule'->'arretee'->>'par') = pa.place::text)
         or (p.etat = 'en_cours' and coalesce(pa.derniere_action, p.lance_le) < now() - interval '2 days'))) abandonnees,
       (select count(*) filter (where etoiles > 0) from campagne c where c.joueur_id = j.id) niveaux,
       (select coalesce(sum(etoiles), 0) from campagne c where c.joueur_id = j.id) etoiles
-    from joueurs j order by coalesce(j.vu_le, j.cree_le) desc limit 200`)).rows.map((x) => ({
-      pseudo: x.pseudo, vuLe: x.vu_le, minutes: Math.round(Number(x.secondes) / 60), admin: String(x.id) === String(admin),
+    from joueurs j order by coalesce(j.vu_le, j.cree_le) desc limit 2000`)).rows.map((x) => ({
+      pseudo: x.pseudo, vuLe: x.vu_le, creeLe: x.cree_le, minutes: Math.round(Number(x.secondes) / 60), jours: Number(x.jours), revenu: !!x.revenu,
+      lancees: Number(x.lancees), tuto: !!x.tuto, niveauMax: Number(x.niveau_max), admin: String(x.id) === String(admin),
       ...(String(x.id) === String(admin) ? {} : { terminees: Number(x.terminees), abandonnees: Number(x.abandonnees), niveau: Number(x.niveaux), etoiles: Number(x.etoiles) }) }));
+  // l'entonnoir : de l'inscription au retour, pour tous et pour les inscrits de la semaine
+  const entonnoir = (liste) => ({ inscrits: liste.length, lance: liste.filter((j) => j.lancees > 0).length, tuto: liste.filter((j) => j.tuto).length,
+    termine: liste.filter((j) => j.terminees > 0).length, revenu: liste.filter((j) => j.jours >= 2).length, semaine: liste.filter((j) => j.revenu).length });
+  const vrais = joueurs.filter((j) => !j.admin);
+  const funnel = { tous: entonnoir(vrais), semaine: entonnoir(vrais.filter((j) => new Date(j.creeLe) > new Date(Date.now() - 7 * 864e5))) };
 
   const avis = (await q(`select count(*) n, count(*) filter (where cree_le > now() - interval '7 days') recents from avis`)).rows[0];
   return {
     activite: { comptes: Number(comptes.n), nouveaux: Number(comptes.nouveaux), aujourdhui: Number(aujourd), sept: Number(sept.n), minutesSept: Math.round(Number(sept.s) / 60),
       jours: jours.map((x) => ({ jour: x.jour, joueurs: Number(x.joueurs), minutes: Math.round(Number(x.secondes) / 60) })), modes },
-    joueurs,
+    joueurs, funnel,
     decrochage: { campagne: campagne.map(({ joueurs, ...c }) => c), abandons: Object.entries(abandons).map(([etape, n]) => ({ etape, n })),
       durees: Object.entries(durees).map(([annees, l]) => ({ annees: Number(annees), parties: l.length, minutes: Math.round(mediane(l)) })) },
-    equilibrage: { secteurs: Object.entries(secteurs).map(([id, s]) => ({ id, nom: (D.SECTEURS[id] || {}).nom || id, ...s })).sort((a, b) => b.parties - a.parties), gammes, actions },
+    equilibrage: { gammes, ...eq },
     avis: { total: Number(avis.n), recents: Number(avis.recents) },
   };
 }

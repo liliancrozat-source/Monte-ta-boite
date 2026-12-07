@@ -5,6 +5,7 @@ import { api } from "../api.js";
 
 const duree = (min) => min >= 60 ? Math.floor(min / 60) + " h " + String(min % 60).padStart(2, "0") : min + " min";
 const ilYa = (d) => { if (!d) return "jamais"; const m = Math.floor((Date.now() - new Date(d)) / 60000); return m < 5 ? "en ligne" : m < 60 ? "il y a " + m + " min" : m < 1440 ? "il y a " + Math.floor(m / 60) + " h" : "il y a " + Math.floor(m / 1440) + " j"; };
+const inscrit = (d) => { const j = Math.floor((Date.now() - new Date(d)) / 864e5); return j < 1 ? "aujourd'hui" : j < 2 ? "hier" : "il y a " + j + " jours"; };
 const JOURS = ["di", "lu", "ma", "me", "je", "ve", "sa"];
 const JOURS_LONGS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const pc = (a, b) => b ? Math.round(100 * a / b) + " %" : "–";
@@ -18,6 +19,9 @@ export function Stats() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const [tous, setTous] = useState(false);
+  const [filtre, setFiltre] = useState("recents");
+  const [cherche, setCherche] = useState("");
+  const [vueF, setVueF] = useState("tous");
   const [sel, setSel] = useState(13);
   useEffect(() => { api("/stats").then(setD).catch((e) => { setErr(e.message); toast(e.message); }); }, []);
   const entete = html`<${EnteteSimple} surtitre="Admin" titre="Tableau de bord" retour="#/profil" />`;
@@ -28,7 +32,6 @@ export function Stats() {
   const jours = Array.from({ length: 14 }, (_, k) => { const t = new Date(Date.now() - (13 - k) * 864e5); const iso = t.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     const x = a.jours.find((j) => String(j.jour).slice(0, 10) === iso) || { joueurs: 0, minutes: 0 }; return { ...x, label: t.getDate(), jour: JOURS[t.getDay()] }; });
   const ab = d.decrochage.abandons.slice().sort((x, y) => y.n - x.n), maxAb = Math.max(1, ...ab.map((x) => x.n));
-  const gTot = Object.values(d.equilibrage.gammes).reduce((s, n) => s + n, 0);
   return html`<div class="ecran stats">${entete}
     <main class="contenu">
       <div class="st-cartes">
@@ -37,6 +40,12 @@ export function Stats() {
         <div><small>TEMPS DE JEU · 7 J</small><b>${duree(a.minutesSept)}</b><span>${a.sept ? duree(Math.round(a.minutesSept / a.sept)) + " par joueur" : "–"}</span></div>
         <div><small>COMPTES</small><b>${a.comptes}</b><span>+${a.nouveaux} cette semaine</span></div>
       </div>
+
+      <${Section} titre="Est-ce que ça accroche ?" sous="De l'inscription au retour. « Revenus dans la semaine » : rejoué entre le lendemain et 7 jours après l'inscription.">
+        <div class="st-onglets">${[["tous", "Tous les inscrits"], ["semaine", "Inscrits cette semaine"]].map(([k, t]) => html`<button type="button" class=${vueF === k ? "on" : ""} onClick=${() => setVueF(k)}>${t}</button>`)}</div>
+        ${(() => { const f = d.funnel[vueF]; return [["Inscrits", f.inscrits], ["Ont lancé une partie", f.lance], ["Ont réussi le tuto (niveau 1)", f.tuto], ["Ont terminé une partie", f.termine], ["Revenus un autre jour", f.revenu], ["Revenus dans la semaine", f.semaine]]
+          .map(([t, n], k) => html`<div class="st-ligne"><span class="t">${t}</span><${Barre} x=${n} max=${f.inscrits} c=${k ? "var(--vert)" : "var(--or)"} /><b class="st-nb">${n}${k ? html`<small>${pc(n, f.inscrits)}</small>` : ""}</b></div>`); })()}
+      </${Section}>
 
       <${Section} titre="Joueurs actifs par jour" sous="Les 14 derniers jours. Touche une barre pour le détail du jour.">
         <div class="st-jours">${jours.map((j, k) => html`<button type="button" class=${sel === k ? "on" : ""} onClick=${() => setSel(k)} aria-label=${j.jour + " " + j.label + " : " + j.joueurs + " joueur(s), " + duree(j.minutes)}><b>${j.joueurs || ""}</b><i style=${"height:" + Math.round(70 * j.joueurs / maxJ) + "px"}></i><span>${j.label}</span><span class="js">${j.jour}</span></button>`)}</div>
@@ -48,16 +57,34 @@ export function Stats() {
           <tbody>${Object.entries(a.modes).map(([k, m]) => html`<tr><td>${NOMS_MODES[k]}</td><td>${m.lancees}</td><td>${m.terminees} <small>${m.lancees ? "(" + pc(m.terminees, m.lancees) + ")" : ""}</small></td></tr>`)}</tbody></table>
       </${Section}>
 
-      <${Section} titre="Joueurs" sous="Parties : terminées / abandonnées. Campagne : niveaux réussis et étoiles.">
-        <div class="st-defile"><table class="st-table"><thead><tr><th>Pseudo</th><th>Vu</th><th>Temps</th><th>Parties</th><th>Campagne</th></tr></thead>
-          <tbody>${(tous ? d.joueurs : d.joueurs.slice(0, 15)).map((j) => html`<tr><td><b>${j.pseudo}</b>${j.admin ? html`<small> (toi)</small>` : null}</td><td>${ilYa(j.vuLe)}</td><td>${duree(j.minutes)}</td>${j.admin ? html`<td colspan="2"><small>tests exclus</small></td>` : html`<td>${j.terminees} / <span class=${j.abandonnees ? "neg" : ""}>${j.abandonnees}</span></td><td>${j.niveau ? "niv. " + j.niveau + " · " + j.etoiles + " ★" : "–"}</td>`}</tr>`)}</tbody></table></div>
-        ${d.joueurs.length > 15 && !tous ? html`<button type="button" class="lien-mod" style="margin-top:8px" onClick=${() => setTous(true)}>Voir les ${d.joueurs.length} joueurs</button>` : null}
+      <${Section} titre="Joueurs" sous="Temps de jeu, parties lancées (terminées · abandonnées), et où ils en sont de la campagne.">
+        ${(() => {
+          const maintenant = Date.now(), semaine = maintenant - 7 * 864e5;
+          const FILTRES = { recents: "Derniers connectés", nouveaux: "Nouveaux (7 j)", actifs: "Les plus actifs", decroches: "Décrochés" };
+          let l = d.joueurs.filter((j) => !cherche || j.pseudo.toLowerCase().includes(cherche.toLowerCase()));
+          if (filtre === "nouveaux") l = l.filter((j) => new Date(j.creeLe) > semaine).sort((x, y) => new Date(y.creeLe) - new Date(x.creeLe));
+          if (filtre === "actifs") l = l.slice().sort((x, y) => y.minutes - x.minutes);
+          if (filtre === "decroches") l = l.filter((j) => !j.admin && !j.terminees && new Date(j.vuLe) < maintenant - 2 * 864e5);
+          const nb = l.length, montres = tous ? l : l.slice(0, 20);
+          return html`<div class="st-onglets">${Object.entries(FILTRES).map(([k, t]) => html`<button type="button" class=${filtre === k ? "on" : ""} onClick=${() => { setFiltre(k); setTous(false); }}>${t}</button>`)}</div>
+            <input class="st-cherche" type="search" placeholder="Chercher un pseudo" value=${cherche} onInput=${(e) => setCherche(e.target.value)} aria-label="Chercher un pseudo" />
+            ${filtre === "decroches" && html`<p class="aide-petite" style="margin:0 0 8px">Inscrits qui n'ont jamais terminé de partie et ne sont pas revenus depuis 2 jours.</p>`}
+            <div class="st-joueurs">${montres.map((j) => html`<div class="st-joueur">
+              <div class="st-j1"><b>${j.pseudo}</b>${j.admin ? html`<small> (toi)</small>` : null}<span>${ilYa(j.vuLe)}</span></div>
+              <div class="st-j2"><span>⏱ ${duree(j.minutes)}${j.jours > 1 ? " · " + j.jours + " jours" : ""}</span>
+                ${j.admin ? html`<span>tests exclus</span>` : html`<span>🎮 ${j.lancees} lancée${j.lancees > 1 ? "s" : ""} <small>(${j.terminees} finie${j.terminees > 1 ? "s" : ""}${j.abandonnees ? " · " + j.abandonnees + " abandon" + (j.abandonnees > 1 ? "s" : "") : ""})</small></span>
+                <span>🗺️ ${j.niveauMax ? "niveau " + j.niveauMax + " · " + j.etoiles + " ★" : "pas commencée"}</span>`}</div>
+              <div class="st-j3">inscrit ${inscrit(j.creeLe)}${!j.admin && !j.tuto ? " · tuto pas fait" : ""}</div>
+            </div>`)}</div>
+            ${!nb ? html`<p class="aide-petite">Personne ici.</p>` : null}
+            ${nb > 20 && !tous ? html`<button type="button" class="lien-mod" style="margin-top:8px" onClick=${() => setTous(true)}>Voir les ${nb} joueurs</button>` : null}`;
+        })()}
       </${Section}>
 
-      <${Section} titre="Campagne : où ça bloque" sous="Essais terminés et réussites (1re étoile) par niveau.">
-        ${d.decrochage.campagne.every((c) => !c.essais) ? html`<p class="aide-petite">Personne n'a encore terminé de niveau.</p>`
-          : d.decrochage.campagne.filter((c) => c.essais).map((c) => html`<div class="st-ligne"><span class="n">${c.n}</span><span class="t">${c.titre}<small>${c.reussites} réussite${c.reussites > 1 ? "s" : ""} sur ${c.essais} essai${c.essais > 1 ? "s" : ""}</small></span>
-            <${Barre} x=${c.reussites} max=${c.essais} c=${c.reussites / c.essais < .4 ? "#C8553D" : "var(--vert)"} /><b>${pc(c.reussites, c.essais)}</b></div>`)}
+      <${Section} titre="Campagne : où ça bloque" sous="Par niveau : combien de joueurs l'ont réussi (la barre se compare au niveau 1), et les réussites sur les essais des 60 derniers jours.">
+        ${d.decrochage.campagne.every((c) => !c.essais && !c.joueursReussi) ? html`<p class="aide-petite">Personne n'a encore terminé de niveau.</p>`
+          : d.decrochage.campagne.filter((c) => c.essais || c.joueursReussi).map((c) => html`<div class="st-ligne"><span class="n">${c.n}</span><span class="t">${c.titre}<small>${c.joueursReussi || 0} joueur${c.joueursReussi > 1 ? "s l'ont" : " l'a"} réussi · ${c.reussites} sur ${c.essais} essai${c.essais > 1 ? "s" : ""}</small></span>
+            <${Barre} x=${c.joueursReussi || 0} max=${Math.max(1, d.decrochage.campagne[0].joueursReussi || 0)} c="var(--vert)" /><b>${c.joueursReussi || 0}</b></div>`)}
       </${Section}>
 
       <${Section} titre="Parties : où l'on abandonne" sous="Parties arrêtées, ou laissées sans jouer depuis plus de 2 jours.">
@@ -65,15 +92,12 @@ export function Stats() {
         ${d.decrochage.durees.length ? html`<p class="aide-petite" style="margin-top:10px">Durée réelle d'une partie (médiane) : ${d.decrochage.durees.sort((x, y) => x.annees - y.annees).map((x) => x.annees + " ans : " + duree(x.minutes) + " (" + x.parties + " partie" + (x.parties > 1 ? "s" : "") + ")").join(" · ")}</p>` : null}
       </${Section}>
 
-      <${Section} titre="Équilibrage : secteurs" sous="Parties de vrais joueurs allées au bout, 60 derniers jours.">
-        ${d.equilibrage.secteurs.length ? d.equilibrage.secteurs.map((s) => html`<div class="st-ligne"><span class="t">${s.nom}<small>${s.parties} partie${s.parties > 1 ? "s" : ""}</small></span><${Barre} x=${s.victoires} max=${s.parties} /><b>${pc(s.victoires, s.parties)}</b></div>`)
-          : html`<p class="aide-petite">Pas encore de partie terminée.</p>`}
-        ${gTot ? html`<p class="aide-petite" style="margin-top:10px">Gammes : ${Object.entries(d.equilibrage.gammes).map(([g, n]) => (NOMS_GAMMES[g] || g) + " " + pc(n, gTot)).join(" · ")}</p>` : null}
-      </${Section}>
-
-      <${Section} titre="Équilibrage : actions de l'année" sous="Combien de fois chaque action a été choisie quand elle était proposée.">
-        ${d.equilibrage.actions.length ? d.equilibrage.actions.map((x) => html`<div class="st-ligne"><span class="t">${x.nom}<small>${x.prise} sur ${x.proposee}</small></span><${Barre} x=${x.prise} max=${x.proposee} c=${x.proposee >= 3 && !x.prise ? "#C8553D" : "var(--or)"} /><b>${pc(x.prise, x.proposee)}</b></div>`)
-          : html`<p class="aide-petite">Pas encore de données (suivies depuis aujourd'hui).</p>`}
+      <${Section} titre="Équilibrage" sous="Vrais joueurs, parties allées au bout, 60 derniers jours.">
+        ${(() => { const e = d.equilibrage; if (!e.joueurs) return html`<p class="aide-petite">Pas encore de partie terminée.</p>`;
+          return html`${Object.entries(e.gammes).map(([g, x]) => html`<div class="st-ligne"><span class="t">Gamme ${(NOMS_GAMMES[g] || g).toLowerCase()}<small>choisie ${x.joueurs} fois (${pc(x.joueurs, e.joueurs)}) · gagne</small></span><${Barre} x=${x.victoires} max=${x.joueurs} /><b>${pc(x.victoires, x.joueurs)}</b></div>`)}
+            ${[["Ont emprunté", e.emprunt, e.joueurs], ["Ont ouvert une 2e boutique", e.b2, e.joueurs], ["Ont fait une grande rénovation", e.renov, e.joueurs]].map(([t, n, m]) => html`<div class="st-ligne"><span class="t">${t}<small>${n} sur ${m}</small></span><${Barre} x=${n} max=${m} c="var(--vert)" /><b>${pc(n, m)}</b></div>`)}
+            <div class="st-ligne"><span class="t">Coups en douce démasqués<small>${e.coups} coup${e.coups > 1 ? "s" : ""} tenté${e.coups > 1 ? "s" : ""}, normalement 1 sur 3</small></span><${Barre} x=${e.demasques} max=${e.coups} c="#C8553D" /><b>${pc(e.demasques, e.coups)}</b></div>
+            ${e.parties ? html`<div class="st-ligne"><span class="t">Le 1er après l'année 2 gagne<small>${e.leaderGagne} sur ${e.parties} partie${e.parties > 1 ? "s" : ""} · trop haut = partie jouée d'avance</small></span><${Barre} x=${e.leaderGagne} max=${e.parties} c=${e.leaderGagne / e.parties > .6 ? "#C8553D" : "var(--or)"} /><b>${pc(e.leaderGagne, e.parties)}</b></div>` : null}`; })()}
       </${Section}>
 
       <a class="carte st-avis" href="#/avis"><b>Avis reçus</b><span>${d.avis.total} au total, dont ${d.avis.recents} cette semaine</span><span aria-hidden="true">›</span></a>
