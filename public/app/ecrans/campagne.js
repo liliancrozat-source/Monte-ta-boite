@@ -28,9 +28,12 @@ const route = (d, fait) => html`<path d=${d} fill="none" stroke=${INK} stroke-wi
   <path d=${d} fill="none" stroke=${fait ? "#F3E3C3" : "#CFC5B5"} stroke-width="22" stroke-linecap="round" />
   <path d=${d} fill="none" stroke=${fait ? "#E3CFA6" : "#BDB3A3"} stroke-width="22" stroke-linecap="round" stroke-dasharray="3 9" />`;
 
-// Les 10 niveaux du chapitre 1, de bas en haut, sur une carte de 1500 de haut
-const H = 1500;
-const NIVEAUX = [[200, 1390], [110, 1290], [265, 1190], [235, 1060], [115, 960], [255, 860], [300, 740], [165, 640], [250, 530], [180, 430]];
+// Les niveaux, de bas en haut : le chapitre 1 (le Marais) en bas, le chapitre 2 (le Vieux-Port) au-dessus
+const OFF = 1250, H = 1500 + OFF;
+const CHAP1 = [[200, 1390], [110, 1290], [265, 1190], [235, 1060], [115, 960], [255, 860], [300, 740], [165, 640], [250, 530], [180, 430]].map(([x, y]) => [x, y + OFF]);
+const CHAP2 = [[200, 1160], [110, 1045], [265, 930], [220, 815], [110, 700], [255, 585], [300, 470], [165, 355], [250, 240], [190, 125]];
+const NIVEAUX = CHAP1.concat(CHAP2);
+const etoilesChap = (progres, c) => Object.entries(progres).filter(([n]) => (c === 1 ? +n <= 10 : +n > 10)).reduce((s, [, p]) => s + p.etoiles, 0);
 
 function Noeud({ x, y, n, etat, choisir }) {
   const boss = n % 10 === 0;
@@ -49,22 +52,42 @@ function Noeud({ x, y, n, etat, choisir }) {
 }
 
 // état de chaque nœud : nombre d'étoiles (niveau réussi), "actuel" (le prochain à jouer) ou "verrou"
-function etatsDe(progres) {
+function etatsDe(progres, seuil = 15) {
   const e = []; let ouvert = true;
   for (let n = 1; n <= NIVEAUX.length; n++) {
     const p = progres[n];
+    if (n === 11 && etoilesChap(progres, 1) < seuil) ouvert = false; // le Vieux-Port s'ouvre à 15 étoiles au chapitre 1
     if (p && p.etoiles > 0) e.push(p.etoiles);
     else if (ouvert) { e.push("actuel"); ouvert = false; }
     else e.push("verrou");
   }
   return e;
 }
+// le chapitre 2 : les quais du Vieux-Port, la mer sur les côtés, la Bonne Mère sur sa colline
+function Port() {
+  const bateau = (x, y, c) => html`<g transform=${`translate(${x} ${y})`}><path d="M-16 0 h32 l-5 8 h-22z" fill=${c} stroke=${INK} stroke-width="1.8" /><path d="M0 0 v-22" stroke=${INK} stroke-width="1.8" /><path d="M1 -20 l12 16 h-12z" fill="#FFF8EE" stroke=${INK} stroke-width="1.5" /></g>`;
+  const vagues = (x0, x1, y) => html`<path d=${`M${x0} ${y} q8 -5 16 0 t16 0`} stroke="#fff" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round" />`;
+  return html`<rect width="390" height=${OFF + 20} fill="#E6D3AE" />
+    <path d=${`M-10 0 H62 C 40 200, 80 380, 52 560 S 30 900, 58 ${OFF + 20} H-10Z`} fill="#7FC1DC" stroke=${INK} stroke-width="3" />
+    <path d=${`M400 160 H338 C 360 330, 320 520, 344 700 S 360 1000, 330 ${OFF + 20} H400Z`} fill="#7FC1DC" stroke=${INK} stroke-width="3" />
+    ${[[18, 300], [24, 620], [14, 980], [362, 420], [366, 840], [360, 1100]].map(([x, y]) => vagues(x - 16, x + 16, y))}
+    ${bateau(28, 420, "#C8553D")}${bateau(30, 800, "#2A9D8F")}${bateau(26, 1120, "#F2B134")}${bateau(364, 560, "#2A9D8F")}${bateau(362, 960, "#C8553D")}
+    <path d="M-10 160 C 40 70, 110 40, 170 70 C 210 90, 250 140, 260 170 L-10 170Z" fill="#9EB89A" stroke=${INK} stroke-width="3" />
+    <g transform="translate(110 70)"><rect x="-14" y="-6" width="28" height="30" fill="#FFF8EE" stroke=${INK} stroke-width="2.5" /><rect x="-4" y="-36" width="8" height="30" fill="#FFF8EE" stroke=${INK} stroke-width="2.5" />
+      <circle cy="-42" r="5" fill="#F2B134" stroke=${INK} stroke-width="2" /><path d="M-4 24 v-10 a4 4 0 0 1 8 0 v10" fill=${INK} /></g>
+    <g transform="translate(358 150)"><rect x="-11" y="-60" width="22" height="60" fill="#FFF8EE" stroke=${INK} stroke-width="2.5" /><rect x="-11" y="-44" width="22" height="8" fill="#C8553D" /><rect x="-11" y="-22" width="22" height="8" fill="#C8553D" /><rect x="-15" y="-70" width="30" height="10" fill=${INK} /><circle cy="-76" r="6" fill="#F2B134" stroke=${INK} stroke-width="2" /></g>
+    ${terrasse(80, 300, "#2A9D8F")}${terrasse(300, 760)}${terrasse(90, 880, "#C8553D")}${terrasse(290, 1080, "#2A9D8F")}${terrasse(300, 330)}
+    ${[[85, 520], [300, 640], [80, 1180], [310, 230]].map(([x, y]) => arbre(x, y, 10))}
+    ${[[160, 1100], [300, 880], [150, 760], [200, 420], [120, 200]].map(([x, y]) => reverbere(x, y))}`;
+}
 function Carte({ progres, choisir, seuil }) {
-  const etats = etatsDe(progres);
+  const etats = etatsDe(progres, seuil), ouvert2 = etoilesChap(progres, 1) >= seuil;
   const iActuel = etats.indexOf("actuel") < 0 ? NIVEAUX.length - 1 : etats.indexOf("actuel");
   const pts = NIVEAUX;
   return html`<svg class="carte-campagne" viewBox=${"0 0 390 " + H} aria-hidden="true">
-    <rect width="390" height=${H} fill="#EFE3CC" />
+    <${Port} />
+    <g transform=${"translate(0 " + OFF + ")"}>
+    <rect width="390" height="1500" fill="#EFE3CC" />
     <!-- chapitre 2 : la mer et le Vieux-Port, en haut -->
     <rect width="390" height="360" fill="#7FC1DC" />
     ${[0, 1, 2, 3, 4, 5].map((k) => html`<path d=${`M${(k * 61) % 300} ${60 + k * 45} q10 -5 20 0 t20 0`} stroke="#fff" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round" />`)}
@@ -79,7 +102,9 @@ function Carte({ progres, choisir, seuil }) {
     ${immeuble(10, 1330, 80, 46, "#9EB89A")}${immeuble(300, 620, 80, 44, "#E8C9A0", "#7D8FA3")}${immeuble(10, 560, 90, 46, "#C9A3B4")}${immeuble(300, 420, 80, 46, "#9EB89A")}
     ${[[40, 1220], [70, 1190], [330, 1060], [355, 1170], [40, 930], [80, 900], [345, 850], [345, 800], [30, 700], [60, 470], [350, 560]].map(([x, y]) => arbre(x, y))}
     ${terrasse(170, 1290)}${terrasse(320, 1370, "#2A9D8F")}${terrasse(150, 780, "#2A9D8F")}
-    ${route(chemin(pts.slice(iActuel).concat([[195, 320], [210, 230]])), false)}${route(chemin(pts.slice(0, iActuel + 1)), true)}
+    </g>
+    ${route(chemin(pts.slice(iActuel)), false)}${route(chemin(pts.slice(0, iActuel + 1)), true)}
+    <g transform=${"translate(0 " + OFF + ")"}>
     ${[-21, 21].map((dx) => html`<g><rect x=${242 + dx - 3} y="1096" width="6" height="52" rx="2" fill="#D8C9A8" stroke=${INK} stroke-width="2" /></g>`)}
     ${[[165, 1270], [300, 1130], [185, 1010], [170, 900], [285, 800], [210, 600]].map(([x, y]) => reverbere(x, y))}
     <!-- la porte du chapitre 2 -->
@@ -89,7 +114,8 @@ function Carte({ progres, choisir, seuil }) {
       <rect x="105" y="308" width="180" height="40" rx="10" fill="#2A9D8F" stroke=${INK} stroke-width="3" />
       <text x="195" y="324" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="10" fill="#DFF3EF" letter-spacing="1">CHAPITRE 2 · MARSEILLE</text>
       <text x="195" y="340" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="16" fill="#fff">Le Vieux-Port</text>
-      <g transform="translate(195 364)"><rect x="-66" y="-11" width="132" height="22" rx="11" fill=${INK} /><text y="5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="11.5" fill="#F2B134">${seuil} ★ pour entrer</text></g></g>
+      <g transform="translate(195 364)"><rect x="-66" y="-11" width="132" height="22" rx="11" fill=${INK} /><text y="5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="11.5" fill="#F2B134">${ouvert2 ? "Ouvert !" : seuil + " ★ pour entrer"}</text></g></g>
+    </g>
     ${pts.map(([x, y], i) => html`<${Noeud} x=${x} y=${y} n=${i + 1} etat=${etats[i]} choisir=${choisir} />`)}
   </svg>`;
 }
@@ -99,7 +125,7 @@ const kE = (n) => n >= 1e6 ? String(n / 1e6).replace(".", ",") + " M€" : Math.
 const enChiffre = (m, unite) => m == null ? "" : unite === "note" ? String(Number(m).toFixed(2)).replace(".", ",") + " / 5" : Math.round(m).toLocaleString("fr-FR") + (unite === "€" ? " €" : " " + unite);
 
 function FicheNiveau({ n, d, fermer }) {
-  const x = d.niveaux.find((y) => y.n === n), p = d.progres[n] || null, etat = etatsDe(d.progres)[n - 1];
+  const x = d.niveaux.find((y) => y.n === n), p = d.progres[n] || null, etat = etatsDe(d.progres, d.seuilChapitre2)[n - 1];
   const [occupe, setOccupe] = useState(false);
   useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   if (!x) return null;
@@ -113,7 +139,7 @@ function FicheNiveau({ n, d, fermer }) {
   const secteurs = x.secteurs || [];
   return html`<div class="voile" onClick=${fermer}></div>
     <div class="feuille" role="dialog" aria-modal="true" aria-label=${"Niveau " + n}><span class="poignee" aria-hidden="true"></span>
-      <div class="fiche-niv-h"><span class=${"num" + (x.boss ? " boss" : "")}>${n}</span><div style="flex:1;min-width:0"><small>NIVEAU ${n} · LE MARAIS</small><h2>${x.titre}</h2></div><button type="button" class="fermer" aria-label="Fermer" onClick=${fermer}>×</button></div>
+      <div class="fiche-niv-h"><span class=${"num" + (x.boss ? " boss" : "")}>${n}</span><div style="flex:1;min-width:0"><small>NIVEAU ${n} · ${n > 10 ? "LE VIEUX-PORT" : "LE MARAIS"}</small><h2>${x.titre}</h2></div><button type="button" class="fermer" aria-label="Fermer" onClick=${fermer}>×</button></div>
       <p class="feuille-sous" style="margin:0 0 12px">${x.histoire}</p>
       <div class="tuiles-niv">
         <div><small>SECTEUR</small>${secteurs.length === 1 ? html`<span class="secteur-niv"><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><rect x="-11" y="-11" width="22" height="22" rx="6" fill=${murDe(secteurs[0])} /><${Glyphe} s=${secteurs[0]} e=${.5} /></svg><b>${NOMS_SECTEURS[secteurs[0]] || secteurs[0]}</b></span>`
@@ -127,7 +153,7 @@ function FicheNiveau({ n, d, fermer }) {
         ${x.etoiles.map((t, k) => html`<div class=${"l" + (faites[k] ? " fait" : "")}><span aria-hidden="true">${faites[k] ? "★" : "☆"}</span><span style="flex:1">${t}</span>${faites[k] ? html`<em>fait</em>` : null}</div>`)}
         ${p && p.record != null && x.unite ? html`<small class="record-niv">Ton record : ${enChiffre(p.record, x.unite)}</small>` : null}
         <small class="record-niv">La 1re étoile ouvre le niveau suivant.</small></div>
-      ${etat === "verrou" ? html`<button type="button" class="btn btn-plein btn-large" disabled>Finis d'abord le niveau ${n - 1}</button>`
+      ${etat === "verrou" ? html`<button type="button" class="btn btn-plein btn-large" disabled>${n > 10 && etoilesChap(d.progres, 1) < d.seuilChapitre2 ? "Il te faut " + d.seuilChapitre2 + " ★ au chapitre 1" : "Finis d'abord le niveau " + (n - 1)}</button>`
         : enCours ? html`<button type="button" class="btn btn-plein btn-large" disabled=${occupe} onClick=${() => jouer(false)}>Reprendre ma partie</button>
           <button type="button" class="lien-mod" style="display:block;margin:10px auto 0" disabled=${occupe} onClick=${() => jouer(true)}>Abandonner et recommencer</button>`
         : html`<button type="button" class="btn btn-plein btn-large" disabled=${occupe} onClick=${() => jouer(false)}>${p && p.etoiles > 0 ? "Rejouer" : "Jouer"}</button>`}
@@ -139,16 +165,20 @@ export function Campagne() {
   const [fiche, setFiche] = useState(null);
   useEffect(() => { api("/campagne").then((r) => setD(mettreEnCache("campagne", r))).catch((e) => toast(e.message)); }, []);
   const progres = d ? d.progres : {};
-  const etoiles = Object.values(progres).reduce((a, b) => a + b.etoiles, 0);
   const seuil = d ? d.seuilChapitre2 : 15;
-  const etats = etatsDe(progres), suivant = etats.indexOf("actuel") + 1;
-  useEffect(() => { const el = document.querySelector(".carte-campagne"); if (el) el.scrollIntoView({ block: "end" }); scrollTo(0, document.body.scrollHeight); }, []);
+  const etats = etatsDe(progres, seuil), suivant = etats.indexOf("actuel") + 1;
+  const chap = suivant > 10 || (suivant === 0 && etoilesChap(progres, 1) >= seuil && progres[11]) ? 2 : 1;
+  const etoiles = etoilesChap(progres, chap);
+  // on ouvre la carte sur le prochain niveau à jouer
+  useEffect(() => { const el = document.querySelector(".carte-campagne"); if (!el) return;
+    const i = suivant > 0 ? suivant - 1 : chap === 2 ? 19 : 9, k = el.getBoundingClientRect().width / 390;
+    scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY + NIVEAUX[i][1] * k - innerHeight * .55)); }, [suivant, !!d]);
   return html`<div class="ecran campagne2">
-    <div class="chap-entete"><div class="l1"><div style="flex:1"><small>CHAPITRE 1 · PARIS</small><b>Le Marais</b></div><span class="et">${etoiles}<span> / 30</span> <i>★</i></span></div>
-      <div class="jauge-et"><i style=${"width:" + Math.round(etoiles / 30 * 100) + "%"}></i><b class="cran" style=${"left:" + Math.round(seuil / 30 * 100) + "%"} title=${seuil + " étoiles pour le chapitre 2"}></b></div></div>
+    <div class="chap-entete"><div class="l1"><div style="flex:1"><small>${chap === 2 ? "CHAPITRE 2 · MARSEILLE" : "CHAPITRE 1 · PARIS"}</small><b>${chap === 2 ? "Le Vieux-Port" : "Le Marais"}</b></div><span class="et">${etoiles}<span> / 30</span> <i>★</i></span></div>
+      <div class="jauge-et"><i style=${"width:" + Math.round(etoiles / 30 * 100) + "%"}></i>${chap === 1 && html`<b class="cran" style=${"left:" + Math.round(seuil / 30 * 100) + "%"} title=${seuil + " étoiles pour le chapitre 2"}></b>`}</div></div>
     <${Carte} progres=${progres} choisir=${(n) => d && setFiche(n)} seuil=${seuil} />
     <div class="pied pied-campagne">${suivant > 0 ? html`<button type="button" class="btn btn-plein btn-large" disabled=${!d} onClick=${() => setFiche(suivant)}>Niveau ${suivant} · ${d && d.enCours[suivant] ? "Reprendre" : "Jouer"}</button>`
-      : html`<div class="chap-fini">${etoiles >= seuil ? "Chapitre 1 bouclé ! Le Vieux-Port arrive bientôt." : "Chapitre 1 fini. Encore " + (seuil - etoiles) + " ★ pour ouvrir le Vieux-Port."}</div>`}</div>
+      : html`<div class="chap-fini">${etoilesChap(progres, 1) < seuil ? "Chapitre 1 fini. Encore " + (seuil - etoilesChap(progres, 1)) + " ★ pour ouvrir le Vieux-Port : rejoue des niveaux pour gagner des étoiles." : "Campagne bouclée, bravo ! D'autres chapitres arrivent."}</div>`}</div>
     ${fiche && d && html`<${FicheNiveau} n=${fiche} d=${d} fermer=${() => setFiche(null)} />`}
     <${Barre} actif="campagne" />
   </div>`;

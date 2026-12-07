@@ -12,7 +12,9 @@ const action = (fn) => async (req, res, next) => {
 const erreur = (statut, message) => Object.assign(new Error(message), { statut });
 
 // Un niveau s'ouvre quand le précédent est fini sans faillite (au moins 1 étoile)
-const ouvert = (n, progres) => n === 1 || (progres[n - 1] && progres[n - 1].etoiles > 0);
+// un niveau s'ouvre quand le précédent a au moins 1 étoile ; le chapitre 2 demande en plus 15 étoiles au chapitre 1
+const etoilesChap1 = (progres) => Object.entries(progres).filter(([n]) => +n <= 10).reduce((s, [, p]) => s + p.etoiles, 0);
+const ouvert = (n, progres) => n === 1 || ((progres[n - 1] && progres[n - 1].etoiles > 0) && (n !== 11 || etoilesChap1(progres) >= CAMP.SEUIL_CHAPITRE_2));
 
 async function progresDe(joueurId) {
   const rows = (await q("select niveau, etoiles, detail from campagne where joueur_id = $1", [joueurId])).rows;
@@ -41,7 +43,7 @@ function routes() {
     const n = parseInt(req.params.n, 10), niv = CAMP.niveau(n);
     if (!niv) throw erreur(404, "Ce niveau n'existe pas.");
     const progres = await progresDe(req.joueur.id);
-    if (!ouvert(n, progres)) throw erreur(403, "Finis d'abord le niveau " + (n - 1) + ".");
+    if (!ouvert(n, progres)) throw erreur(403, n === 11 && progres[10] && progres[10].etoiles > 0 ? "Il te faut " + CAMP.SEUIL_CHAPITRE_2 + " étoiles au chapitre 1 pour ouvrir le Vieux-Port." : "Finis d'abord le niveau " + (n - 1) + ".");
     const encours = (await enCours(req.joueur.id))[n];
     if (encours && !(req.body || {}).nouvelle) return res.json({ code: encours, reprise: true });
     if (encours) await require("./direct").agir(encours, req.joueur.id, "arreter", {}).catch(() => {});

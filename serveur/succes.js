@@ -38,6 +38,8 @@ const SUCCES = [
 
   { id: "marais", famille: "campagne", nom: "Le Marais", desc: "Réussir les 10 niveaux du chapitre 1", cible: 10, valeur: (c) => c.niveaux },
   { id: "perfection", famille: "campagne", nom: "Perfectionniste", desc: "30 étoiles sur 30 au chapitre 1", cible: 30, valeur: (c) => c.etoiles },
+  { id: "vieuxport", famille: "campagne", nom: "Le Vieux-Port", desc: "Réussir les 10 niveaux du chapitre 2", cible: 10, valeur: (c) => c.niveaux2 || 0 },
+  { id: "perfection2", famille: "campagne", nom: "Roi du Vieux-Port", desc: "30 étoiles sur 30 au chapitre 2", cible: 30, valeur: (c) => c.etoiles2 || 0 },
 ];
 
 async function contexte(moi) {
@@ -52,8 +54,8 @@ async function contexte(moi) {
     join participants pb on pb.partie_id = pa.partie_id and pb.joueur_id is not null and pb.joueur_id <> $1
     join amis x on x.statut = 'ami' and ((x.de = $1 and x.a = pb.joueur_id) or (x.a = $1 and x.de = pb.joueur_id))
     where pa.joueur_id = $1 and pa.dernier_an >= 3`, [moi])).rows[0].n);
-  const camp = (await q("select count(*) filter (where etoiles > 0 and niveau between 1 and 10) niveaux, coalesce(sum(etoiles) filter (where niveau between 1 and 10), 0) etoiles from campagne where joueur_id = $1", [moi])).rows[0];
-  return { r, classees: j.classees, eloMax: j.elo_max, serie, amis, avecAmis, niveaux: Number(camp.niveaux), etoiles: Number(camp.etoiles) };
+  const camp = (await q("select count(*) filter (where etoiles > 0 and niveau between 1 and 10) niveaux, coalesce(sum(etoiles) filter (where niveau between 1 and 10), 0) etoiles, count(*) filter (where etoiles > 0 and niveau between 11 and 20) niveaux2, coalesce(sum(etoiles) filter (where niveau between 11 and 20), 0) etoiles2 from campagne where joueur_id = $1", [moi])).rows[0];
+  return { r, classees: j.classees, eloMax: j.elo_max, serie, amis, avecAmis, niveaux: Number(camp.niveaux), etoiles: Number(camp.etoiles), niveaux2: Number(camp.niveaux2), etoiles2: Number(camp.etoiles2) };
 }
 
 // Calcule tous les succès, enregistre ceux qui viennent d'être obtenus et les renvoie à part.

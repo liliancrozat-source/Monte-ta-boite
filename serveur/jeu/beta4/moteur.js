@@ -253,7 +253,7 @@ function resoudre(e, decs) {
     d.prix = clamp(d.prix, ...P.GAMMES[j.gamme].bande); d.salaire = d.salaire || "normal";
     const delta = d.staff - j.staff;
     if (j.staff > 0) { const c = delta > 0 ? delta * ((j.h && j.h.embauche) || P.EMBAUCHE) : -delta * P.LICENCIE; j.caisse -= c; fl[j.id].embauche += c; } // l'équipe de départ s'embauche sans frais
-    if (d.emprunt > 0) { j.caisse += d.emprunt; j.dettes.push({ capital: d.emprunt, reste: d.emprunt }); j.emprunte += d.emprunt; }
+    if (d.emprunt > 0 && !e.sansEmprunt) { j.caisse += d.emprunt; j.dettes.push({ capital: d.emprunt, reste: d.emprunt }); j.emprunte += d.emprunt; }
     for (const f of (d.amelio || []).slice(0, P.AMELIO_PAR_AN)) { const c = P.AMELIO[Math.min(3, j.niv[f])] * remise; j.caisse -= c; j.investi += c; fl[j.id].invest += c; j.niv[f]++; }
     if (d.renov && e.an >= P.B2_AN && (j.renov || 0) < 2) { const c = P.RENOV[j.renov || 0] * remise; j.caisse -= c; j.investi += c; fl[j.id].invest += c; j.renov = (j.renov || 0) + 1; }
     if (d.agrandir) { const c = d.agrandir * P.AGRANDIR_M2; j.caisse -= c; j.investi += c; fl[j.id].invest += c; j.surface += d.agrandir; }

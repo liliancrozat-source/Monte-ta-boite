@@ -160,7 +160,8 @@ export const OBJECTIFS = {
   reputation: ["Avoir la meilleure note", () => "La note de tes clients à la fin de la partie"],
   valeur: ["Valoir le plus cher", () => "Ta trésorerie nette, plus 3 fois ton dernier résultat, plus ce que valent tes boutiques"],
 };
-export const objectif = (jeu) => { const o = OBJECTIFS[jeu.contexte.victoire.id] || [jeu.contexte.victoire.nom, () => jeu.contexte.victoire.desc]; return [o[0], o[1](jeu.duree)]; };
+export const objectif = (jeu) => { if (jeu.b4) return ["Valoir le plus cher", "La valeur de ta boîte : ta caisse moins tes dettes, plus une partie de ce que tu as investi et de ton bénéfice de la dernière année."];
+  const o = OBJECTIFS[jeu.contexte.victoire.id] || [jeu.contexte.victoire.nom, () => jeu.contexte.victoire.desc]; return [o[0], o[1](jeu.duree)]; };
 function Contexte({ code, jeu, suite }) {
   const c = jeu.contexte, m = jeu.moi;
   // Les tirages se dévoilent un par un (moins de 5 s) ; un tap montre tout. Une seule fois par partie.

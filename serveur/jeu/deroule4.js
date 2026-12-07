@@ -43,13 +43,14 @@ function init(etat) {
   const niv = etat.campagne ? require("./campagne").niveau(etat.campagne) : null, c4 = (niv && niv.v4) || {};
   let k = 0;
   const joueurs = ordre.map((id) => { const o = etat.joueurs[id];
-    if (o.bot) { const st = (c4.bots || [])[k++]; return { nom: o.nom, ref: id, strat: st || undefined }; }
+    if (o.bot) { const st = (c4.bots || [])[k++]; return { nom: o.nom, ref: id, strat: st || undefined, apport: c4.botsApport }; }
     return { nom: o.nom, ref: id, profil: c4.profil, apport: c4.apport }; });
   const e = M4.creerPartie(etat.graine + ":b4", joueurs, { annees: etat.duree, climat: c4.climat, regle: c4.regle, imprevu: c4.imprevu });
   if (c4.gamme) e.gammeImposee = c4.gamme;
   if (c4.affaires === false) e.sansAffaires = true;
   if (c4.coups === false) e.sansCoups = true;
   if (c4.handicaps === false) e.sansHandicaps = true;
+  if (c4.emprunt === false) e.sansEmprunt = true; // campagne : la banque ne prête pas
   e.ordre = ordre;
   etat.b4 = e;
   etat.contexte.victoire = "valeur";
@@ -69,7 +70,7 @@ function nettoyerOuverture(etat, id, x = {}, repli = false) {
   const gamme = etat.b4.gammeImposee || (P.GAMMES[x.gamme] ? x.gamme : null);
   if (!gamme) throw new Error("Choisis ta gamme.");
   const surface = Math.max(20, Math.min(90, Math.round((+x.surface || 40) / 5) * 5));
-  const emprunt = Math.max(0, Math.min(80000, Math.round((+x.emprunt || 0) / 5000) * 5000));
+  const emprunt = etat.b4.sansEmprunt ? 0 : Math.max(0, Math.min(80000, Math.round((+x.emprunt || 0) / 5000) * 5000));
   if (resteApres(j, l, surface, emprunt) < 5000) throw new Error("Pas assez d'argent : réduis la surface ou emprunte.");
   return { local: l.id, gamme, surface, emprunt };
 }
@@ -81,11 +82,16 @@ function voeuBot(etat, j, strat, h) {
   const opts = libres.map((l) => ({ l, p: B4.planOuverture(e, j, l, strat, h) })).filter((x) => x.p).sort((a, b) => b.p.sc - a.p.sc);
   if (!opts.length) return { local: libres[0].id, gamme: "milieu", surface: 30, emprunt: 0, pct: 0 };
   const ecart = opts[1] ? opts[0].p.sc - opts[1].p.sc : 0;
-  return { local: opts[0].l.id, gamme: opts[0].p.gamme, surface: opts[0].p.surface, emprunt: opts[0].p.emprunt, pct: Math.max(0, Math.min(.6, ecart / 40000 + (h() - .5) * .1)) };
+  const o = { local: opts[0].l.id, gamme: opts[0].p.gamme, surface: opts[0].p.surface, emprunt: opts[0].p.emprunt, pct: Math.max(0, Math.min(.6, ecart / 40000 + (h() - .5) * .1)) };
+  if (e.sansEmprunt && o.emprunt) { // sans banque : la surface que permet l'apport seul
+    const l = opts[0].l; o.emprunt = 0;
+    o.surface = Math.max(20, Math.min(o.surface, Math.floor((j.caisse - 8000) / (travauxM2(j) + M4.loyerM2(l)) / 10) * 10));
+  }
+  return o;
 }
 function installer(etat, j, v, pdp = 0) {
   const e = etat.b4, l = e.q.locaux.find((y) => y.id === v.local);
-  if (v.emprunt > 0) { j.caisse += v.emprunt; j.dettes.push({ capital: v.emprunt, reste: v.emprunt }); j.emprunte += v.emprunt; }
+  if (v.emprunt > 0 && !e.sansEmprunt) { j.caisse += v.emprunt; j.dettes.push({ capital: v.emprunt, reste: v.emprunt }); j.emprunte += v.emprunt; }
   M4.ouvrir(e, j, l, v.surface, v.gamme, pdp);
   j.staff = 0; j.prix = P.GAMMES[v.gamme].ref; j.pdp = pdp; j.dispute = pdp > 0;
   // la première année de loyer se paie à l'ouverture : un local cher se sent tout de suite dans la caisse
@@ -169,7 +175,7 @@ function nettoyer(etat, id, x = {}) {
   const salaire = ["bien", "normal", "sous"].includes(x.salaire) ? x.salaire : "normal";
   const amelio = [...new Set((Array.isArray(x.amelio) ? x.amelio : []).filter((f) => FAM[f]))].slice(0, P.AMELIO_PAR_AN);
   const agrandir = [0, 10, 20].includes(+x.agrandir) ? +x.agrandir : 0;
-  const emprunt = Math.max(0, Math.min(100000, Math.round((+x.emprunt || 0) / 1000) * 1000));
+  const emprunt = e.sansEmprunt ? 0 : Math.max(0, Math.min(100000, Math.round((+x.emprunt || 0) / 1000) * 1000));
   const affaires = {};
   e.affaires.forEach((a, i) => { const r = x.affaires && x.affaires[i]; if (r === undefined || r === null || r === false) return; affaires[i] = a.type === "grossiste" ? 0 : Math.max(0, Math.min(.5, Math.round(+r * 10) / 10)); });
   let coup = null;
@@ -275,7 +281,7 @@ function vueOuverture(etat, id) {
   let conflit = null;
   if (c) { const l = e.q.locaux.find((y) => y.id === c.local), v = d.voeux[id];
     conflit = { local: c.local, k: K[l.k], type: l.type, metro: l.metro, base: BASE_PDP(l), max: offreMax(etat, id), reste: Math.round(resteApres(j, l, v.surface, v.emprunt)), autres: c.ids.filter((x) => x !== id), mienne: (d.offres || {})[id] ?? null }; }
-  return { climat: vueClimat(etat), profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(), gammeImposee: e.gammeImposee || null,
+  return { climat: vueClimat(etat), profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(), gammeImposee: e.gammeImposee || null, sansEmprunt: !!e.sansEmprunt,
     mien: d.phase === "repli4" ? (d.replis || {})[id] || null : (d.choix || {})[id] || null, repli: d.phase === "repli4", perdant: (d.perdants || []).includes(id),
     voeu: d.voeux ? d.voeux[id] : null, disputes: d.disputes || [], conflit, enDispute: d.phase === "offre4" ? (d.conflits || []).length : 0 };
 }
@@ -308,6 +314,7 @@ function vueAnnee(etat, id) {
     handicap: j.h ? { baton: j.h.type ? { type: j.h.type, texte: BATON[j.h.type], niveau: j.h.niveau, effet: j.h.type === "loyer" ? Math.round((j.h.loyer - 1) * 100) : j.h.type === "salaire" ? Math.round((j.h.salaire - 1) * 100) : Math.round((1 - j.h.attrait) * 100) } : null,
       aide: j.h.aide ? { type: j.h.aide, texte: AIDE[j.h.aide] } : null } : null,
     imprevu: e.imprevuAnnonce ? { ic: e.imprevuAnnonce.ic, nom: e.imprevuAnnonce.nom, texte: e.imprevuAnnonce.texte } : null, embauche: (j.h && j.h.embauche) || P.EMBAUCHE,
+    sansEmprunt: !!e.sansEmprunt,
     nouveaux: (() => { const h = etat.historique.at(-1); return h && h.b4 && h.rapport.b2Infos ? h.rapport.b2Infos.filter((x) => x.id !== id) : []; })(),
     annonces: (e.batons || []).filter((b) => b.an === e.an).map((b) => ({ id: refDe(etat, b.id), texte: BATON[b.type], baton: true })).concat((e.aides || []).filter((a) => a.an === e.an).map((a) => ({ id: refDe(etat, a.id), texte: AIDE[a.t], aide: true }))),
   };

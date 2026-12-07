@@ -150,6 +150,8 @@ const M4 = require("./beta4/moteur");
 const j4 = (e, id) => e.b4 && e.b4.joueurs[e.b4.ordre.indexOf(id)];
 const valeur4 = (e, id) => (j4(e, id) ? M4.valeur(j4(e, id)) : 0);
 const affairesGagnees = (e, id) => e.historique.reduce((n, h) => n + ((h.rapport && h.rapport.affaires) || []).filter((x) => (x.gagnants || []).includes(id)).length, 0);
+const aB2 = (e, id) => !!(j4(e, id) && j4(e, id).b2);
+const renov = (e, id) => !!(j4(e, id) && j4(e, id).renov);
 const rang4 = (e, id) => dernier(e).classement.indexOf(id) + 1;
 const jamaisDecouvert = (e, id) => e.historique.every((h) => h.bilans[id] && h.bilans[id].treso >= 0);
 const coin = (e, id) => { const j = j4(e, id); return !!(j && j.local && j.local.type === "coin"); };
@@ -272,6 +274,127 @@ const NIVEAUX = [
     ],
     mesure: valeur4, unite: "€",
   },
+  // ===== Chapitre 2 : le Vieux-Port, Marseille. Plus long, plus dur, toujours 4 joueurs au plus =====
+  {
+    n: 11, titre: "La bataille du carrefour",
+    histoire: "Bienvenue au Vieux-Port. La rue devient piétonne en année 3 et trois concurrents lorgnent le même carrefour, dont un qui ne recule devant rien. Dispute les affaires et passe devant.",
+    secteurs: ["restaurant", "bar"], duree: 4, difficulte: "normal",
+    v4: { bots: ["agressif", "bon", "normal"], climat: "reprise", regle: "pietonne" },
+    bots: [{}, {}, {}],
+    mission: "Passe devant tout le monde",
+    paliers: [
+      { txt: "Finir dans les 2 premiers", test: (e, id) => rang4(e, id) <= 2 },
+      { txt: "Finir 1er", test: (e, id) => rang4(e, id) === 1 },
+      { txt: "Finir 1er sans jamais être à découvert", test: (e, id) => rang4(e, id) === 1 && jamaisDecouvert(e, id) },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+  {
+    n: 12, titre: "Deux boutiques",
+    histoire: "La reprise est là et les familles sont nombreuses : c'est le moment de grandir. Ouvre une 2e boutique dans une autre zone pour attirer sa clientèle, sans laisser filer ta réputation.",
+    secteurs: null, duree: 5, difficulte: "normal",
+    v4: { bots: ["bon", "bon", "gros"], climat: "reprise", regle: "familial" },
+    bots: [{}, {}, {}],
+    mission: "Ouvre une 2e boutique et reste devant",
+    paliers: [
+      { txt: "Ouvrir une 2e boutique", test: (e, id) => aB2(e, id) },
+      { txt: "2e boutique, les 2 premiers et 3,3 ★", test: (e, id) => aB2(e, id) && rang4(e, id) <= 2 && bilan(e, id).note >= 3.3 },
+      { txt: "2e boutique, 3,3 ★ et finir 1er", test: (e, id) => aB2(e, id) && rang4(e, id) === 1 && bilan(e, id).note >= 3.3 },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+  {
+    n: 13, titre: "Le dernier arrivé",
+    histoire: "Tu arrives avec trois fois rien, face à trois rivaux qui ont de gros moyens. Ne te ruine pas : grandis au bon moment et rattrape ton retard.",
+    secteurs: null, duree: 5, difficulte: "normal",
+    v4: { bots: ["bon", "gros", "bon"], botsApport: 90000, climat: "calme", regle: "normal", profil: "debrouillard", apport: 40000 },
+    bots: [{}, {}, {}],
+    mission: "Rattrape les gros",
+    paliers: [
+      { txt: "Finir avec une boîte qui vaut 75 000 €", test: (e, id) => valeur4(e, id) >= 75000 },
+      { txt: "Finir dans les 2 premiers", test: (e, id) => valeur4(e, id) >= 75000 && rang4(e, id) <= 2 },
+      { txt: "Finir 1er", test: (e, id) => rang4(e, id) === 1 },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+  {
+    n: 14, titre: "Petit prix, gros volume",
+    histoire: "Les étudiants envahissent le port et ta gamme est petit prix. Tes marges sont faibles : tu ne gagnes qu'en servant énormément de monde.",
+    secteurs: ["boulangerie", "bar"], gamme: "entree", duree: 5, difficulte: "normal",
+    v4: { bots: ["bon", "normal", "normal"], climat: "calme", regle: "fac", gamme: "entree" },
+    bots: [{}, {}, {}],
+    mission: "Sers les foules", mesure: (e, id) => bilan(e, id).clients, unite: "clients/jour", seuils: [55, 80, 105],
+    palier: (x) => "Servir " + x + " clients par jour la dernière année",
+  },
+  {
+    n: 15, titre: "Sans la banque",
+    histoire: "Les banques ont fermé le robinet : personne ne peut emprunter, toi comme tes rivaux. Tu grandis uniquement avec ce que ta boutique rapporte.",
+    secteurs: null, duree: 5, difficulte: "normal",
+    v4: { bots: ["bon", "bon", "normal"], climat: "calme", regle: "normal", emprunt: false },
+    bots: [{}, {}, {}],
+    mission: "Grandis sans un euro de crédit", mesure: valeur4, unite: "€", seuils: [100000, 140000, 180000],
+    palier: (x) => "Finir avec une boîte qui vaut " + kE(x),
+  },
+  {
+    n: 16, titre: "Les requins",
+    histoire: "Trois requins se partagent le quai et ne reculent devant rien : rumeurs et débauchages tous les ans. Tiens bon, et rends-leur la monnaie si tu l'oses.",
+    secteurs: null, duree: 5, difficulte: "normal",
+    v4: { bots: ["agressif", "agressif", "agressif"], climat: "reprise", regle: "normal" },
+    bots: [{}, {}, {}],
+    mission: "Survis aux requins",
+    paliers: [
+      { txt: "Finir dans les 2 premiers", test: (e, id) => rang4(e, id) <= 2 },
+      { txt: "Finir 1er", test: (e, id) => rang4(e, id) === 1 },
+      { txt: "Finir 1er sans t'être jamais fait prendre", test: (e, id) => rang4(e, id) === 1 && !e.joueurs[id].demasque },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+  {
+    n: 17, titre: "La saison",
+    histoire: "Six ans au rythme des touristes, et une vague de froid tombera en année 4. Les années fastes doivent payer le creux : garde de la réserve.",
+    secteurs: null, duree: 6, difficulte: "normal",
+    v4: { bots: ["bon", "normal", "gros"], climat: "touristes", regle: "normal", imprevu: { type: "froid", an: 4 } },
+    bots: [{}, {}, {}],
+    mission: "Passe la saison", mesure: (e, id) => bilan(e, id).resultat, unite: "€", seuils: [10000, 30000, 50000],
+    palier: (x) => "Faire " + kE(x) + " de bénéfice la dernière année",
+  },
+  {
+    n: 18, titre: "Le chic dans la crise",
+    histoire: "Ta gamme est chic, mais les aisés se serrent la ceinture et le quartier vieillit. Garde une belle réputation sans jamais passer à découvert.",
+    secteurs: ["vetements", "restaurant"], gamme: "premium", duree: 5, difficulte: "normal",
+    v4: { bots: ["bon", "bon", "prudent"], climat: "crise", regle: "vieillit", gamme: "premium" },
+    bots: [{}, {}, {}],
+    mission: "Reste chic quand tout baisse", mesure: (e, id) => bilan(e, id).note, unite: "★", seuils: [3.9, 4.2, 4.5], condition: jamaisDecouvert,
+    palier: (x) => "Jamais à découvert et " + String(x).replace(".", ",") + " ★ de réputation",
+  },
+  {
+    n: 19, titre: "L'empire",
+    histoire: "Six ans pour bâtir un empire sur le port : une 2e boutique, une grande rénovation, et la première place face à un expert.",
+    secteurs: null, duree: 6, difficulte: "difficile",
+    v4: { bots: ["expert", "bon", "gros"], climat: "reprise", regle: "embourgeoise" },
+    bots: [{}, {}, {}],
+    mission: "Bâtis un empire",
+    paliers: [
+      { txt: "Ouvrir une 2e boutique et faire une grande rénovation", test: (e, id) => aB2(e, id) && renov(e, id) },
+      { txt: "2e boutique, rénovation et finir dans les 2 premiers", test: (e, id) => aB2(e, id) && renov(e, id) && rang4(e, id) <= 2 },
+      { txt: "2e boutique, rénovation et finir 1er", test: (e, id) => aB2(e, id) && renov(e, id) && rang4(e, id) === 1 },
+    ],
+    mesure: valeur4, unite: "€",
+  },
+  {
+    n: 20, titre: "Le boss du Vieux-Port", boss: true,
+    histoire: "Trois experts tiennent le port, un grand événement attire les foules et les loyers s'envolent en année 4. Six ans pour les détrôner.",
+    secteurs: null, duree: 6, difficulte: "difficile",
+    v4: { bots: ["expert", "expert", "expert"], climat: "jo", regle: "embourgeoise", imprevu: { type: "loyers", an: 4 } },
+    bots: [{}, {}, {}],
+    mission: "Détrône les rois du port",
+    paliers: [
+      { txt: "Finir dans les 2 premiers", test: (e, id) => rang4(e, id) <= 2 },
+      { txt: "Finir 1er", test: (e, id) => rang4(e, id) === 1 },
+      { txt: "Finir 1er avec une boîte qui vaut au moins 200 000 €", test: (e, id) => rang4(e, id) === 1 && valeur4(e, id) >= 200000 },
+    ],
+    mesure: valeur4, unite: "€",
+  },
 ];
 
 // Les 3 paliers d'un niveau : [{ txt, test }]
@@ -304,7 +427,7 @@ function etoilesDe(etat, id) {
 // Options du moteur pour un niveau
 function optionsMoteur(x) {
   const ctx = x.contexte || { regle: "pietonne", climat: "croissance", banque: "normale", budget: 100000, victoire: "valeur" };
-  return { duree: x.duree, region: "paris", coups: true, contexte: { lieu: "marais", ...ctx } };
+  return { duree: x.duree, region: x.n > 10 ? "marseille" : "paris", coups: true, contexte: { lieu: x.n > 10 ? "vieuxport" : "marais", ...ctx } };
 }
 
 module.exports = { NIVEAUX3, NIVEAUX, SEUIL_CHAPITRE_2, niveau, publicNiveau, etoilesDe, optionsMoteur, paliersDe, euros };

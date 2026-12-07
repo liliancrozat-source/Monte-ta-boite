@@ -115,8 +115,8 @@ export function EcranOuverture4({ code, jeu }) {
           <div class="b4-chiffres"><span><small>Travaux</small><b>${euros(travaux)}</b></span><span><small>1 an de loyer</small><b>${euros(loyer)}</b></span><span><small>Clients max par jour</small><b>${Math.round(surface * G.m2)}</b></span></div>
           <small class="b4-aide">${G_NOM[gamme]} : 1 salarié sert ${G.prod} clients par jour. La 1re année de loyer se paie à l'ouverture. Ensuite, loyer et salaires se paient au fil de l'année avec tes ventes.</small>
         </div>
-        <div class="b3-carte"><div class="b4-lig"><span><b>Emprunter pour ouvrir</b><small>7 % par an · remboursé sur 5 ans</small></span>
-          <${Pas} label="Emprunt" val=${euros(emprunt)} moins=${() => setEmprunt(Math.max(0, emprunt - 5000))} plus=${() => setEmprunt(Math.min(80000, emprunt + 5000))} aMoins=${emprunt > 0} aPlus=${emprunt < 80000} /></div></div>`}
+        ${o.sansEmprunt ? html`<div class="b4-bandeau rouge"><span class="b4-ic">🏦</span><span><b>Sans la banque :</b> personne ne peut emprunter dans ce niveau.</span></div>` : html`<div class="b3-carte"><div class="b4-lig"><span><b>Emprunter pour ouvrir</b><small>7 % par an · remboursé sur 5 ans</small></span>
+          <${Pas} label="Emprunt" val=${euros(emprunt)} moins=${() => setEmprunt(Math.max(0, emprunt - 5000))} plus=${() => setEmprunt(Math.min(80000, emprunt + 5000))} aMoins=${emprunt > 0} aPlus=${emprunt < 80000} /></div></div>`}`}
     </div>
     <${Barre} reste=${reste} base=${o.caisse + emprunt} sous=${l ? "Après les travaux et 1 an de loyer" : "Ton apport"} occupe=${occupe} desactive=${!l || reste < 5000}
       texte=${!l ? "Choisis un local" : reste < 5000 ? "Pas assez d'argent" : "Ouvrir ma boutique"}
@@ -377,8 +377,8 @@ export function EcranAnnee4({ code, jeu }) {
       </details>
       ${!seule && html`<button type="button" class="b4-entree" onClick=${() => ouvrirVue("grandir")}><span class="b4-ic">🏗️</span><span><b>Grandir</b><small>${d.ouvrir2 && loB2 ? "2e boutique : " + K_NOM[loB2.k] + " · " + (loB2.type === "coin" ? "coin" : "rue calme") + " · " + d.ouvrir2.surface + " m²" : d.agrandir ? "Agrandir de " + d.agrandir + " m²" : a.palier && !a.b2 ? "Agrandir ta boutique ou en ouvrir une 2e" : "Agrandir ta boutique"}</small></span>${d.ouvrir2 || d.agrandir ? html`<span class="b3-ok">✓</span>` : html`<b class="b4-chev">›</b>`}</button>
       <button type="button" class="b4-entree" onClick=${() => ouvrirVue("ameliorer")}><span class="b4-ic">⭐</span><span><b>Améliorer</b><small>${am ? am.nom + " niveau " + (am.niveau + 1) + (d.renov ? " + grande rénovation" : "") : d.renov ? "Grande rénovation" : "1 amélioration par an"}</small></span>${am || d.renov ? html`<span class="b3-ok">✓</span>` : html`<b class="b4-chev">›</b>`}</button>`}
-      <div class="b3-carte"><div class="b4-lig"><span><b>Emprunter</b><small>7 % par an · remboursé sur 5 ans dès l'an prochain</small></span>
-        <${Pas} label="Emprunt" val=${euros(d.emprunt)} moins=${() => maj({ emprunt: Math.max(0, d.emprunt - 5000) })} plus=${() => maj({ emprunt: Math.min(100000, d.emprunt + 5000) })} aMoins=${d.emprunt > 0} aPlus=${d.emprunt < 100000} /></div></div>
+      ${!a.sansEmprunt && html`<div class="b3-carte"><div class="b4-lig"><span><b>Emprunter</b><small>7 % par an · remboursé sur 5 ans dès l'an prochain</small></span>
+        <${Pas} label="Emprunt" val=${euros(d.emprunt)} moins=${() => maj({ emprunt: Math.max(0, d.emprunt - 5000) })} plus=${() => maj({ emprunt: Math.min(100000, d.emprunt + 5000) })} aMoins=${d.emprunt > 0} aPlus=${d.emprunt < 100000} /></div></div>`}
     </div>
     <${Barre} fin=${true} reste=${c.fin} base=${Math.max(1, Math.abs(c.base) + c.activite)} sous=${finSous} occupe=${occupe} texte=${seule ? "Valider l'année" : "Suivant : les affaires →"} suite=${seule ? valider : () => aller(2)} />
   </div>`;
