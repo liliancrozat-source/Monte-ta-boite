@@ -235,7 +235,7 @@ function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, c
   </div>`;
 }
 const EFFET_SAL = { bien: ["+10 % de salaires · ", "ta réputation monte", "pos"], normal: ["Salaires normaux · ", "ta réputation ne bouge pas pour ça", ""], sous: ["−15 % de salaires · ", "ta réputation baisse", "neg"] };
-const EFFET_FAM = { mkt: ["📣", "+8 % de clients qui veulent venir"], salle: ["🛋️", "Ta réputation monte plus haut chaque année"], carte: ["📋", "+5 % de ventes et +4 % de clients"] };
+const EFFET_FAM = { mkt: ["📣", "+8 % de clients qui veulent venir"], salle: ["🛋️", "Ta réputation monte plus haut chaque année"], carte: ["📋", "Chaque client dépense 5 % de plus, et +4 % de clients"] };
 const AVANT = new Set(["taxe", "loyers", "penurie", "prime"]);
 const pips = (n) => html`<span class="b4-pips">${[0, 1, 2, 3].map((i) => html`<i class=${i < n ? "on" : ""}></i>`)}</span>`;
 
@@ -329,7 +329,7 @@ export function EcranAnnee4({ code, jeu }) {
   // ----- améliorer : 3 familles, 1 par an -----
   if (vue === "ameliorer") {
     const plein = c.cap <= c.dem * 1.02;
-    const chezToi = (f) => f === "mkt" ? `≈ +${Math.max(1, Math.round(c.dem * .08))} clients par jour qui veulent venir.` : f === "carte" ? `+5 % sur chaque vente et ≈ +${Math.max(1, Math.round(c.dem * .04))} clients par jour.` : "Ta réputation montera un peu plus chaque année.";
+    const chezToi = (f) => f === "mkt" ? `≈ +${Math.max(1, Math.round(c.dem * .08))} clients par jour qui veulent venir.` : f === "carte" ? `chaque client dépense 5 % de plus, et ≈ +${Math.max(1, Math.round(c.dem * .04))} clients par jour.` : "Ta réputation montera un peu plus chaque année.";
     return html`<div class="b3">${haut}
       <div class="b3-corps">
         <div class="b4-lig"><b class="b3-t" style="font-size:21px">Améliorer</b><button type="button" class="b3-pil clair" onClick=${annuler}>✕ Annuler</button></div>
