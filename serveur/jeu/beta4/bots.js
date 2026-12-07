@@ -57,7 +57,10 @@ function decider(e, j, strat, h) {
     let dispo = disponible(j) - (d.staff - j.staff) * P.EMBAUCHE;
     if (h() < .4) { const f = ["mkt", "salle", "carte"][Math.floor(h() * 3)]; const c = P.AMELIO[Math.min(3, j.niv[f])]; if (dispo > c * 1.5) { d.amelio.push(f); dispo -= c; } }
     if (e.an >= 4 && !j.b2 && h() < .5) { const occ = new Set(e.joueurs.flatMap((x) => [x.local.id].concat(x.b2 ? [x.b2.local.id] : []))); const libres = e.q.locaux.filter((x) => !occ.has(x.id)); const c = 30 * P.TRAVAUX + P.B2_FIXE; if (libres.length && dispo > c * 1.3) { d.ouvrir2 = { local: libres[Math.floor(h() * libres.length)].id, surface: 30 }; dispo -= c; d.staff += 2; } }
-    e.affaires.forEach((a, i) => { const o = M.offreAffaire(e, j, a); if (h() < .45 && (a.type === "grossiste" || a.type === "chef" || dispo > o.prix * 1.4)) { d.affaires[i] = a.type === "grossiste" ? 0 : [0, .1, .2][Math.floor(h() * 3)]; dispo -= a.type === "chef" ? 0 : o.prix; } });
+    e.affaires.forEach((a, i) => { const o = M.offreAffaire(e, j, a); if (!o) return;
+      if (a.type === "associe") { if (dispo < 15000 && h() < .6) { d.affaires[i] = 0; dispo += o.prix; } return; }
+      if (a.type === "voisin") { if (dispo > o.prix * 1.3 && h() < .5) { d.affaires[i] = [0, .1, .2][Math.floor(h() * 3)]; dispo -= o.prix; d.staff += 1; } return; }
+      if (h() < .45 && (a.type === "grossiste" || a.type === "chef" || dispo > o.prix * 1.4)) { d.affaires[i] = a.type === "grossiste" ? 0 : [0, .1, .2][Math.floor(h() * 3)]; dispo -= a.type === "chef" ? 0 : o.prix; } });
     return d;
   }
   // ===== expert, bon, agressif, prudent, gros =====
@@ -94,13 +97,25 @@ function decider(e, j, strat, h) {
   { const m2 = 10, c = m2 * P.AGRANDIR_M2; opts.push({ t: "agrandir", m2, c, v: valeurDe({ surface: j.surface + m2 }, restant) + c * P.INVEST_VALEUR }); }
   e.affaires.forEach((a, i) => {
     const o = M.offreAffaire(e, j, a);
-    let v = 0, c = o.prix;
+    if (!o) return;
+    if (a.type === "associe") { // de l'argent tout de suite, contre une part des bénéfices : utile quand la caisse est à sec
+      if (disponible(j) < 20000 && strat !== "prudent") d.affaires[i] = 0;
+      return;
+    }
+    let v = 0, c = o.prix, extra = null;
     if (a.type === "promoteur") { v = valeurDe({ surface: j.surface + o.m2, vitrine: true }, restant) + c * P.INVEST_VALEUR; }
     if (a.type === "contrat") v = valeurDe({ contrat: a.k }, 3);
     if (a.type === "article") v = valeurDe({ mods: { article: true } }, 1);
     if (a.type === "grossiste") { const n = e.joueurs.length, q = .5; v = base.march * (.3 * q ** (n - 1) + .1 * (n - 1) * (1 - q) * q ** Math.max(0, n - 2)); c = 4000; v = h() < clamp(v / c * .5, .15, .85) ? Math.max(v, c * 1.3) : 0; }
     if (a.type === "chef") v = valeurDe({ chef: true }, restant);
-    opts.push({ t: "affaire", i, a, c, v, prix: o.prix });
+    if (a.type === "foodtruck") v = valeurDe({ mods: { truck: true } }, 1);
+    if (a.type === "voisin") {
+      if (noB2 || d.ouvrir2) return;
+      const l = e.q.locaux.find((x) => x.id === a.local);
+      const g2 = meilleureGestion(e, j, { tmp: { b2: { local: l, surface: o.m2 } }, large: true });
+      v = (g2.r.resultat - base.resultat) * restant + c * P.INVEST_VALEUR; extra = g2;
+    }
+    opts.push({ t: "affaire", i, a, c, v, prix: o.prix, extra });
   });
   // coups
   const cl = M.classement(e), leader = e.joueurs[cl[0] === j.id ? cl[1] : cl[0]];
@@ -130,8 +145,9 @@ function decider(e, j, strat, h) {
     }
     if (o.t === "amelio") d.amelio.push(o.f);
     if (o.t === "agrandir") d.agrandir = o.m2;
+    if (o.t === "affaire" && o.extra) { if (d.ouvrir2) { delete d.affaires[o.i]; continue; } const add = Math.max(0, o.extra.staff - d.staff); dispo -= add * (P.EMBAUCHE + P.SALAIRE); d.staff += add; d.prix = o.extra.prix; d._voisin = true; }
     if (o.t === "renov") { if (d.renov) { dispo += o.c; continue; } d.renov = true; const extra = Math.max(0, o.staff - d.staff); dispo -= extra * (P.EMBAUCHE + P.SALAIRE); d.staff = Math.max(d.staff, o.staff); d.prix = o.prix; }
-    if (o.t === "b2") { if (d.ouvrir2) { dispo += o.c; continue; } d.ouvrir2 = { local: o.l.id, surface: o.s2 }; const extra = Math.max(0, o.staff - d.staff); dispo -= extra * (P.EMBAUCHE + P.SALAIRE); d.staff = Math.max(d.staff, o.staff); d.prix = o.prix; }
+    if (o.t === "b2") { if (d.ouvrir2 || d._voisin) { dispo += o.c; continue; } d.ouvrir2 = { local: o.l.id, surface: o.s2 }; const extra = Math.max(0, o.staff - d.staff); dispo -= extra * (P.EMBAUCHE + P.SALAIRE); d.staff = Math.max(d.staff, o.staff); d.prix = o.prix; }
     dispo -= cout;
   }
   if (dispo < 0 && peutEmprunter) d.emprunt += Math.ceil(-dispo / 5000) * 5000;

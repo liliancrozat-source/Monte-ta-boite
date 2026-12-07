@@ -215,7 +215,7 @@ const NIVEAUX = [
     secteurs: ["bar", "restaurant", "boulangerie"], duree: 3, difficulte: "normal",
     v4: { profil: "debrouillard", apport: 45000, bots: ["normal", "bon"], climat: "calme", regle: "fac", imprevu: { type: "panne", an: 2 } },
     bots: [{}, {}],
-    mission: "Fais fructifier un petit budget", mesure: valeur4, unite: "€", seuils: [50000, 75000, 95000],
+    mission: "Fais fructifier un petit budget", mesure: valeur4, unite: "€", seuils: [50000, 80000, 100000],
     palier: (x) => "Finir avec une boîte qui vaut " + kE(x),
   },
   {
@@ -234,7 +234,7 @@ const NIVEAUX = [
     secteurs: ["vetements"], gamme: "premium", duree: 5, difficulte: "normal",
     v4: { profil: "cuisinier", apport: 65000, bots: ["bon", "normal", "normal"], climat: "calme", regle: "embourgeoise", gamme: "premium" },
     bots: [{}, {}, {}],
-    mission: "Fais monter ta réputation", mesure: (e, id) => bilan(e, id).note, unite: "★", seuils: [3.4, 3.8, 4.1],
+    mission: "Fais monter ta réputation", mesure: (e, id) => bilan(e, id).note, unite: "★", seuils: [3.4, 3.8, 4.2],
     palier: (x) => "Finir avec une réputation de " + String(x).replace(".", ",") + " ★",
   },
   {
@@ -371,7 +371,7 @@ const NIVEAUX = [
     n: 19, titre: "L'empire",
     histoire: "Six ans pour bâtir un empire sur le port : une 2e boutique, une grande rénovation, et la première place face à un expert.",
     secteurs: null, duree: 6, difficulte: "difficile",
-    v4: { profil: "heritier", apport: 70000, botsApport: 80000, bots: ["expert", "bon", "gros"], climat: "reprise", regle: "embourgeoise" },
+    v4: { profil: "heritier", apport: 60000, botsApport: 80000, bots: ["expert", "bon", "gros"], climat: "reprise", regle: "embourgeoise" },
     bots: [{}, {}, {}],
     mission: "Bâtis un empire",
     paliers: [

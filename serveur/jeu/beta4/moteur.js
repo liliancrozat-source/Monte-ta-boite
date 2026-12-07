@@ -16,7 +16,7 @@ const P = {
   LOYER_COIN: 400, LOYER_CALME: 200, LOYER_METRO: 1.15, TRAVAUX: 500, AGRANDIR_M2: 700,
   M2_CLIENT: 1.4, PROD: 15, SALAIRE: 6500, EMBAUCHE: 3000, LICENCIE: 3000, MARCH: .40,
   AMELIO: [15000, 22000, 33000, 50000], AMELIO_PAR_AN: 1, DOMMAGES: 2, REP_BIEN: .7, TAUX: .07, DUREE: 5, DECOUVERT: .12,
-  INVEST_VALEUR: .5, RESULTAT_VALEUR: 1.5, IMPOT: .25,
+  STAND: .2, INVEST_VALEUR: .5, RESULTAT_VALEUR: 1.5, IMPOT: .25,
 };
 const KS = ["A", "E", "F", "T"];
 const PROFILS = {
@@ -162,7 +162,8 @@ function chargesFixes(j, staff, salaire, surface) {
 function resultatAn(e, j, d, dem, mods = {}) {
   const cap = capacite(j, d.staff, d.surface);
   const servi = Math.min(dem, cap);
-  const ventes = servi * d.prix * P.JOURS * (1 + .05 * j.niv.carte);
+  const stand = mods.truck ? P.STAND * dem : 0; // le stand du festival sert en plus, sans place ni salarié
+  const ventes = (servi + stand) * d.prix * P.JOURS * (1 + .05 * j.niv.carte);
   const march = ventes * P.MARCH * (1 - (mods.grossiste || 0)) * (mods.marchPlus || 1);
   const ch = chargesFixes(j, d.staff, d.salaire, d.surface);
   const interets = j.dettes.reduce((s, x) => s + x.reste * P.TAUX, 0);
@@ -174,14 +175,26 @@ function resultatAn(e, j, d, dem, mods = {}) {
   let cible = 3 + .35 * j.niv.salle + (d.salaire === "bien" ? P.REP_BIEN : d.salaire === "sous" ? -.5 : 0) + (ratio >= 1 ? .3 : -1.6 * (1 - ratio)) + (j.chef ? .5 : 0);
   const rep = clamp(j.rep * .6 + cible * .4, 1, 5);
   const capSalle = surfTot(j, d.surface) * P.GAMMES[j.gamme].m2, capEquipe = d.staff * P.GAMMES[j.gamme].prod;
-  return { cap, servi, ventes, march, marge, ...ch, interets, impot, resultat, rep, ratio, capSalle, capEquipe, limite: capEquipe < capSalle ? "equipe" : "salle" };
+  return { cap, servi, stand, ventes, march, marge, ...ch, interets, impot, resultat, rep, ratio, capSalle, capEquipe, limite: capEquipe < capSalle ? "equipe" : "salle" };
 }
 
 // ---------- Affaires ----------
-const AFFAIRES = ["promoteur", "grossiste", "chef", "contrat", "article", "promoteur", "contrat"];
+const AFFAIRES = ["promoteur", "grossiste", "chef", "contrat", "article", "foodtruck", "associe", "voisin"];
+const VOISIN_M2 = 25, ASSOCIE = { apport: 25000, part: .25, rend: 30000 };
+const locauxLibres = (e) => { const occ = new Set(e.joueurs.filter((x) => x.local).flatMap((x) => [x.local.id].concat(x.b2 ? [x.b2.local.id] : []))); return e.q.locaux.filter((l) => !occ.has(l.id)); };
+// 2 affaires par an, tirées à égalité ; on évite de revoir une affaire déjà sortie dans la partie
 function tirerAffaires(e, h) {
-  const dispo = AFFAIRES.slice(); const out = [];
-  while (out.length < 2) { const a = dispo.splice(Math.floor(h() * dispo.length), 1)[0]; if (!out.some((x) => x.type === a)) out.push({ type: a, k: KS[Math.floor(h() * 4)] }); }
+  const vues = e.affairesVues || (e.affairesVues = []);
+  const libres = locauxLibres(e);
+  const permis = AFFAIRES.filter((t) => t !== "voisin" || (e.an >= P.B2_AN && libres.length && e.joueurs.some((j) => !j.b2)));
+  const neuves = permis.filter((t) => !vues.includes(t)), deja = permis.filter((t) => vues.includes(t));
+  const out = [];
+  for (const pool of [neuves, deja]) while (out.length < 2 && pool.length) {
+    const t = pool.splice(Math.floor(h() * pool.length), 1)[0];
+    const a = { type: t, k: KS[Math.floor(h() * 4)] };
+    if (t === "voisin") { const l = libres[Math.floor(h() * libres.length)]; a.local = l.id; a.k = l.k; }
+    out.push(a); vues.push(t);
+  }
   return out;
 }
 // prix personnalisé de chaque affaire pour un joueur
@@ -193,8 +206,12 @@ function offreAffaire(e, j, a) {
     case "chef": return { prix: 6000 }; // salaire annuel de référence
     case "contrat": return { prix: Math.round(vref * .05 / 500) * 500 };
     case "article": return { prix: Math.round(vref * .03 / 500) * 500 };
+    case "foodtruck": return { prix: Math.round(vref * .06 / 500) * 500 };
+    case "associe": return j.associe ? null : { prix: ASSOCIE.apport, part: ASSOCIE.part, rend: ASSOCIE.rend };
+    case "voisin": { if (j.b2) return null; const normal = VOISIN_M2 * P.TRAVAUX * (PROFILS[j.profil].travaux || 1) + P.B2_FIXE; return { m2: VOISIN_M2, prix: Math.round(normal * .7 / 500) * 500, normal: Math.round(normal / 500) * 500 }; }
   }
 }
+const offreSansCout = (t) => t === "grossiste" || t === "associe"; // on accepte ou on passe, sans surenchère
 const GAGNANTS = (e, a) => (a.type === "promoteur" ? (e.joueurs.length >= 5 ? 2 : 1) : 1);
 
 // ---------- Une année ----------
@@ -245,7 +262,7 @@ function resoudre(e, decs) {
   const an = e.an, h = rng(e.seed + ":resolution:" + e.an), J = e.joueurs, rapport = { an, affaires: [], coups: [] };
   const rang = classement(e); // pour les égalités
   const mods = {}; J.forEach((j) => (mods[j.id] = {}));
-  const fl = {}; J.forEach((j) => (fl[j.id] = { invest: 0, affaires: 0, coups: 0, dommagesRecus: 0, dommagesPayes: 0, embauche: 0, imprevu: 0, debauche: 0 }));
+  const fl = {}; J.forEach((j) => (fl[j.id] = { invest: 0, affaires: 0, coups: 0, dommagesRecus: 0, dommagesPayes: 0, embauche: 0, imprevu: 0, debauche: 0, associeRecu: 0, associePaye: 0 }));
   // 1. boutique : équipe, salaires, améliorations, agrandissement direct, emprunt
   for (const j of J) {
     const d = decs[j.id];
@@ -271,7 +288,9 @@ function resoudre(e, decs) {
   }
   // 2. affaires
   e.affaires.forEach((a, idx) => {
-    const offres = J.map((j) => ({ j, o: offreAffaire(e, j, a), r: decs[j.id].affaires?.[idx] })).filter((x) => x.r != null && x.r !== false);
+    const libres = a.type === "voisin" ? new Set(locauxLibres(e).map((l) => l.id)) : null;
+    const offres = J.map((j) => ({ j, o: offreAffaire(e, j, a), r: decs[j.id].affaires?.[idx] })).filter((x) => x.o && x.r != null && x.r !== false
+      && (a.type !== "voisin" || (!x.j.b2 && libres.has(a.local)))).map((x) => (a.type === "associe" ? { ...x, r: 0 } : x));
     const R = { type: a.type, k: a.k, candidats: offres.map((x) => ({ id: x.j.id, r: x.r })), gagnants: [] };
     if (a.type === "grossiste") {
       const n = offres.length;
@@ -282,8 +301,11 @@ function resoudre(e, decs) {
       for (const x of offres.slice(0, nG)) {
         const cout = x.o.prix * (1 + x.r);
         R.gagnants.push(x.j.id);
-        if (a.type === "promoteur") fl[x.j.id].invest += cout; else fl[x.j.id].affaires += cout;
-        if (a.type === "promoteur") { x.j.caisse -= cout; x.j.investi += cout; x.j.surface += x.o.m2; x.j.vitrines = (x.j.vitrines || 0) + 1; }
+        if (a.type === "associe") { x.j.caisse += x.o.prix; fl[x.j.id].associeRecu += x.o.prix; x.j.associe = { part: x.o.part, reste: x.o.rend }; continue; }
+        if (a.type === "promoteur" || a.type === "voisin") fl[x.j.id].invest += cout; else fl[x.j.id].affaires += cout;
+        if (a.type === "voisin") { x.j.caisse -= cout; x.j.investi += cout; x.j.b2 = { local: e.q.locaux.find((l) => l.id === a.local), surface: x.o.m2 }; }
+        else if (a.type === "foodtruck") { x.j.caisse -= cout; mods[x.j.id].truck = true; }
+        else if (a.type === "promoteur") { x.j.caisse -= cout; x.j.investi += cout; x.j.surface += x.o.m2; x.j.vitrines = (x.j.vitrines || 0) + 1; }
         else if (a.type === "chef") { x.j.caisse -= cout; x.j.chef = true; }
         else if (a.type === "contrat") { x.j.caisse -= cout; x.j.contrats.push({ k: a.k, fin: an + 2 }); }
         else if (a.type === "article") { x.j.caisse -= cout; mods[x.j.id].article = true; }
@@ -332,6 +354,7 @@ function resoudre(e, decs) {
     j.caisse += r.marge - r.loyer - r.sal - r.interets - r.impot - capital + (j.creditLoyer || 0); // loyer de l'année 1 déjà payé à l'ouverture
     j.creditLoyer = 0;
     j.dettes.forEach((x) => (x.reste = Math.max(0, x.reste - x.capital / P.DUREE)));
+    if (j.associe && j.associe.reste > 0 && r.resultat > 0) { const part = Math.min(j.associe.reste, j.associe.part * r.resultat); j.caisse -= part; j.associe.reste -= part; fl[j.id].associePaye += part; }
     let decouvert = 0;
     if (j.caisse < 0) { decouvert = -j.caisse; j.caisse -= decouvert * P.DECOUVERT; j.decouvert++; }
     j.rep = r.rep;
@@ -342,7 +365,7 @@ function resoudre(e, decs) {
   return rapport;
 }
 const dette = (j) => j.dettes.reduce((s, x) => s + x.reste, 0);
-function valeur(j) { const r = j.hist.length ? j.hist.at(-1).resultat : 0; return j.caisse - dette(j) + P.INVEST_VALEUR * j.investi + P.RESULTAT_VALEUR * Math.max(0, r); }
+function valeur(j) { const r = j.hist.length ? j.hist.at(-1).resultat : 0; return j.caisse - dette(j) - (j.associe ? j.associe.reste : 0) + P.INVEST_VALEUR * j.investi + P.RESULTAT_VALEUR * Math.max(0, r); }
 function classement(e) { return e.joueurs.slice().sort((a, b) => valeur(b) - valeur(a)).map((j) => j.id); }
 
 // ---------- Ouverture ----------
@@ -352,4 +375,4 @@ function ouvrir(e, j, local, surface, gamme, pasDePorte = 0) {
   const tr = surface * P.TRAVAUX * (PROFILS[j.profil].travaux || 1);
   j.caisse -= tr + pasDePorte; j.investi += tr;
 }
-module.exports = { COUPS, IMPREVUS, CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS };
+module.exports = { COUPS, IMPREVUS, CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, offreSansCout, locauxLibres, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS, ASSOCIE };

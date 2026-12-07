@@ -1624,3 +1624,4 @@ html[data-theme="sombre"] :is(.carte-tuto span span, .feuille-rappel p) { color:
 .st-nb { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; white-space: nowrap; } .st-nb small { font-size: 11px; opacity: .7; font-weight: 600; }
 
 .b4-jauge-note{display:block;margin-top:6px;font-size:12px;opacity:.75;font-style:italic}
+.b4-affaire.indispo{opacity:.55}
