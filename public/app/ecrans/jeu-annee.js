@@ -405,6 +405,7 @@ function FinCampagne({ jeu }) {
         return html`<div class=${"cond" + (fait ? " ok" : avant ? " avant" : "")}><span class="coche" aria-hidden="true">${fait || avant ? "★" : "☆"}</span>
           <span style="flex:1">${t}</span>
           <span class="etat">${fait ? "fait" : avant ? "déjà gagnée" : "raté"}</span></div>`; })}</div>
+      ${c.unite && c.condRatee && c.brute != null ? html`<p class="aide-petite" style="margin-top:10px;text-align:center">Cette partie : <b>${enChiffre(c.brute, c.unite)}</b>, mais ça ne compte pas : ${c.condRatee}.</p>` : null}
       ${c.unite && c.mesure != null ? html`<p class="aide-petite" style="margin-top:10px;text-align:center">Cette partie : <b>${enChiffre(c.mesure, c.unite)}</b>${c.record != null && c.record !== c.mesure ? " · ton record : " + enChiffre(c.record, c.unite) : ""}</p>` : null}
     </main>
     <div class="pied"><div class="j-deux">

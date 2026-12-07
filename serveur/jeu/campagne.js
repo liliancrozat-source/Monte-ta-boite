@@ -420,8 +420,11 @@ function etoilesDe(etat, id) {
   const faites = [];
   let ok = fini && j.faillites === 0;
   for (const p of paliersDe(x)) { ok = ok && !!p.test(etat, id); faites.push(ok); }
-  const m = fini && x.mesure ? x.mesure(etat, id) : null;
-  return { faites, mesure: m === null ? null : m < 10 ? Math.round(m * 100) / 100 : Math.round(m) };
+  const m0 = fini && x.mesure ? x.mesure(etat, id) : null;
+  const arr = (v) => (v === null ? null : v < 10 ? Math.round(v * 100) / 100 : Math.round(v));
+  // condition ratée (pas sur un coin, passé à découvert…) : le chiffre ne compte pas pour le record
+  const condRatee = m0 !== null && x.condition && !x.condition(etat, id) ? (x.condition === coin ? "tu n'étais pas sur un coin" : x.condition === jamaisDecouvert ? "tu es passé à découvert" : "la condition n'est pas remplie") : null;
+  return { faites, mesure: condRatee ? null : arr(m0), brute: arr(m0), condRatee };
 }
 
 // Options du moteur pour un niveau

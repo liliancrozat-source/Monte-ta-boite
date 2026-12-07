@@ -119,7 +119,7 @@ async function etoilesCampagne(P) {
   await q(`insert into campagne (joueur_id, niveau, etoiles, detail, maj_le) values ($1, $2, $3, $4, now())
     on conflict (joueur_id, niveau) do update set etoiles = $3, detail = $4, maj_le = now()`, [joueurId, n, total, { faites, record }]);
   const niv = CAMP.niveau(n);
-  P.etat.campagneRes = { niveau: n, titre: niv.titre, textes: CAMP.publicNiveau(niv).etoiles, faites: r.faites, avant: d0.faites, total, mesure: r.mesure, record, unite: niv.mesure ? niv.unite : null, mission: niv.mission, faillite: P.etat.joueurs[place].faillites > 0,
+  P.etat.campagneRes = { niveau: n, titre: niv.titre, textes: CAMP.publicNiveau(niv).etoiles, faites: r.faites, avant: d0.faites, total, mesure: r.mesure, brute: r.brute, condRatee: r.condRatee, record, unite: niv.mesure ? niv.unite : null, mission: niv.mission, faillite: P.etat.joueurs[place].faillites > 0,
     nouvelles: r.faites.filter((x, k) => x && !d0.faites[k]).length, suivant: CAMP.niveau(n + 1) ? n + 1 : null, debloque: total > 0 };
 }
 
