@@ -20,7 +20,9 @@ const pctTxt = (r) => (r === 0 ? "+0 %" : "+" + Math.round(r * 100) + " %");
 // ---------- en-tête ----------
 const fmt1 = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
 const initiale = (jeu, id) => (id ? (nomJ(jeu, id)[0] || "?").toUpperCase() : "?");
-const Avatar = ({ jeu, id, t = 28 }) => html`<span class="b4-av" style=${`width:${t}px;height:${t}px;font-size:${Math.round(t * .45)}px;background:${id ? couleurJoueur(id) : "#3E3856"}`}>${initiale(jeu, id)}</span>`;
+const Avatar = ({ jeu, id, t = 28 }) => html`<span class=${"b4-av" + (id && id === jeu.moi.id ? " moi" : "")} style=${`width:${t}px;height:${t}px;font-size:${Math.round(t * .45)}px;background:${id ? couleurJoueur(id) : "#3E3856"}`}>${initiale(jeu, id)}</span>`;
+// pastille + prénom dessous : on sait toujours qui est qui, et « Toi » saute aux yeux
+const AvNom = ({ jeu, id, t = 36 }) => html`<span class=${"b4-avnom" + (id && id === jeu.moi.id ? " moi" : "")}><${Avatar} jeu=${jeu} id=${id} t=${t} /><small>${id ? (id === jeu.moi.id ? "Toi" : nomJ(jeu, id)) : "?"}</small></span>`;
 const Etoiles = ({ v }) => html`<span class="b4-etoiles" role="img" aria-label=${"Réputation " + fmt1(v) + " sur 5"}><span>★★★★★</span><span style=${"width:" + Math.max(0, Math.min(100, v / 5 * 100)) + "%"}>★★★★★</span></span>`;
 function Haut({ jeu, titre, etapes, ici, onEtape }) {
   const [plan, setPlan] = useState(false);
@@ -442,25 +444,25 @@ function Revelation({ jeu, b, blocs, suite }) {
       <b class="b3-t" style="font-size:22px">Ce qui s'est passé</b>
       ${blocs.imprevu && (() => { const im = blocs.imprevu; return html`${lab("L'IMPRÉVU")}
         <div class="b4-rev-c vert" style=${anim()}><div class="b4-rev-l"><span class="b4-ic" style="font-size:36px">${im.ic}</span><span><b>${im.nom}</b><em>${im.texte}</em></span></div>
-          <div class="b4-rev-pj">${Object.entries(im.effets).map(([id, v]) => html`<span class=${v < 0 ? "neg" : v > 0 ? "pos" : "zero"}><${Avatar} jeu=${jeu} id=${id} t=${24} /><b>${txtImprevu(im, v)}</b></span>`)}</div></div>`; })()}
+          <div class="b4-rev-pj">${Object.entries(im.effets).map(([id, v]) => html`<span class=${(v < 0 ? "neg" : v > 0 ? "pos" : "zero") + (id === moi ? " moi" : "")}><${AvNom} jeu=${jeu} id=${id} t=${24} /><b>${txtImprevu(im, v)}</b></span>`)}</div></div>`; })()}
       ${blocs.affaires.length > 0 && html`${lab("LES AFFAIRES")}
         <div class="b4-rev-c violet" style=${anim()}>${blocs.affaires.map((af) => { const t = b.affairesTitres[af.type], nC = af.candidats.length;
           const det = !nC ? "personne n'en a voulu" : af.type === "grossiste" ? (nC === 1 ? "seul : −30 % sur les marchandises" : nC === 2 ? "à deux : −10 % chacun" : "trop nombreux : personne n'a de remise")
             : "gagnée avec " + pctTxt((af.candidats.find((x) => x.id === af.gagnants[0]) || {}).r || 0) + (nC > 1 ? " · " + nC + " sur le coup" : "");
           return html`<div class="b4-rev-af"><span class="b4-ic">${t.ic}</span><span class="b4-rev-af-n"><b>${t.titre}</b><small>${det}</small></span>
-            <span class="b4-rev-qui">${af.gagnants.map((id) => html`<${Avatar} jeu=${jeu} id=${id} t=${28} />`)}</span></div>`; })}</div>`}
+            <span class="b4-rev-qui">${af.gagnants.map((id) => html`<${AvNom} jeu=${jeu} id=${id} t=${28} />`)}</span></div>`; })}</div>`}
       ${blocs.coups.length > 0 && html`${lab("COUPS EN DOUCE" + (blocs.coups.length > 1 ? " · " + blocs.coups.length : ""), blocs.coups.length > 1 ? html`<small>glisse →</small>` : "")}
         <div class="b4-carrousel" style=${anim()}>${blocs.coups.map((x) => {
           const montant = x.dommages ? euros(x.dommages) : "";
           const suiteTxt = !x.pris ? (x.de === moi ? "Personne ne sait que c'est toi." : x.cible === moi ? "Tu ne sais pas qui c'est." : "")
             : x.cible === moi ? `${nomJ(jeu, x.de)} te verse ${montant}` : x.de === moi ? `Tu verses ${montant} à ${nomJ(jeu, x.cible)}` : `${nomJ(jeu, x.de)} verse ${montant} à ${nomJ(jeu, x.cible)}`;
           return html`<div class="b4-rev-c rouge b4-coup-c">
-            <div class="b4-rev-l"><${Avatar} jeu=${jeu} id=${x.de} t=${40} /><span class="b4-fleche"><span>${x.type === "rumeur" ? "🗣️" : "🕵️"}</span><b>⟶</b></span><${Avatar} jeu=${jeu} id=${x.cible} t=${40} />
+            <div class="b4-rev-l"><${AvNom} jeu=${jeu} id=${x.de} t=${40} /><span class="b4-fleche"><span>${x.type === "rumeur" ? "🗣️" : "🕵️"}</span><b>⟶</b></span><${AvNom} jeu=${jeu} id=${x.cible} t=${40} />
               <span><b>${x.nom}</b><b class=${"b3-t neg " + (x.type === "rumeur" ? "b4-moyen" : "b4-gros")}>${x.type === "rumeur" ? "moins de clients" : "−1 salarié"}</b></span></div>
             ${(x.pris || suiteTxt) && html`<div class="b4-rev-bas">${x.pris && html`<span class="b4-tampon">DÉMASQUÉ</span>`}<b class=${x.pris && x.cible === moi ? "pos" : ""}>${suiteTxt}</b></div>`}
           </div>`; })}</div>`}
       ${blocs.boutiques.length > 0 && html`${lab("NOUVELLES BOUTIQUES")}
-        <div class="b4-rev-c or" style=${anim()}>${blocs.boutiques.map((x) => html`<div class="b4-rev-af"><${Avatar} jeu=${jeu} id=${x.id} t=${36} /><span class="b4-ic">${x.renov ? "🔨" : "🏪"}</span><span class="b4-rev-af-n"><b>${x.id === moi ? (x.renov ? "Tu rénoves en grand" : "Tu ouvres une 2e boutique") : nomJ(jeu, x.id) + (x.renov ? " rénove en grand" : " ouvre une 2e boutique")}</b>${x.k && html`<small>${deK(x.k).replace(/^d'|^de /, "chez les ")}, ${x.type === "coin" ? "le coin" : "rue calme"}</small>`}</span></div>`)}</div>`}
+        <div class="b4-rev-c or" style=${anim()}>${blocs.boutiques.map((x) => html`<div class="b4-rev-af"><${AvNom} jeu=${jeu} id=${x.id} t=${36} /><span class="b4-ic">${x.renov ? "🔨" : "🏪"}</span><span class="b4-rev-af-n"><b>${x.id === moi ? (x.renov ? "Tu rénoves en grand" : "Tu ouvres une 2e boutique") : nomJ(jeu, x.id) + (x.renov ? " rénove en grand" : " ouvre une 2e boutique")}</b>${x.k && html`<small>${deK(x.k).replace(/^d'|^de /, "chez les ")}, ${x.type === "coin" ? "le coin" : "rue calme"}</small>`}</span></div>`)}</div>`}
       <small class="b4-rev-note">Toujours le même ordre. Un bloc sans événement n'apparaît pas.</small>
     </div>
     <div class="b3-barre"><div class="b3-barre-b"><button type="button" class="b3-suite" onClick=${suite}>Voir mon bilan ↓</button></div></div>
