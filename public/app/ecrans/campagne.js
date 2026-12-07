@@ -5,6 +5,7 @@ import { html, Barre, toast } from "../composants.js";
 import { api, enCache, mettreEnCache } from "../api.js";
 import { Glyphe, murDe } from "./vitrine.js";
 import { NOMS_SECTEURS } from "./jeu.js";
+import { PORT_SVG } from "./carte-port.js";
 
 const INK = "#1E1B2E";
 const etoile = (x, y, t, on, rot = 0) => {
@@ -29,9 +30,11 @@ const route = (d, fait) => html`<path d=${d} fill="none" stroke=${INK} stroke-wi
   <path d=${d} fill="none" stroke=${fait ? "#E3CFA6" : "#BDB3A3"} stroke-width="22" stroke-linecap="round" stroke-dasharray="3 9" />`;
 
 // Les niveaux, de bas en haut : le chapitre 1 (le Marais) en bas, le chapitre 2 (le Vieux-Port) au-dessus
-const OFF = 1250, H = 1500 + OFF;
+const OFF = 940, H = 1500 + OFF;
 const CHAP1 = [[200, 1390], [110, 1290], [265, 1190], [235, 1060], [115, 960], [255, 860], [300, 740], [165, 640], [250, 530], [180, 430]].map(([x, y]) => [x, y + OFF]);
-const CHAP2 = [[200, 1160], [110, 1045], [265, 930], [220, 815], [110, 700], [255, 585], [300, 470], [165, 355], [250, 240], [190, 125]];
+// le chapitre 2 suit les quais : la Canebière (11), le quai de gauche (12 à 15), le ferry-boat, le quai de droite (16 à 19), la Bonne Mère (20)
+const CHAP2 = [[195, 1180], [70, 1040], [60, 900], [75, 760], [60, 620], [330, 560], [320, 445], [330, 340], [320, 250], [322, 160]];
+const FERRY = 14; // entre le niveau 15 (index 14) et le 16, on traverse le bassin en ferry : pas de route sur l'eau
 const NIVEAUX = CHAP1.concat(CHAP2);
 const etoilesChap = (progres, c) => Object.entries(progres).filter(([n]) => (c === 1 ? +n <= 10 : +n > 10)).reduce((s, [, p]) => s + p.etoiles, 0);
 
@@ -63,39 +66,19 @@ function etatsDe(progres, seuil = 15) {
   }
   return e;
 }
-// le chapitre 2 : les quais du Vieux-Port, la mer sur les côtés, la Bonne Mère sur sa colline
-function Port() {
-  const bateau = (x, y, c) => html`<g transform=${`translate(${x} ${y})`}><path d="M-16 0 h32 l-5 8 h-22z" fill=${c} stroke=${INK} stroke-width="1.8" /><path d="M0 0 v-22" stroke=${INK} stroke-width="1.8" /><path d="M1 -20 l12 16 h-12z" fill="#FFF8EE" stroke=${INK} stroke-width="1.5" /></g>`;
-  const vagues = (x0, x1, y) => html`<path d=${`M${x0} ${y} q8 -5 16 0 t16 0`} stroke="#fff" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round" />`;
-  return html`<rect width="390" height=${OFF + 20} fill="#E6D3AE" />
-    <path d=${`M-10 0 H62 C 40 200, 80 380, 52 560 S 30 900, 58 ${OFF + 20} H-10Z`} fill="#7FC1DC" stroke=${INK} stroke-width="3" />
-    <path d=${`M400 160 H338 C 360 330, 320 520, 344 700 S 360 1000, 330 ${OFF + 20} H400Z`} fill="#7FC1DC" stroke=${INK} stroke-width="3" />
-    ${[[18, 300], [24, 620], [14, 980], [362, 420], [366, 840], [360, 1100]].map(([x, y]) => vagues(x - 16, x + 16, y))}
-    ${bateau(28, 420, "#C8553D")}${bateau(30, 800, "#2A9D8F")}${bateau(26, 1120, "#F2B134")}${bateau(364, 560, "#2A9D8F")}${bateau(362, 960, "#C8553D")}
-    <path d="M-10 160 C 40 70, 110 40, 170 70 C 210 90, 250 140, 260 170 L-10 170Z" fill="#9EB89A" stroke=${INK} stroke-width="3" />
-    <g transform="translate(110 70)"><rect x="-14" y="-6" width="28" height="30" fill="#FFF8EE" stroke=${INK} stroke-width="2.5" /><rect x="-4" y="-36" width="8" height="30" fill="#FFF8EE" stroke=${INK} stroke-width="2.5" />
-      <circle cy="-42" r="5" fill="#F2B134" stroke=${INK} stroke-width="2" /><path d="M-4 24 v-10 a4 4 0 0 1 8 0 v10" fill=${INK} /></g>
-    <g transform="translate(358 150)"><rect x="-11" y="-60" width="22" height="60" fill="#FFF8EE" stroke=${INK} stroke-width="2.5" /><rect x="-11" y="-44" width="22" height="8" fill="#C8553D" /><rect x="-11" y="-22" width="22" height="8" fill="#C8553D" /><rect x="-15" y="-70" width="30" height="10" fill=${INK} /><circle cy="-76" r="6" fill="#F2B134" stroke=${INK} stroke-width="2" /></g>
-    ${terrasse(80, 300, "#2A9D8F")}${terrasse(300, 760)}${terrasse(90, 880, "#C8553D")}${terrasse(290, 1080, "#2A9D8F")}${terrasse(300, 330)}
-    ${[[85, 520], [300, 640], [80, 1180], [310, 230]].map(([x, y]) => arbre(x, y, 10))}
-    ${[[160, 1100], [300, 880], [150, 760], [200, 420], [120, 200]].map(([x, y]) => reverbere(x, y))}`;
+// le chemin, fait ou à faire, coupé au ferry-boat
+function routes(pts, iActuel) {
+  const morceaux = (a, b) => (a <= FERRY && b > FERRY + 1 ? [pts.slice(a, FERRY + 1), pts.slice(FERRY + 1, b)] : [pts.slice(a, b)]);
+  const trace = (a, b, fait) => morceaux(a, b).filter((m) => m.length > 1).map((m) => route(chemin(m), fait));
+  return [trace(iActuel, pts.length, false), trace(0, iActuel + 1, true)];
 }
 function Carte({ progres, choisir, seuil }) {
   const etats = etatsDe(progres, seuil), ouvert2 = etoilesChap(progres, 1) >= seuil;
   const iActuel = etats.indexOf("actuel") < 0 ? NIVEAUX.length - 1 : etats.indexOf("actuel");
   const pts = NIVEAUX;
   return html`<svg class="carte-campagne" viewBox=${"0 0 390 " + H} aria-hidden="true">
-    <${Port} />
     <g transform=${"translate(0 " + OFF + ")"}>
     <rect width="390" height="1500" fill="#EFE3CC" />
-    <!-- chapitre 2 : la mer et le Vieux-Port, en haut -->
-    <rect width="390" height="360" fill="#7FC1DC" />
-    ${[0, 1, 2, 3, 4, 5].map((k) => html`<path d=${`M${(k * 61) % 300} ${60 + k * 45} q10 -5 20 0 t20 0`} stroke="#fff" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round" />`)}
-    <path d=${`M-10 150 L120 150 L120 200 L270 200 L270 150 L400 150 L400 360 L-10 360Z`} fill="#E6D3AE" stroke=${INK} stroke-width="3" />
-    ${[[150, 172, "#C8553D"], [200, 164, "#2A9D8F"], [245, 174, "#F2B134"], [70, 90, "#C8553D"], [320, 80, "#2A9D8F"]].map(([x, y, c]) => html`<g transform=${`translate(${x} ${y})`}><path d="M-16 0 h32 l-5 8 h-22z" fill=${c} stroke=${INK} stroke-width="1.8" /><path d="M0 0 v-22" stroke=${INK} stroke-width="1.8" /><path d="M1 -20 l12 18 h-12z" fill="#FFF8EE" stroke=${INK} stroke-width="1.5" /></g>`)}
-    <g transform="translate(345 140)"><rect x="-11" y="-60" width="22" height="60" fill="#FFF8EE" stroke=${INK} stroke-width="2.5" /><rect x="-11" y="-44" width="22" height="8" fill="#C8553D" /><rect x="-11" y="-22" width="22" height="8" fill="#C8553D" /><rect x="-15" y="-70" width="30" height="10" fill=${INK} /><circle cy="-76" r="6" fill="#F2B134" stroke=${INK} stroke-width="2" /></g>
-    ${terrasse(30, 260, "#2A9D8F")}${terrasse(300, 270)}${arbre(20, 210, 10)}${arbre(370, 210, 10)}
-    <path d="M-10 360 Q 40 340 90 360 T 190 360 T 290 360 T 400 360 L400 380 L-10 380Z" fill="#EFE3CC" stroke=${INK} stroke-width="3" />
     <!-- le Marais -->
     <path d="M-10 1100 C 80 1086, 170 1114, 260 1100 S 380 1088, 400 1100 L400 1144 C 320 1132, 240 1156, 150 1144 S 30 1134, -10 1144 Z" fill="#8EC3DD" stroke=${INK} stroke-width="2.5" />
     ${immeuble(8, 1010, 84, 46, "#E8C9A0")}${immeuble(300, 1250, 84, 50, "#C9A3B4")}${immeuble(18, 820, 80, 46, "#9EB89A")}${immeuble(306, 950, 76, 50, "#F2D49B")}
@@ -103,18 +86,12 @@ function Carte({ progres, choisir, seuil }) {
     ${[[40, 1220], [70, 1190], [330, 1060], [355, 1170], [40, 930], [80, 900], [345, 850], [345, 800], [30, 700], [60, 470], [350, 560]].map(([x, y]) => arbre(x, y))}
     ${terrasse(170, 1290)}${terrasse(320, 1370, "#2A9D8F")}${terrasse(150, 780, "#2A9D8F")}
     </g>
-    ${route(chemin(pts.slice(iActuel)), false)}${route(chemin(pts.slice(0, iActuel + 1)), true)}
+    <g dangerouslySetInnerHTML=${{ __html: PORT_SVG }} />
+    <g transform=${"translate(195 1300)"}><rect x="-66" y="-11" width="132" height="22" rx="11" fill=${INK} /><text y="5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="11.5" fill="#F2B134">${ouvert2 ? "Ouvert !" : seuil + " ★ pour entrer"}</text></g>
+    ${routes(pts, iActuel)}
     <g transform=${"translate(0 " + OFF + ")"}>
     ${[-21, 21].map((dx) => html`<g><rect x=${242 + dx - 3} y="1096" width="6" height="52" rx="2" fill="#D8C9A8" stroke=${INK} stroke-width="2" /></g>`)}
     ${[[165, 1270], [300, 1130], [185, 1010], [170, 900], [285, 800], [210, 600]].map(([x, y]) => reverbere(x, y))}
-    <!-- la porte du chapitre 2 -->
-    <g><rect x="80" y="300" width="22" height="80" fill="#E6D3AE" stroke=${INK} stroke-width="3" /><rect x="288" y="300" width="22" height="80" fill="#E6D3AE" stroke=${INK} stroke-width="3" />
-      <rect x="74" y="290" width="34" height="12" fill=${INK} /><rect x="282" y="290" width="34" height="12" fill=${INK} />
-      <path d="M91 304 Q 195 260 299 304" fill="none" stroke=${INK} stroke-width="10" /><path d="M91 304 Q 195 260 299 304" fill="none" stroke="#2A9D8F" stroke-width="5" />
-      <rect x="105" y="308" width="180" height="40" rx="10" fill="#2A9D8F" stroke=${INK} stroke-width="3" />
-      <text x="195" y="324" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="10" fill="#DFF3EF" letter-spacing="1">CHAPITRE 2 · MARSEILLE</text>
-      <text x="195" y="340" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="16" fill="#fff">Le Vieux-Port</text>
-      <g transform="translate(195 364)"><rect x="-66" y="-11" width="132" height="22" rx="11" fill=${INK} /><text y="5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="11.5" fill="#F2B134">${ouvert2 ? "Ouvert !" : seuil + " ★ pour entrer"}</text></g></g>
     </g>
     ${pts.map(([x, y], i) => html`<${Noeud} x=${x} y=${y} n=${i + 1} etat=${etats[i]} choisir=${choisir} />`)}
   </svg>`;
