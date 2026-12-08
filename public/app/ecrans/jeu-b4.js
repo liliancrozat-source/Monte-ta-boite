@@ -67,7 +67,7 @@ export function Plan4({ q, jeu, choix, onChoisir, peutChoisir, petit, etiquette 
         return html`<button type="button" class=${"b4-local " + l.type + (pris ? " pris" : "") + (sel ? " sel" : "") + (l.metro ? " metro" : "")} disabled=${!ok}
           style=${`left:${x}%;top:${y}%;` + (pris ? `background:${couleurJoueur(l.joueur)};color:#fff` : "")} onClick=${() => ok && onChoisir(l)}>
           ${pris ? html`<b>${l.joueur === moi ? "Toi" : nomJ(jeu, l.joueur)}${l.b2 ? " · 2e" : ""}</b>${etq ? html`<span class=${"b4-etq " + etq.cls}>${etq.txt}</span>` : html`<small>${l.surface} m²</small>`}`
-            : html`<b>${l.type === "coin" ? "★ Coin" : "Rue calme"}</b>${etq ? html`<span class=${"b4-etq " + etq.cls + (sel ? " on" : "")}>${etq.txt}</span>` : html`<small>${l.loyerM2} €/m²</small>`}`}</button>`; })}
+            : html`<b>${l.type === "coin" ? "★ Carrefour" : "Rue calme"}</b>${etq ? html`<span class=${"b4-etq " + etq.cls + (sel ? " on" : "")}>${etq.txt}</span>` : html`<small>${l.loyerM2} €/m²</small>`}`}</button>`; })}
     </div>`)}
     <div class="b4-rue h"><span>GRANDE RUE</span></div><div class="b4-rue v"></div>
     ${metro && html`<span class=${"b4-metro " + metro.pos}>Ⓜ Métro</span>`}
@@ -102,9 +102,9 @@ export function EcranOuverture4({ code, jeu }) {
       ${repli ? html`<div class="b4-bandeau rouge">${perdu ? html`${nomJ(jeu, perdu.gagnant)} a pris ce local avec une meilleure offre (${euros(perdu.offres[0].montant)}). Choisis-en un autre.` : "Ce local est parti. Choisis-en un autre."}</div>`
         : html`${[["LE CLIMAT", o.climat.climat], ["LA RÈGLE DU QUARTIER", o.climat.regle]].map(([t, c]) => html`<div class="b4-bandeau nuit"><span class="b4-ic">${c.ic}</span><span><small>${t}</small><b>${c.nom}</b><small class="b4-desc">${c.desc}</small>${c.tags.length > 0 && html`<span class="b4-tags">${c.tags.map((x) => html`<span><i style=${"background:" + K_COUL[x.k]}></i>${K_NOM[x.k]} ${x.fleche} ${x.quand}</span>`)}</span>`}</span></div>`)}
           <div class="b4-info"><b>${pr.nom}</b> · apport ${euros(pr.apport)} · ${pr.atout}</div>`}
-      <div class="b3-sec"><span>OÙ OUVRIR ?</span><small>coin : passant et cher · rue calme : plus grand pour le même argent · la foule fait monter le loyer</small></div>
+      <div class="b3-sec"><span>OÙ OUVRIR ?</span><small>★ carrefour : passant et cher · rue calme : plus de m² pour le prix · la foule fait monter le loyer</small></div>
       <${Plan4} q=${preparerQ(q)} jeu=${jeu} choix=${local} onChoisir=${(x) => setLocal(x.id)} peutChoisir=${(x) => x.joueur === undefined} />
-      ${l && html`<div class="b4-info">${K_NOM[l.k]} · ${l.type === "coin" ? "le coin, au carrefour" : "rue calme"}${l.metro ? " · près du métro (plus de passage)" : ""} · loyer ${l.loyerM2} € le m² par an</div>`}
+      ${l && html`<div class="b4-info">${K_NOM[l.k]} · ${l.type === "coin" ? "au carrefour (★)" : "rue calme"}${l.metro ? " · près du métro (plus de passage)" : ""} · loyer ${l.loyerM2} € le m² par an</div>`}
       ${l && html`
         <div class="b3-sec"><span>TA GAMME</span><small>${o.gammeImposee ? "imposée dans ce niveau" : "pour toute la partie"}</small></div>
         <div class="b4-gammes">${Object.entries(o.gammes).filter(([g]) => !o.gammeImposee || g === o.gammeImposee).map(([g, x]) => html`<button type="button" class=${gamme === g ? "sel" : ""} onClick=${() => setGamme(g)}>
@@ -133,7 +133,7 @@ export function EcranOffre4({ code, jeu }) {
   const reste = c.reste - montant;
   return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" />
     <div class="b3-corps">
-      <div class="b4-imprevu"><div class="b4-imprevu-h"><span class="b4-ic">🔥</span><span><small>LOCAL DISPUTÉ</small><b>${c.autres.map((x) => nomJ(jeu, x)).join(", ")} ${c.autres.length > 1 ? "veulent" : "veut"} aussi ${c.type === "coin" ? "le coin" : "la rue calme"} des ${K_NOM[c.k].toLowerCase()}</b></span></div>
+      <div class="b4-imprevu"><div class="b4-imprevu-h"><span class="b4-ic">🔥</span><span><small>LOCAL DISPUTÉ</small><b>${c.autres.map((x) => nomJ(jeu, x)).join(", ")} ${c.autres.length > 1 ? "veulent" : "veut"} aussi ${c.type === "coin" ? "le carrefour" : "la rue calme"} des ${K_NOM[c.k].toLowerCase()}</b></span></div>
         <p>Chacun propose en secret un pas-de-porte. Le plus offrant prend le local, les autres en choisissent un autre. Tu ne paies que si tu gagnes.</p></div>
       <div class="b3-carte fort">
         <div class="b4-lig"><b>Ton offre</b><b class="b3-t" style="font-size:26px">${euros(montant)}</b></div>
@@ -156,12 +156,12 @@ export function Revelation4({ code, jeu }) {
       <b class="b3-t" style="font-size:22px">Qui a ouvert où</b>
       <${Plan4} q=${q} jeu=${jeu} />
       ${o.disputes.length ? o.disputes.map((d) => { const l = q.locaux.find((x) => x.id === d.local) || {}; const baseP = l.type === "coin" ? 8000 : 4000;
-        return html`<div class="b3-carte b4-dispute"><b>🔥 Local disputé : ${l.type === "coin" ? "le coin" : "la rue calme"} des ${K_NOM[l.k] ? K_NOM[l.k].toLowerCase() : ""}</b>
+        return html`<div class="b3-carte b4-dispute"><b>🔥 Local disputé : ${l.type === "coin" ? "le carrefour" : "la rue calme"} des ${K_NOM[l.k] ? K_NOM[l.k].toLowerCase() : ""}</b>
           <small class="b4-aide" style="margin-top:2px">Chacun a proposé en secret un pas-de-porte (${euros(baseP)} minimum). Le plus offrant l'emporte.</small>
           ${d.offres.map((x) => html`<div class=${"b4-lig fin" + (x.id === d.gagnant ? " gras" : "")}><span><${Pt} id=${x.id} />${nomJ(jeu, x.id)}${x.id === d.gagnant ? " 🏆" : ""}</span><span>${euros(x.montant)}</span></div>`)}
           <small class="b4-aide">${(() => { const p = d.offres.filter((x) => x.id !== d.gagnant).map((x) => x.id); return p.length > 1 ? p.map((x) => nomJ(jeu, x)).join(", ") + " ont pris d'autres locaux." : p[0] === jeu.moi.id ? "Tu as pris un autre local." : nomJ(jeu, p[0]) + " a pris un autre local."; })()}</small></div>`; })
         : html`<div class="b4-info">Aucun local disputé : chacun a eu celui qu'il voulait.</div>`}
-      <div class="b3-carte">${locs.map((l) => html`<div class="b4-lig fin"><span><${Pt} id=${l.joueur} /><b>${nomJ(jeu, l.joueur)}${l.b2 ? " (2e boutique)" : ""}</b> <small>${K_NOM[l.k]} · ${l.type === "coin" ? "coin" : "rue calme"}${l.metro ? " · métro" : ""}</small></span><b>${l.surface} m²</b></div>`)}</div>
+      <div class="b3-carte">${locs.map((l) => html`<div class="b4-lig fin"><span><${Pt} id=${l.joueur} /><b>${nomJ(jeu, l.joueur)}${l.b2 ? " (2e boutique)" : ""}</b> <small>${K_NOM[l.k]} · ${l.type === "coin" ? "carrefour" : "rue calme"}${l.metro ? " · métro" : ""}</small></span><b>${l.surface} m²</b></div>`)}</div>
     </div>
     <div class="b3-barre"><div class="b3-barre-b"><button type="button" class="b3-suite" disabled=${moiPret || occupe} onClick=${() => agir("pret")}>${moiPret ? "En attente des autres" : "C'est parti"}</button></div></div>
   </div>`;
@@ -314,7 +314,7 @@ export function EcranAnnee4({ code, jeu }) {
           <button type="button" class=${"b4-option" + (!d.ouvrir2 ? " sel" : "")} onClick=${() => maj({ ouvrir2: null })}><b>↔ Agrandir ici</b><small>+ de la place<br />mêmes clients</small><b>${euros(a.agrandirM2)} le m²</b></button>
           <button type="button" class=${"b4-option" + (d.ouvrir2 ? " sel" : "")} disabled=${!peutOuvrir} onClick=${() => { if (!d.ouvrir2 && a.b2Libres[0]) ouvrirIci(a.b2Libres[0]); }}><b>+ 2e boutique</b><small>+ de la place<br />+ les clients d'une autre zone</small><b>${peutOuvrir ? euros(a.travauxM2) + " le m² + " + euros(a.b2Fixe) : a.b2 ? "déjà faite" : "dès l'année 3"}</b></button>
         </div>
-        ${d.ouvrir2 && lo ? html`<div class="b3-carte"><small class="b4-aide" style="margin:0 0 6px;font-weight:700">${K_NOM[lo.k]} · ${lo.type === "coin" ? "le coin" : "rue calme"}${lo.metro ? " · près du métro" : ""} · loyer ${lo.loyerM2} € le m² par an</small>
+        ${d.ouvrir2 && lo ? html`<div class="b3-carte"><small class="b4-aide" style="margin:0 0 6px;font-weight:700">${K_NOM[lo.k]} · ${lo.type === "coin" ? "le carrefour" : "rue calme"}${lo.metro ? " · près du métro" : ""} · loyer ${lo.loyerM2} € le m² par an</small>
             <div class="b4-lig"><span><b>Surface</b><small>coût : ${euros(d.ouvrir2.surface * a.travauxM2 + a.b2Fixe)}</small></span>
             <${Pas} label="Surface" val=${d.ouvrir2.surface + " m²"} moins=${() => maj({ ouvrir2: { ...d.ouvrir2, surface: Math.max(20, d.ouvrir2.surface - 10) } })} plus=${() => maj({ ouvrir2: { ...d.ouvrir2, surface: Math.min(60, d.ouvrir2.surface + 10) } })} aMoins=${d.ouvrir2.surface > 20} aPlus=${d.ouvrir2.surface < 60} /></div></div>`
           : html`<div class="b3-carte"><b>Agrandir</b><small class="b4-aide" style="margin-top:2px">${a.surfaceTot} m² aujourd'hui · ${a.loyerM2} € de loyer en plus par m² chaque année</small>
@@ -484,7 +484,7 @@ function Revelation({ jeu, b, blocs, suite }) {
             ${(x.pris || suiteTxt) && html`<div class="b4-rev-bas">${x.pris && html`<span class="b4-tampon">DÉMASQUÉ</span>`}<b class=${x.pris && x.cible === moi ? "pos" : ""}>${suiteTxt}</b></div>`}
           </div>`; })}</div>`}
       ${blocs.boutiques.length > 0 && html`${lab("NOUVELLES BOUTIQUES")}
-        <div class="b4-rev-c or" style=${anim()}>${blocs.boutiques.map((x) => html`<div class="b4-rev-af"><${AvNom} jeu=${jeu} id=${x.id} t=${36} /><span class="b4-ic">${x.renov ? "🔨" : "🏪"}</span><span class="b4-rev-af-n"><b>${x.id === moi ? (x.renov ? "Tu rénoves en grand" : "Tu ouvres une 2e boutique") : nomJ(jeu, x.id) + (x.renov ? " rénove en grand" : " ouvre une 2e boutique")}</b>${x.k && html`<small>${deK(x.k).replace(/^d'|^de /, "chez les ")}, ${x.type === "coin" ? "le coin" : "rue calme"}</small>`}</span></div>`)}</div>`}
+        <div class="b4-rev-c or" style=${anim()}>${blocs.boutiques.map((x) => html`<div class="b4-rev-af"><${AvNom} jeu=${jeu} id=${x.id} t=${36} /><span class="b4-ic">${x.renov ? "🔨" : "🏪"}</span><span class="b4-rev-af-n"><b>${x.id === moi ? (x.renov ? "Tu rénoves en grand" : "Tu ouvres une 2e boutique") : nomJ(jeu, x.id) + (x.renov ? " rénove en grand" : " ouvre une 2e boutique")}</b>${x.k && html`<small>${deK(x.k).replace(/^d'|^de /, "chez les ")}, ${x.type === "coin" ? "le carrefour" : "rue calme"}</small>`}</span></div>`)}</div>`}
       <small class="b4-rev-note">Toujours le même ordre. Un bloc sans événement n'apparaît pas.</small>
     </div>
     <div class="b3-barre"><div class="b3-barre-b"><button type="button" class="b3-suite" onClick=${suite}>Voir mon bilan ↓</button></div></div>

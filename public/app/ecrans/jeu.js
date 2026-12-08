@@ -118,7 +118,7 @@ export function Jeu({ code, partie, joueur }) {
 // ---------------- Tutoriel du niveau 1 de campagne : une bulle par étape, une seule fois ----------------
 const TUTO = {
   secteur: ["Bienvenue", "Voici les cartes de ta partie. Ici ton commerce est imposé. Le but : que ta boîte vaille le plus cher à la fin. Ta mission et ses 3 étoiles sont dans le menu ⋯, bouton « 🎯 Objectifs »."],
-  ouverture4: ["Choisis ton local", "Le plan montre 4 zones, chacune avec sa clientèle. Les bonshommes disent s'il y a du monde, les flèches si ça va monter ou baisser. Un coin est plus passant mais plus cher. Puis choisis ta gamme et ta surface : la 1re année de loyer se paie tout de suite."],
+  ouverture4: ["Choisis ton local", "Le plan montre 4 zones, chacune avec sa clientèle. Les bonshommes disent s'il y a du monde, les flèches si ça va monter ou baisser. Un emplacement au carrefour (★) est plus passant mais plus cher. Puis choisis ta gamme et ta surface : la 1re année de loyer se paie tout de suite."],
   offre4: ["Un local disputé", "Quelqu'un veut le même local. Chacun propose en secret un pas-de-porte : le plus offrant le prend, l'autre choisit un autre local. Tu ne paies que si tu gagnes."],
   revelation: ["Qui a ouvert où", "Le quartier se dévoile. Tout le monde se partage les mêmes clients : ta zone, ton prix et ta réputation font la différence."],
   annee: ["Ton année", "Règle ton équipe, ton prix et tes salaires. La jauge te dit combien de clients veulent venir, combien tu peux en servir, et ce qui te limite : ton équipe ou ta salle. Le bas de l'écran te dit ce qu'il te restera fin décembre. Le loyer et les salaires sont payés par tes ventes de l'année."],

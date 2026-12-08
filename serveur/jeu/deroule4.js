@@ -337,7 +337,7 @@ function vueAnnee(etat, id) {
       const base = { i, type: a.type, k: K[a.k], ...AFF[a.type], gagnants: M4.GAGNANTS(e, a) };
       if (!o) return { ...base, indispo: a.type === "voisin" ? "Tu as déjà une 2e boutique." : "Tu as déjà un associé." };
       const l = a.local != null ? e.q.locaux.find((x) => x.id === a.local) : null;
-      return { ...base, prix: o.prix, m2: o.m2 || null, part: o.part || null, rend: o.rend || null, normal: o.normal || null, lieu: l ? (l.type === "coin" ? "le coin" : "rue calme") : null }; }),
+      return { ...base, prix: o.prix, m2: o.m2 || null, part: o.part || null, rend: o.rend || null, normal: o.normal || null, lieu: l ? (l.type === "coin" ? "au carrefour" : "rue calme") : null }; }),
     coups: e.an >= 2 && !e.sansCoups ? Object.entries(COUPS).map(([type, x]) => ({ type, ...x })) : [],
     cibles: e.joueurs.filter((x) => x.id !== j.id).map((x) => ({ id: x.ref, rang: cl.indexOf(x.id) + 1 })),
     rang: cl.indexOf(j.id) + 1,

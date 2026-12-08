@@ -219,14 +219,14 @@ const NIVEAUX = [
     palier: (x) => "Finir avec une boîte qui vaut " + kE(x),
   },
   {
-    n: 6, titre: "Le coin du carrefour",
-    histoire: "Les touristes affluent et les coins du carrefour sont les plus passants. Trois concurrents bien armés les veulent aussi. Décroche un coin, quitte à surenchérir, puis fais-le rapporter.",
+    n: 6, titre: "Au carrefour",
+    histoire: "Les touristes affluent et les emplacements du carrefour, au centre du plan (★), sont les plus passants. Trois concurrents bien armés les veulent aussi. Décroches-en un, quitte à surenchérir, puis fais-le rapporter.",
     secteurs: ["bar", "restaurant", "vetements"], duree: 3, difficulte: "normal",
     v4: { profil: "heritier", apport: 80000, bots: ["gros", "bon", "bon"], climat: "touristes", regle: "normal", imprevu: { type: "tournage", an: 2 } },
     bots: [{}, {}, {}],
-    mission: "Décroche un coin et rentabilise-le", mesure: (e, id) => bilan(e, id).resultat, unite: "€", seuils: [4000, 15000, 26000],
+    mission: "Ouvre au carrefour et rentabilise ta boutique", mesure: (e, id) => bilan(e, id).resultat, unite: "€", seuils: [4000, 15000, 26000],
     condition: coin,
-    palier: (x, k) => k === 0 ? "Ouvrir sur un coin et y faire " + kE(x) + " de bénéfice la dernière année" : "Sur un coin, " + kE(x) + " de bénéfice la dernière année",
+    palier: (x, k) => k === 0 ? "Ouvrir au carrefour (★ au centre du plan) et y faire " + kE(x) + " de bénéfice la dernière année" : "Au carrefour, " + kE(x) + " de bénéfice la dernière année",
   },
   {
     n: 7, titre: "Une adresse chic",
@@ -423,7 +423,7 @@ function etoilesDe(etat, id) {
   const m0 = fini && x.mesure ? x.mesure(etat, id) : null;
   const arr = (v) => (v === null ? null : v < 10 ? Math.round(v * 100) / 100 : Math.round(v));
   // condition ratée (pas sur un coin, passé à découvert…) : le chiffre ne compte pas pour le record
-  const condRatee = m0 !== null && x.condition && !x.condition(etat, id) ? (x.condition === coin ? "tu n'étais pas sur un coin" : x.condition === jamaisDecouvert ? "tu es passé à découvert" : "la condition n'est pas remplie") : null;
+  const condRatee = m0 !== null && x.condition && !x.condition(etat, id) ? (x.condition === coin ? "tu n'étais pas au carrefour" : x.condition === jamaisDecouvert ? "tu es passé à découvert" : "la condition n'est pas remplie") : null;
   return { faites, mesure: condRatee ? null : arr(m0), brute: arr(m0), condRatee };
 }
 
