@@ -206,11 +206,12 @@ function calculer(a, d) {
 // tes achats de l'année qui amènent des clients (la prévision ne les compte pas)
 function achatsClients(d) {
   const l = [];
-  if ((d.amelio || []).includes("mkt")) l.push("marketing");
-  if ((d.amelio || []).includes("carte")) l.push("carte");
-  if (d.renov) l.push("rénovation");
-  if (d.ouvrir2) l.push("2e boutique");
-  return l.join(", ");
+  if ((d.amelio || []).includes("mkt")) l.push("ton marketing");
+  if ((d.amelio || []).includes("carte")) l.push("ta carte");
+  if (d.renov) l.push("ta rénovation");
+  if (d.ouvrir2) l.push("ta 2e boutique");
+  if (!l.length) return "tes achats vont";
+  return (l.length > 1 ? l.slice(0, -1).join(", ") + " et " + l.at(-1) + " vont" : l[0] + " va");
 }
 // ce qui limite les clients servis : l'équipe ou la salle
 function causeClients(dem, cap, capSalle, capEquipe, debauche, prevu, raisons) {
@@ -223,11 +224,12 @@ function causeClients(dem, cap, capSalle, capEquipe, debauche, prevu, raisons) {
   if (capEquipe > dem * 1.3) return ["orange", "Tout le monde est servi.", "Ton équipe pourrait en servir " + Math.round(capEquipe) + " : des salaires en trop."];
   return ["vert", "Tout le monde est servi.", ""];
 }
-function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, cause, note }) {
+function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, cause, note, sous }) {
   const mx = Math.max(dem, cap, 1) * 1.12, w = (v) => Math.max(0, Math.min(100, v / mx * 100)) + "%";
   const fl = repAvant == null ? "" : rep > repAvant + .04 ? "↑" : rep < repAvant - .04 ? "↓" : "";
   return html`<div class="b3-carte b4-jauge">
     <div class="b4-jauge-h"><span>${titre}</span><span class="b4-jauge-rep"><${Etoiles} v=${rep} /> ${repAvant != null && Math.abs(rep - repAvant) >= .05 ? fmt1(repAvant) + " → " : ""}${fmt1(rep)}${fl && html` <b class=${fl === "↑" ? "pos" : "neg"}>${fl}</b>`}</span></div>
+    ${sous && html`<small class="b4-jauge-sous">${sous}</small>`}
     <div class="b4-jauge-b"><i class="dem" style=${"width:" + w(dem)}></i><i class="servi" style=${"width:" + w(Math.min(dem, cap))}></i><i class="cap" style=${"left:" + w(cap)}></i></div>
     <div class="b4-jauge-l"><span><i></i>veulent venir : ${Math.round(dem)}</span><span><b>|</b> ${servisTxt} : ${Math.round(cap)}</span></div>
     ${cause && html`<div class=${"b4-cause " + cause[0]}><b>${cause[1]}</b>${cause[2] ? " " + cause[2] : ""}</div>`}
@@ -381,7 +383,7 @@ export function EcranAnnee4({ code, jeu }) {
         <small class="b4-aide">${eff[0]}<b class=${eff[2]}>${eff[1]}</b></small>
       </div>
       <${Jauge} titre="CLIENTS PAR JOUR" dem=${c.dem} cap=${c.cap} rep=${a.rep} cause=${causeClients(c.dem, c.cap, c.capSalle, c.capEquipe)}
-        note=${achatsClients(d) ? "Avant tes achats de cette année (" + achatsClients(d) + ") : ils t'amèneront plus de clients." : ""} />
+        sous="Sans les rivaux, les affaires, ni les clients que tes achats attirent." />
       <details class="b3-carte b4-details"><summary><b>Ton année estimée</b><small>${c.activite < 0 ? "− " : "+ "}${euros(Math.abs(c.activite))}</small></summary>
         <div class="b4-lig fin"><span>Ventes − marchandises</span><b class="pos">+ ${euros(c.marge)}</b></div>
         <div class="b4-lig fin"><span>Loyer${a.loyerPaye ? " (déjà payé à l'ouverture)" : a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""}</span><b class="neg">${a.loyerPaye ? "0 €" : "− " + euros(c.loyer)}</b></div>

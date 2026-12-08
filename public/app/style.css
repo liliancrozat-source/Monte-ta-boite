@@ -1628,3 +1628,4 @@ html[data-theme="sombre"] :is(.carte-tuto span span, .feuille-rappel p) { color:
 .recherche-amis{width:100%;box-sizing:border-box;margin-bottom:10px;height:48px;border:1.5px solid var(--nuit);border-radius:14px;padding:0 16px;font:inherit;font-size:16px;background:var(--carte);color:inherit}
 .recherche-amis:focus{outline:3px solid var(--or);outline-offset:1px}
 .lien-deplier{display:block;margin:10px auto 0;background:none;border:0;color:var(--encre-2);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px}
+.b4-jauge-sous{display:block;margin:-4px 0 8px;font-size:12px;line-height:1.35;color:var(--encre-2);opacity:.85}
