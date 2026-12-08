@@ -74,14 +74,25 @@ export function FeuilleAmis({ fermer, moi, change }) {
 // ---------- Choisir des amis à inviter (création de partie, salle d'attente) ----------
 export function ChoixAmis({ choisis, setChoisis, max = 5 }) {
   const [amis, setAmis] = useState(null);
+  const [tout, setTout] = useState(false), [recherche, setRecherche] = useState("");
   useEffect(() => { api("/amis").then((r) => setAmis(r.amis)).catch(() => setAmis([])); }, []);
   if (!amis) return html`<${Squelette} n=${4} haut=${56} />`;
   if (!amis.length) return html`<div class="carte vide">Tu n'as pas encore d'amis dans le jeu. Ajoute-les depuis l'onglet Classement, ou partage le code de la partie.</div>`;
   const basculer = (id) => setChoisis(choisis.includes(id) ? choisis.filter((x) => x !== id) : choisis.length >= max ? choisis : choisis.concat(id));
-  return html`<div class="liste-amis">${amis.map((j) => { const on = choisis.includes(j.id), v = vuIlYa(j.vuLe);
+  // de base : les 4 derniers connectés (+ ceux déjà cochés) ; le reste en dépliant, avec une recherche par pseudo
+  const BASE = 4, beaucoup = amis.length > BASE;
+  const cherche = recherche.trim().toLowerCase();
+  const vus = !beaucoup ? amis : tout ? amis.filter((j) => !cherche || j.pseudo.toLowerCase().includes(cherche))
+    : amis.filter((j, i) => i < BASE || choisis.includes(j.id));
+  return html`<div>
+    ${beaucoup && tout && html`<input class="recherche-amis" type="search" placeholder="Chercher un pseudo" value=${recherche} onInput=${(e) => setRecherche(e.target.value)} aria-label="Chercher un ami par pseudo" />`}
+    <div class="liste-amis">${vus.map((j) => { const on = choisis.includes(j.id), v = vuIlYa(j.vuLe);
     return html`<button type="button" class=${"ami-choix" + (on ? " on" : "")} aria-pressed=${on} onClick=${() => basculer(j.id)}>
       <${Pastille} j=${j} /><span class="t"><b>${j.pseudo}</b><span class=${v === "en ligne" ? "en-ligne" : ""}>${v === "en ligne" ? "● en ligne" : v} · ${ligueDe(j.elo).nom} ${j.elo}</span></span>
-      <span class="coche" aria-hidden="true">${on ? "✓" : ""}</span></button>`; })}</div>`;
+      <span class="coche" aria-hidden="true">${on ? "✓" : ""}</span></button>`; })}
+    ${tout && cherche && !vus.length && html`<div class="carte vide">Aucun ami avec ce pseudo.</div>`}</div>
+    ${beaucoup && html`<button type="button" class="lien-deplier" onClick=${() => { setTout(!tout); setRecherche(""); }}>${tout ? "Réduire la liste" : "Voir tous mes amis (" + amis.length + ")"}</button>`}
+  </div>`;
 }
 
 // ---------- Les ligues et leurs paliers ----------
