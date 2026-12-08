@@ -179,7 +179,8 @@ function resultatAn(e, j, d, dem, mods = {}) {
 }
 
 // ---------- Affaires ----------
-const AFFAIRES = ["promoteur", "grossiste", "chef", "contrat", "article", "foodtruck", "associe", "voisin"];
+const AFFAIRES = ["promoteur", "grossiste", "chef", "contrat", "article", "foodtruck", "associe", "voisin", "liquidation"];
+const BLUFF = ["grossiste", "liquidation"]; // jamais les deux la même année
 const VOISIN_M2 = 25, ASSOCIE = { apport: 25000, part: .25, rend: 30000 };
 const locauxLibres = (e) => { const occ = new Set(e.joueurs.filter((x) => x.local).flatMap((x) => [x.local.id].concat(x.b2 ? [x.b2.local.id] : []))); return e.q.locaux.filter((l) => !occ.has(l.id)); };
 // 2 affaires par an, tirées à égalité ; on évite de revoir une affaire déjà sortie dans la partie
@@ -191,6 +192,7 @@ function tirerAffaires(e, h) {
   const out = [];
   for (const pool of [neuves, deja]) while (out.length < 2 && pool.length) {
     const t = pool.splice(Math.floor(h() * pool.length), 1)[0];
+    if (BLUFF.includes(t) && out.some((x) => BLUFF.includes(x.type))) continue;
     const a = { type: t, k: KS[Math.floor(h() * 4)] };
     if (t === "voisin") { const l = libres[Math.floor(h() * libres.length)]; a.local = l.id; a.k = l.k; }
     out.push(a); vues.push(t);
@@ -206,12 +208,13 @@ function offreAffaire(e, j, a) {
     case "chef": return { prix: 6000 }; // salaire annuel de référence
     case "contrat": return { prix: Math.round(vref * .05 / 500) * 500 };
     case "article": return { prix: Math.round(vref * .03 / 500) * 500 };
+    case "liquidation": return { prix: Math.max(3000, Math.round(vref * .05 / 500) * 500) };
     case "foodtruck": return { prix: Math.round(vref * .06 / 500) * 500 };
     case "associe": return j.associe ? null : { prix: ASSOCIE.apport, part: ASSOCIE.part, rend: ASSOCIE.rend };
     case "voisin": { if (j.b2) return null; const normal = VOISIN_M2 * P.TRAVAUX * (PROFILS[j.profil].travaux || 1) + P.B2_FIXE; return { m2: VOISIN_M2, prix: Math.round(normal * .7 / 500) * 500, normal: Math.round(normal / 500) * 500 }; }
   }
 }
-const offreSansCout = (t) => t === "grossiste" || t === "associe"; // on accepte ou on passe, sans surenchère
+const offreSansCout = (t) => t === "grossiste" || t === "associe" || t === "liquidation"; // on accepte ou on passe, sans surenchère
 const GAGNANTS = (e, a) => (a.type === "promoteur" ? (e.joueurs.length >= 5 ? 2 : 1) : 1);
 
 // ---------- Une année ----------
@@ -262,7 +265,7 @@ function resoudre(e, decs) {
   const an = e.an, h = rng(e.seed + ":resolution:" + e.an), J = e.joueurs, rapport = { an, affaires: [], coups: [] };
   const rang = classement(e); // pour les égalités
   const mods = {}; J.forEach((j) => (mods[j.id] = {}));
-  const fl = {}; J.forEach((j) => (fl[j.id] = { invest: 0, affaires: 0, coups: 0, dommagesRecus: 0, dommagesPayes: 0, embauche: 0, imprevu: 0, debauche: 0, associeRecu: 0, associePaye: 0 }));
+  const fl = {}; J.forEach((j) => (fl[j.id] = { invest: 0, affaires: 0, coups: 0, dommagesRecus: 0, dommagesPayes: 0, embauche: 0, imprevu: 0, debauche: 0, associeRecu: 0, associePaye: 0, liqGain: 0 }));
   // 1. boutique : équipe, salaires, améliorations, agrandissement direct, emprunt
   for (const j of J) {
     const d = decs[j.id];
@@ -295,6 +298,15 @@ function resoudre(e, decs) {
     if (a.type === "grossiste") {
       const n = offres.length;
       for (const x of offres) { x.j.caisse -= 4000; fl[x.j.id].affaires += 4000; mods[x.j.id].grossiste = n === 1 ? .3 : n === 2 ? .1 : 0; R.gagnants.push(x.j.id); }
+    } else if (a.type === "liquidation") {
+      // seul : tu revends le double · à deux : remboursés · à trois ou plus (ou si tout le monde y va) : mise perdue
+      const n = offres.length, issue = n === 1 && J.length > 1 ? "double" : n === 2 && J.length > 2 ? "rembourse" : "perdu";
+      R.issue = issue; R.mise = offres[0] ? offres[0].o.prix : 0;
+      for (const x of offres) {
+        if (issue === "rembourse") continue;
+        x.j.caisse -= x.o.prix; fl[x.j.id].affaires += x.o.prix;
+        if (issue === "double") { x.j.caisse += 2 * x.o.prix; fl[x.j.id].liqGain += 2 * x.o.prix; R.gagnants.push(x.j.id); }
+      }
     } else {
       offres.sort((x, y) => y.r - x.r || rang.indexOf(y.j.id) - rang.indexOf(x.j.id));
       const nG = GAGNANTS(e, a);

@@ -412,10 +412,11 @@ export function EcranAnnee4({ code, jeu }) {
         const effet = af.type === "promoteur" ? `+${af.m2} m² et une vitrine (+20 % d'attrait)` : af.type === "contrat" ? `+50 % ${deK(af.k)} chez toi pendant 3 ans` : af.type === "article" ? "+25 % de clients cette année"
           : af.type === "chef" ? "+15 % d'attrait, pour toujours" : af.type === "foodtruck" ? "+20 % de clients cette année, servis au stand (sans place ni salarié en plus)"
           : af.type === "associe" ? (af.indispo ? "De l'argent tout de suite contre une part des bénéfices" : `Il t'apporte ${euros(af.prix)} tout de suite. Il prend ${Math.round(af.part * 100)} % de tes bénéfices chaque année, jusqu'à récupérer ${euros(af.rend)}.`)
+          : af.type === "liquidation" ? `Seul acheteur : tu le revends le double (+${euros(af.prix)}). À deux : remboursés. À trois ou plus, ou si tout le monde y va : mise perdue.`
           : af.type === "voisin" ? `Ta 2e boutique tout de suite : ${af.m2 ? af.m2 + " m² " : ""}${deK(af.k).replace(/^d'|^de /, "chez les ")}${af.lieu ? ", " + af.lieu : ""}`
           : "Seul à accepter : −30 % sur tes marchandises · à 2 : −10 % · à 3 ou plus : rien";
-        const sansCout = af.type === "grossiste" || af.type === "associe";
-        const prixTxt = af.type === "grossiste" ? "Coût : " + euros(af.prix) : af.type === "associe" ? "1 seul associé : à plusieurs, le moins bien classé l'emporte"
+        const sansCout = af.type === "grossiste" || af.type === "associe" || af.type === "liquidation";
+        const prixTxt = af.type === "grossiste" ? "Coût : " + euros(af.prix) : af.type === "liquidation" ? "Mise : " + euros(af.prix) + " · chacun décide en secret" : af.type === "associe" ? "1 seul associé : à plusieurs, le moins bien classé l'emporte"
           : "Ton prix : " + euros(af.prix) + (af.normal ? " (au lieu de " + euros(af.normal) + ")" : "") + (af.gagnants > 1 ? " · " + af.gagnants + " gagnants" : " · 1 seul gagnant");
         if (af.indispo) return html`<div class="b4-affaire indispo"><div class="b4-affaire-h"><span class="b4-ic">${af.ic}</span><span><b>${af.titre}</b><small>${effet}</small><small class="b4-gris">${af.indispo}</small></span></div></div>`;
         return html`<div class=${"b4-affaire" + (pris ? " sel" : "")}>
@@ -440,9 +441,9 @@ export function EcranAnnee4({ code, jeu }) {
 // ---------- révélation et bilan ----------
 const LIB = { ventes: "Ventes", emprunt: "Emprunt", dommagesRecus: "Dommages reçus", march: "Marchandises", loyer: "Loyer", sal: "Salaires", impot: "Impôt", interets: "Intérêts d'emprunt",
   embauche: "Embauches et départs", affaires: "Affaires du quartier", coups: "Coups en douce", dommagesPayes: "Dommages versés", imprevu: "Imprévu", frais: "Agios du découvert", divers: "Divers",
-  invest: "Améliorations, travaux, agrandissements", capital: "Emprunt remboursé", associeRecu: "Apport de l'associé", associePaye: "Part de l'associé" };
+  invest: "Améliorations, travaux, agrandissements", capital: "Emprunt remboursé", associeRecu: "Apport de l'associé", associePaye: "Part de l'associé", liqGain: "Revente du stock racheté" };
 const PAQUETS = [
-  ["rentre", "Ce qui est rentré", "pos", ["ventes", "emprunt", "dommagesRecus", "associeRecu"]],
+  ["rentre", "Ce qui est rentré", "pos", ["ventes", "emprunt", "dommagesRecus", "associeRecu", "liqGain"]],
   ["tourner", "Faire tourner la boutique", "neg", ["march", "loyer", "sal", "impot", "interets", "embauche", "affaires", "coups", "dommagesPayes", "imprevu", "frais", "divers"]],
   ["investir", "Investir et rembourser", "violet", ["invest", "capital", "associePaye"]],
 ];
@@ -469,10 +470,10 @@ function Revelation({ jeu, b, blocs, suite }) {
           <div class="b4-rev-pj">${Object.entries(im.effets).map(([id, v]) => html`<span class=${(v < 0 ? "neg" : v > 0 ? "pos" : "zero") + (id === moi ? " moi" : "")}><${AvNom} jeu=${jeu} id=${id} t=${24} /><b>${txtImprevu(im, v)}</b></span>`)}</div></div>`; })()}
       ${blocs.affaires.length > 0 && html`${lab("LES AFFAIRES")}
         <div class="b4-rev-c violet" style=${anim()}>${blocs.affaires.map((af) => { const t = b.affairesTitres[af.type], nC = af.candidats.length;
-          const det = !nC ? "personne n'en a voulu" : af.type === "associe" ? (nC > 1 ? nC + " candidats : le moins bien classé l'emporte" : "seul candidat") : af.type === "grossiste" ? (nC === 1 ? "seul : −30 % sur les marchandises" : nC === 2 ? "à deux : −10 % chacun" : "trop nombreux : personne n'a de remise")
+          const det = !nC ? "personne n'en a voulu" : af.type === "associe" ? (nC > 1 ? nC + " candidats : le moins bien classé l'emporte" : "seul candidat") : af.type === "liquidation" ? (af.issue === "double" ? "seul acheteur : il revend le double (+" + euros(af.mise) + ")" : af.issue === "rembourse" ? "2 acheteurs : remboursés, rien ne se passe" : nC + (nC > 1 ? " acheteurs" : " acheteur") + " : mise perdue (−" + euros(af.mise) + ")") : af.type === "grossiste" ? (nC === 1 ? "seul : −30 % sur les marchandises" : nC === 2 ? "à deux : −10 % chacun" : "trop nombreux : personne n'a de remise")
             : "gagnée avec " + pctTxt((af.candidats.find((x) => x.id === af.gagnants[0]) || {}).r || 0) + (nC > 1 ? " · " + nC + " sur le coup" : "");
           return html`<div class="b4-rev-af"><span class="b4-ic">${t.ic}</span><span class="b4-rev-af-n"><b>${t.titre}</b><small>${det}</small></span>
-            <span class="b4-rev-qui">${af.gagnants.map((id) => html`<${AvNom} jeu=${jeu} id=${id} t=${28} />`)}</span></div>`; })}</div>`}
+            <span class="b4-rev-qui">${(af.type === "liquidation" ? af.candidats.map((c) => c.id) : af.gagnants).map((id) => html`<${AvNom} jeu=${jeu} id=${id} t=${28} />`)}</span></div>`; })}</div>`}
       ${blocs.coups.length > 0 && html`${lab("COUPS EN DOUCE" + (blocs.coups.length > 1 ? " · " + blocs.coups.length : ""), blocs.coups.length > 1 ? html`<small>glisse →</small>` : "")}
         <div class="b4-carrousel" style=${anim()}>${blocs.coups.map((x) => {
           const montant = x.dommages ? euros(x.dommages) : "";

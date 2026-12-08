@@ -1,6 +1,8 @@
 "use strict";
 // Bots de la bêta 4 : prévoient l'année avec le moteur et choisissent les options les plus rentables.
 const M = require("./moteur");
+// chance de tenter la liquidation de stock, selon le style du bot
+const LIQ = { agressif: .6, gros: .45, bon: .35, expert: .3, normal: .3, prudent: .05, facile: .25 };
 const { P, clamp } = M;
 
 // prévision du résultat de l'année pour j avec une décision donnée (les autres gardent leurs réglages)
@@ -59,6 +61,7 @@ function decider(e, j, strat, h) {
     if (e.an >= 4 && !j.b2 && h() < .5) { const occ = new Set(e.joueurs.flatMap((x) => [x.local.id].concat(x.b2 ? [x.b2.local.id] : []))); const libres = e.q.locaux.filter((x) => !occ.has(x.id)); const c = 30 * P.TRAVAUX + P.B2_FIXE; if (libres.length && dispo > c * 1.3) { d.ouvrir2 = { local: libres[Math.floor(h() * libres.length)].id, surface: 30 }; dispo -= c; d.staff += 2; } }
     e.affaires.forEach((a, i) => { const o = M.offreAffaire(e, j, a); if (!o) return;
       if (a.type === "associe") { if (dispo < 15000 && h() < .6) { d.affaires[i] = 0; dispo += o.prix; } return; }
+      if (a.type === "liquidation") { if (dispo > o.prix * 2 && h() < (LIQ[strat] ?? .3)) { d.affaires[i] = 0; dispo -= o.prix; } return; }
       if (a.type === "voisin") { if (dispo > o.prix * 1.3 && h() < .5) { d.affaires[i] = [0, .1, .2][Math.floor(h() * 3)]; dispo -= o.prix; d.staff += 1; } return; }
       if (h() < .45 && (a.type === "grossiste" || a.type === "chef" || dispo > o.prix * 1.4)) { d.affaires[i] = a.type === "grossiste" ? 0 : [0, .1, .2][Math.floor(h() * 3)]; dispo -= a.type === "chef" ? 0 : o.prix; } });
     return d;
@@ -98,6 +101,7 @@ function decider(e, j, strat, h) {
   e.affaires.forEach((a, i) => {
     const o = M.offreAffaire(e, j, a);
     if (!o) return;
+    if (a.type === "liquidation") { if (disponible(j) > o.prix * 2 && h() < (LIQ[strat] ?? .3)) d.affaires[i] = 0; return; }
     if (a.type === "associe") { // de l'argent tout de suite, contre une part des bénéfices : utile quand la caisse est à sec
       if (disponible(j) < 20000 && strat !== "prudent") d.affaires[i] = 0;
       return;

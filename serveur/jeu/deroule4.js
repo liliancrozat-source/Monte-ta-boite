@@ -27,6 +27,7 @@ const AFF = {
   foodtruck: { titre: "Un stand au festival du quartier", ic: "🚚" },
   associe: { titre: "Un associé veut investir", ic: "💼" },
   voisin: { titre: "Un local se libère à côté", ic: "🔑" },
+  liquidation: { titre: "Un concurrent liquide son stock", ic: "🏷️" },
 };
 const FAM = { mkt: "Marketing", salle: "Salle", carte: "Carte" };
 const COUPS = { rumeur: { nom: "Rumeur", cout: 4000, effet: "−10 % de clients cette année pour la cible" }, debaucher: { nom: "Débauchage", cout: 8000, effet: "la cible perd un salarié" } };
@@ -232,14 +233,14 @@ function resoudre(etat, decisionsHumains) {
       const achats = Math.round(a.caisse + (dec.emprunt || 0) + exploitation - capital - frais + avance - j.caisse);
       // trois paquets pour le bilan : ce qui est rentré, faire tourner la boutique, investir et rembourser (le compte tombe juste)
       const f = x.fl, emp = dec.emprunt || 0;
-      const rentre = x.ventes + emp + f.dommagesRecus + f.associeRecu;
+      const rentre = x.ventes + emp + f.dommagesRecus + f.associeRecu + f.liqGain;
       let tourner = x.march + (x.loyer - (x.loyerAvance || 0)) + x.sal + x.interets + x.impot + frais + f.embauche + f.affaires + f.coups + f.dommagesPayes + f.imprevu;
       const investir = f.invest + x.capital + f.associePaye;
       tourner += a.caisse + rentre - tourner - investir - j.caisse; // le reste éventuel (arrondis) va dans le fonctionnement
       const flux = { debut: Math.round(a.caisse), fin: Math.round(j.caisse), emprunt: emp,
         rentre: Math.round(rentre), tourner: Math.round(tourner), investir: Math.round(investir),
         detail: { ventes: Math.round(x.ventes), dommagesRecus: Math.round(f.dommagesRecus), march: Math.round(x.march), loyer: Math.round(x.loyer - (x.loyerAvance || 0)), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot),
-          frais: Math.round(frais), embauche: Math.round(f.embauche), affaires: Math.round(f.affaires), coups: Math.round(f.coups), dommagesPayes: Math.round(f.dommagesPayes), imprevu: Math.round(f.imprevu), invest: Math.round(f.invest), capital: Math.round(x.capital), associeRecu: Math.round(f.associeRecu), associePaye: Math.round(f.associePaye) } };
+          frais: Math.round(frais), embauche: Math.round(f.embauche), affaires: Math.round(f.affaires), coups: Math.round(f.coups), dommagesPayes: Math.round(f.dommagesPayes), imprevu: Math.round(f.imprevu), invest: Math.round(f.invest), capital: Math.round(x.capital), associeRecu: Math.round(f.associeRecu), liqGain: Math.round(f.liqGain), associePaye: Math.round(f.associePaye) } };
       const clients = { demande: Math.round(x.demande), servi: Math.round(x.servi), capSalle: Math.round(x.capSalle), capEquipe: Math.round(x.capEquipe), limite: x.limite, debauche: f.debauche, repAvant: Math.round(a.rep * 10) / 10, rep: Math.round(j.rep * 10) / 10 };
       const pv = prevus[j.id];
       if (pv) {
@@ -255,7 +256,7 @@ function resoudre(etat, decisionsHumains) {
         decision: dec }];
     })),
     rapport: {
-      affaires: rapport.affaires.map((r) => ({ type: r.type, k: K[r.k], candidats: r.candidats.map((c) => ({ id: refDe(etat, c.id), r: c.r })), gagnants: r.gagnants.map((g) => refDe(etat, g)) })),
+      affaires: rapport.affaires.map((r) => ({ type: r.type, k: K[r.k], candidats: r.candidats.map((c) => ({ id: refDe(etat, c.id), r: c.r })), gagnants: r.gagnants.map((g) => refDe(etat, g)), issue: r.issue, mise: r.mise })),
       coups: rapport.coups.map((c) => ({ type: c.type, cible: refDe(etat, c.cible), de: c.pris ? refDe(etat, c.de) : null, auteurSecret: refDe(etat, c.de), dommages: c.dommages || 0 })),
       b2: (rapport.b2 || []).map((i) => refDe(etat, i)),
       b2Infos: (rapport.b2 || []).map((i) => { const l = e.joueurs[i].b2.local; return { id: refDe(etat, i), k: K[l.k], type: l.type }; }),
