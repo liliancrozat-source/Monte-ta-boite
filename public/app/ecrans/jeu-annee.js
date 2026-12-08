@@ -410,7 +410,7 @@ function FinCampagne({ jeu }) {
     </main>
     <div class="pied"><div class="j-deux">
       <button type="button" class="btn btn-contour" disabled=${occupe} onClick=${() => lancer(c.niveau)}>Rejouer</button>
-      ${c.suivant && c.debloque ? html`<button type="button" class="btn btn-plein" disabled=${occupe} onClick=${() => lancer(c.suivant)}>Niveau suivant</button>`
+      ${c.suivant && c.debloque ? html`<a class="btn btn-plein" href=${"#/campagne/" + c.suivant} style="text-decoration:none">Niveau suivant</a>`
         : html`<a class="btn btn-plein" href="#/campagne" style="text-decoration:none">La carte</a>`}
     </div>${c.suivant && c.debloque ? html`<a class="lien-carte" href="#/campagne">Retour à la carte</a>` : null}</div>
   </div>`;

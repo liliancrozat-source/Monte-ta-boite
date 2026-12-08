@@ -104,7 +104,7 @@ function Appli() {
   const ecran = r === "profil" ? html`<${Profil} ...${p} />`
     : r === "parties" ? html`<${Parties} ...${p} />`
     : r === "regles" ? html`<${Regles} ...${p} />`
-    : r === "campagne" ? html`<${Campagne} ...${p} />`
+    : r === "campagne" ? html`<${Campagne} ...${p} arg=${route.arg} key=${route.arg || ""} />`
     : r === "classement" ? html`<${Classement} ...${p} />`
     : r === "creer" ? html`<${Creer} ...${p} arg=${route.arg} key=${route.arg} />`
     : r === "ami" ? html`<${AjoutParLien} ...${p} arg=${route.arg} />`

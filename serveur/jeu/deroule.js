@@ -662,7 +662,7 @@ function vue4(etat, id, v) {
   if (d.phase !== "secteur") v.quartier4 = D4.vueQuartier(etat, id);
   if (d.phase === "annee") { v.annee4 = D4.vueAnnee(etat, id); v.mesDecisions = d.decisions[id] || null; }
   if (d.phase === "bilan" || d.phase === "fin") { v.bilan4 = D4.vueBilan(etat, id); v.bilan = vueBilan(etat, id); }
-  if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
+  if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.campagneRes) v.fin.campagne = etat.campagneRes; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
   return v;
 }
 function vueBilan(etat, id) {

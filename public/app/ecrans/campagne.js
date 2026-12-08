@@ -138,9 +138,9 @@ function FicheNiveau({ n, d, fermer }) {
     </div>`;
 }
 
-export function Campagne() {
+export function Campagne({ arg }) {
   const [d, setD] = useState(() => enCache("campagne"));
-  const [fiche, setFiche] = useState(null);
+  const [fiche, setFiche] = useState(() => (Number(arg) >= 1 && Number(arg) <= 20 ? Number(arg) : null)); // #/campagne/7 : fiche du niveau 7 ouverte
   useEffect(() => { api("/campagne").then((r) => setD(mettreEnCache("campagne", r))).catch((e) => toast(e.message)); }, []);
   const progres = d ? d.progres : {};
   const seuil = d ? d.seuilChapitre2 : 15;
