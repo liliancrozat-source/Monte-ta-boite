@@ -225,11 +225,11 @@ function Secteur({ code, jeu }) {
       sous=${jeu.b4 ? (impose ? "Dans ce niveau, ton commerce est fixé. " : "") + "Chaque commerce attire un peu plus une clientèle, et un peu moins une autre." : impose ? "Dans ce niveau, le secteur est fixé. Les autres ne le découvriront qu'à l'ouverture." : jeu.campagne && jeu.campagne.secteurs ? "Dans ce niveau, tu choisis parmi ces secteurs." : "Les autres ne le découvriront qu'à l'ouverture."} etape=${2} />
     <main class="contenu j-contenu">
       ${jeu.b4 && jeu.contexte && jeu.contexte.climat && html`<div class="j-quartier"><b>Dans ce quartier</b>
-        ${[jeu.contexte.climat, jeu.contexte.regle].filter(Boolean).map((x) => html`<div class="l"><span class="ic" aria-hidden="true">${x.ic}</span><span><b>${x.nom}</b><small>${x.desc}</small></span></div>`)}</div>`}
+        <span class="lst">${[jeu.contexte.climat, jeu.contexte.regle].filter(Boolean).map((x) => html`<span class="l"><span class="ic" aria-hidden="true">${x.ic}</span>${x.nom}</span>`)}</span></div>`}
       <div class="j-grille">${jeu.secteurs.map((s) => html`<button type="button" class=${"j-choix" + (choix === s.id ? " sel" : "")} aria-pressed=${choix === s.id} onClick=${() => setChoix(s.id)}>
         <svg width="46" height="38" viewBox="-23 -19 46 38" aria-hidden="true"><rect x="-23" y="-19" width="46" height="38" rx="10" fill=${murDe(s.id)} /><${Glyphe} s=${s.id} /></svg>
         <b>${s.nom}</b>${!jeu.b4 && html`<span>${s.desc}</span><span class="min">${s.min} m² minimum</span>`}${jeu.b4 && s.clientele && html`<span class="j-clientele"><i class="pos">↑ ${s.clientele.plus}</i> <i class="neg">↓ ${s.clientele.moins}</i></span>`}</button>`)}</div>
-      ${jeu.b4 && !impose && html`<div class="j-partage"><b>Attention aux doublons</b><span>À deux sur le même commerce, le bonus est coupé en deux. À trois ou plus, il disparaît.</span></div>`}
+      ${jeu.b4 && !impose && html`<p class="j-partage"><b>Doublons :</b> à deux sur le même commerce, bonus divisé par deux. À trois ou plus, plus de bonus.</p>`}
     </main>
     <div class="pied"><button class="btn btn-plein btn-large" type="button" disabled=${!choix || occupe} onClick=${() => agir("secteur", { secteur: choix })}>${impose ? "C'est parti" : "Valider mon secteur"}</button></div>
   </div>`;
