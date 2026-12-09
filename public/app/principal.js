@@ -3,6 +3,7 @@ import { render } from "preact";
 import { useState, useEffect } from "preact/hooks";
 import { html, Toast, toast } from "./composants.js";
 import { api, viderCache } from "./api.js";
+import { VERSION } from "./version.js";
 import { Connexion } from "./ecrans/connexion.js";
 import { Accueil } from "./ecrans/accueil.js";
 import { Profil } from "./ecrans/profil.js";
@@ -182,3 +183,21 @@ if (window.visualViewport) visualViewport.addEventListener("resize", majHauteur)
 render(html`<${Appli} />`, document.getElementById("appli"));
 
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+
+// une nouvelle version a été mise en ligne pendant que l'appli restait ouverte : on propose de recharger
+let bandeauVersion = false;
+async function verifierVersion() {
+  if (bandeauVersion) return;
+  try {
+    const r = await fetch("/api/version", { cache: "no-store" }); const { version } = await r.json();
+    if (!(version > VERSION)) return;
+    bandeauVersion = true;
+    const b = document.createElement("div"); b.className = "bandeau-maj";
+    const t = document.createElement("span"); t.textContent = "Une nouvelle version du jeu est disponible.";
+    const bt = document.createElement("button"); bt.type = "button"; bt.textContent = "Mettre à jour"; bt.onclick = () => location.reload();
+    b.append(t, bt); document.body.append(b);
+  } catch (e) { /* hors ligne : on réessaiera */ }
+}
+verifierVersion();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifierVersion(); });
+setInterval(verifierVersion, 5 * 60 * 1000);

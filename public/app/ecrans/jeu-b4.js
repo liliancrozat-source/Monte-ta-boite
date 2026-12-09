@@ -432,7 +432,7 @@ export function EcranAnnee4({ code, jeu }) {
           : af.type === "associe" ? (af.indispo ? "De l'argent tout de suite contre une part des bénéfices" : `Il t'apporte ${euros(af.prix)} tout de suite. Il prend ${Math.round(af.part * 100)} % de tes bénéfices chaque année, jusqu'à récupérer ${euros(af.rend)}.`)
           : af.type === "liquidation" ? `Seul acheteur : tu le revends le double (+${euros(af.prix)}). À deux : remboursés. À trois ou plus, ou si tout le monde y va : mise perdue.`
           : af.type === "voisin" ? `Ta 2e boutique tout de suite : ${af.m2 ? af.m2 + " m² " : ""}${deK(af.k).replace(/^d'|^de /, "chez les ")}${af.lieu ? ", " + af.lieu : ""}`
-          : "Seul à accepter : −30 % sur tes marchandises · à 2 : −10 % · à 3 ou plus : rien";
+          : af.type === "grossiste" ? "Seul à accepter : −30 % sur tes marchandises · à 2 : −10 % · à 3 ou plus : rien" : af.effet || "";
         const sansCout = af.type === "grossiste" || af.type === "associe" || af.type === "liquidation";
         const prixTxt = af.type === "grossiste" ? "Coût : " + euros(af.prix) : af.type === "liquidation" ? "Mise : " + euros(af.prix) + " · chacun décide en secret" : af.type === "associe" ? "1 seul associé : à plusieurs, le moins bien classé l'emporte"
           : "Ton prix : " + euros(af.prix) + (af.normal ? " (au lieu de " + euros(af.normal) + ")" : "") + (af.gagnants > 1 ? " · " + af.gagnants + " gagnants" : " · 1 seul gagnant");

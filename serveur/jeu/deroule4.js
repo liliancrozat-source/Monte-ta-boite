@@ -24,10 +24,10 @@ const AFF = {
   article: { titre: "Un article dans le journal", ic: "📰" },
   chef: { titre: "Un chef cherche du travail", ic: "👨‍🍳" },
   grossiste: { titre: "Le grossiste casse ses prix", ic: "📦" },
-  foodtruck: { titre: "Un stand au festival du quartier", ic: "🚚" },
-  associe: { titre: "Un associé veut investir", ic: "💼" },
-  voisin: { titre: "Un local se libère à côté", ic: "🔑" },
-  liquidation: { titre: "Un concurrent liquide son stock", ic: "🏷️" },
+  foodtruck: { titre: "Un stand au festival du quartier", ic: "🚚", effet: "+20 % de clients cette année, servis au stand" },
+  associe: { titre: "Un associé veut investir", ic: "💼", effet: "De l'argent tout de suite contre une part de tes bénéfices" },
+  voisin: { titre: "Un local se libère à côté", ic: "🔑", effet: "Ta 2e boutique tout de suite, moins cher" },
+  liquidation: { titre: "Un concurrent liquide son stock", ic: "🏷️", effet: "Seul acheteur : le double · à deux : remboursés · à trois ou plus : perdu" },
 };
 const FAM = { mkt: "Marketing", salle: "Salle", carte: "Carte" };
 const COUPS = { rumeur: { nom: "Rumeur", cout: 4000, effet: "−10 % de clients cette année pour la cible" }, debaucher: { nom: "Débauchage", cout: 8000, effet: "la cible perd un salarié" } };

@@ -6,7 +6,7 @@ function rng(seed) { let s = 0; for (const c of String(seed)) s = (s * 31 + c.ch
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 const P = {
-  ANS: 6, JOURS: 70, RATTRAPAGE: 0, BATONS: 1, AIDE: 1, POP_BASE: 15, POP_ZONE: 40, CROISS: .08, B2_FIXE: 25000, B2_AN: 3, RENOV: [30000, 45000], DEHORS: .9,
+  ANS: 6, JOURS: 70, RATTRAPAGE: 0, BATONS: 1, BATON_MAX: 1.2, AIDE: 1, POP_BASE: 15, POP_ZONE: 40, CROISS: .08, B2_FIXE: 25000, B2_AN: 3, RENOV: [30000, 45000], DEHORS: .9,
   GAMMES: {
     entree: { aff: { E: 1, F: 1, T: .7, A: .3 }, bande: [12, 20], ref: 16, prod: 30, m2: 2.5 },
     milieu: { aff: { F: .9, T: .85, A: .7, E: .5 }, bande: [18, 30], ref: 24, prod: 15, m2: 1.4 },
@@ -225,13 +225,13 @@ function debutAnnee(e) {
   e.evts[e.an] = { k: KS[Math.floor(h() * 4)], pct: h() < .5 ? .3 : -.2 };
   e.affaires = e.sansAffaires ? [] : tirerAffaires(e, h); // campagne : les premiers niveaux introduisent les règles une à une
   e.imprevuAnnonce = null;
-  // bâtons dans les roues : le 1er subit un coup annoncé, de pire en pire s'il reste 1er
+  // bâtons dans les roues : le 1er subit un coup annoncé, selon son avance (plafonné, et sans aggravation s'il reste 1er)
   e.joueurs.forEach((j) => (j.h = null));
   if (P.BATONS && !e.sansHandicaps && e.an >= 2 && e.joueurs.length >= 2) {
     const cl = classement(e), L = e.joueurs[cl[0]], S = e.joueurs[cl[1]];
     L.serie = (e.leaderPrec === L.id ? (L.serie || 0) : 0) + 1; e.leaderPrec = L.id;
     const avance = clamp((valeur(L) - valeur(S)) / Math.max(1, Math.abs(valeur(L))), 0, .5);
-    const f = P.BATONS * Math.min(3, L.serie) * (.5 + 2 * avance); // plus il mène, plus ça pique
+    const f = P.BATONS * Math.min(P.BATON_MAX, .5 + 2 * avance); // plus il mène, plus ça pique, jusqu'au plafond
     const types = ["loyer", "salaire", "attrait"];
     const t = types[(e.an + L.id) % 3];
     L.h = { type: t, niveau: L.serie, loyer: t === "loyer" ? 1 + .15 * f : 1, salaire: t === "salaire" ? 1 + .12 * f : 1, attrait: t === "attrait" ? 1 - .08 * f : 1 };

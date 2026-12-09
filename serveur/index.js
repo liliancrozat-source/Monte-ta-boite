@@ -35,6 +35,9 @@ app.use("/vendor/fonts/bricolage", express.static(nm("@fontsource/bricolage-grot
 app.use("/vendor/fonts/jetbrains-mono", express.static(nm("@fontsource/jetbrains-mono"), { maxAge: "30d" }));
 
 // API
+// version déployée (lue dans le service worker) : les téléphones restés ouverts sur une ancienne version proposent de recharger
+const VERSION_APP = (() => { try { return +(require("fs").readFileSync(require("path").join(__dirname, "..", "public", "sw.js"), "utf8").match(/mtb-v(\d+)/) || [])[1] || 0; } catch (e) { return 0; } })();
+app.get("/api/version", (req, res) => { res.set("Cache-Control", "no-store"); res.json({ version: VERSION_APP }); });
 app.use("/api", comptes.identifier);
 app.use("/api", comptes.routes(PROD));
 app.use("/api/parties", parties.routes());
