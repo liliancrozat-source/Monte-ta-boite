@@ -654,7 +654,7 @@ function vue4(etat, id, v) {
   v.moi.profil = { nom: pr.nom, force: pr.atout, faiblesse: "", ic: pr.ic, apport: pr.apport };
   v.contexte.budget = { montant: pr.apport, nom: "Ton apport" };
   if (!j4.local) v.moi.treso = Math.round(j4.caisse); // avant l'ouverture : l'apport (celui du niveau en campagne)
-  { const c = D4.vueClimat(etat); v.contexte.climat = { ic: c.climat.ic, nom: c.climat.nom, desc: c.climat.desc }; v.contexte.regle = { ic: c.regle.ic, nom: c.regle.nom, desc: c.regle.desc }; }
+  { const c = D4.vueClimat(etat); v.contexte.climat = { ic: c.climat.ic, nom: c.climat.nom, desc: c.climat.desc, tags: c.climat.tags }; v.contexte.regle = { ic: c.regle.ic, nom: c.regle.nom, desc: c.regle.desc, tags: c.regle.tags }; }
   v.moi.valeur = Math.round(M4.valeur(j4));
   // le commerce de chacun, montré une fois les locaux attribués (et toujours le sien)
   for (const o of v.joueurs) { const x = etat.b4.joueurs.find((y) => y.ref === o.id), s = etat.joueurs[o.id].secteur;

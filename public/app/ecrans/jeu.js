@@ -11,6 +11,7 @@ import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe, RueEnc
 import { Plan } from "./plan.js";
 import { dejaVu, marquerVu } from "../vus.js";
 
+const NOM_K = { aises: "aisés", etudiants: "étudiants", familles: "familles", touristes: "touristes" };
 export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR").format(Math.abs(Math.round(n))).replace(/\s/g, " ") + " €";
 export const COUL = ["#7B4FC0", "#C8553D", "#2A9D8F", "#E09F3E", "#3D5A80", "#D4568C"];
 // Couleur d'un joueur sur le plan (le n° 0 est l'encre : trop sombre pour un store, on prend le violet)
@@ -225,7 +226,9 @@ function Secteur({ code, jeu }) {
       sous=${jeu.b4 ? (impose ? "Dans ce niveau, ton commerce est fixé. " : "") + "Chaque commerce attire un peu plus une clientèle, et un peu moins une autre." : impose ? "Dans ce niveau, le secteur est fixé. Les autres ne le découvriront qu'à l'ouverture." : jeu.campagne && jeu.campagne.secteurs ? "Dans ce niveau, tu choisis parmi ces secteurs." : "Les autres ne le découvriront qu'à l'ouverture."} etape=${2} />
     <main class="contenu j-contenu">
       ${jeu.b4 && jeu.contexte && jeu.contexte.climat && html`<div class="j-quartier"><b>Dans ce quartier</b>
-        <span class="lst">${[jeu.contexte.climat, jeu.contexte.regle].filter(Boolean).map((x) => html`<span class="l"><span class="ic" aria-hidden="true">${x.ic}</span>${x.nom}</span>`)}</span></div>`}
+        <span class="lst">${[jeu.contexte.climat, jeu.contexte.regle].filter(Boolean).map((x) => html`<span class="l"><span class="ic" aria-hidden="true">${x.ic}</span><span>${x.nom}${(x.tags || []).length
+          ? html`<small class="eff">${x.tags.map((t, i) => { const bas = /baisse|moins/.test(t.fleche || ""); return html`${i ? " · " : ""}<i class=${bas ? "neg" : "pos"}>${bas ? "↓" : "↑"} ${NOM_K[t.k] || t.k}</i> ${t.quand}`; })}</small>`
+          : html`<small class="eff">${x.desc}</small>`}</span></span>`)}</span></div>`}
       <div class="j-grille">${jeu.secteurs.map((s) => html`<button type="button" class=${"j-choix" + (choix === s.id ? " sel" : "")} aria-pressed=${choix === s.id} onClick=${() => setChoix(s.id)}>
         <svg width="46" height="38" viewBox="-23 -19 46 38" aria-hidden="true"><rect x="-23" y="-19" width="46" height="38" rx="10" fill=${murDe(s.id)} /><${Glyphe} s=${s.id} /></svg>
         <b>${s.nom}</b>${!jeu.b4 && html`<span>${s.desc}</span><span class="min">${s.min} m² minimum</span>`}${jeu.b4 && s.clientele && html`<span class="j-clientele"><i class="pos">↑ ${s.clientele.plus}</i> <i class="neg">↓ ${s.clientele.moins}</i></span>`}</button>`)}</div>
