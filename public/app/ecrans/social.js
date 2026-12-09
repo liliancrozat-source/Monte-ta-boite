@@ -14,13 +14,23 @@ export function ligueDe(elo) {
   const [nom, min, c, f] = LIGUES[i], suivante = LIGUES[i + 1];
   return { nom, c, f, min, suivante: suivante ? suivante[0] : null, manque: suivante ? suivante[1] - elo : 0, part: suivante ? (elo - min) / (suivante[1] - min) : 1 };
 }
-export const Blason = ({ elo, taille = 26 }) => {
-  const l = ligueDe(elo);
-  return html`<svg width=${taille} height=${taille} viewBox="0 0 34 34" role="img" aria-label=${"Ligue " + l.nom} style="flex-shrink:0">
-    <path d="M17 2 L30 7 V17 C30 25 24 30 17 32 C10 30 4 25 4 17 V7Z" fill=${l.c} stroke="#1E1B2E" stroke-width="2.2" />
-    <path d="M17 8 L24 11 V17 C24 22 21 25 17 26 C13 25 10 22 10 17 V11Z" fill=${l.f} />
-    <path d="M17 12 l1.6 3.3 3.6 .5 -2.6 2.5 .6 3.6 -3.2 -1.7 -3.2 1.7 .6 -3.6 -2.6 -2.5 3.6 -.5z" fill=${l.c} /></svg>`;
-};
+// Chaque ligue est un commerce qui monte en gamme : échoppe, boutique, magasin, grand magasin, tour.
+// Le trait suit --bat-trait (foncé sur fond clair, clair sur les cartes nuit et en thème sombre).
+export function BatLigue({ i, taille = 26, eteint }) {
+  const [nom, , c, f] = LIGUES[i], T = "currentColor", V = "#BFE0F0", sw = 1.8;
+  const store = (x, w, y) => html`<path d=${`M${x} ${y} h${w} l-2 5 h-${w - 4}z`} fill=${c} stroke=${T} stroke-width=${sw} stroke-linejoin="round" />${[0, 1, 2, 3].map((k) => html`<path d=${`M${x + 2 + k * (w - 4) / 4} ${y + .2} v4.6`} stroke=${T} stroke-width=".8" opacity=".6" />`)}`;
+  const vit = (x, y, w, h, sw2 = 1.2) => html`<rect x=${x} y=${y} width=${w} height=${h} fill=${V} stroke=${T} stroke-width=${sw2} />`;
+  const g = [
+    html`<rect x="9" y="20" width="22" height="13" fill=${f} stroke=${T} stroke-width=${sw} />${store(7, 26, 15)}<rect x="17" y="25" width="6" height="8" fill=${c} stroke=${T} stroke-width="1.4" />`,
+    html`<rect x="7" y="14" width="26" height="19" fill=${f} stroke=${T} stroke-width=${sw} />${store(5, 30, 17)}${vit(9, 24, 9, 6, 1.3)}<rect x="22" y="23" width="7" height="10" fill=${c} stroke=${T} stroke-width="1.4" /><rect x="11" y="9" width="18" height="5" rx="1" fill=${c} stroke=${T} stroke-width="1.4" />`,
+    html`<rect x="7" y="6" width="26" height="27" fill=${f} stroke=${T} stroke-width=${sw} />${vit(10, 9, 6, 5)}${vit(17, 9, 6, 5)}${vit(24, 9, 6, 5)}${store(5, 30, 18)}${vit(9, 25, 9, 6, 1.3)}<rect x="22" y="24" width="7" height="9" fill=${c} stroke=${T} stroke-width="1.4" />`,
+    html`<rect x="4" y="5" width="32" height="28" fill=${f} stroke=${T} stroke-width=${sw} /><rect x="4" y="5" width="32" height="5" fill=${c} stroke=${T} stroke-width=${sw} />${[7, 14, 21, 28].map((x) => vit(x, 13, 5, 5, 1.1))}${store(3, 34, 20)}<rect x="16" y="26" width="8" height="7" fill=${c} stroke=${T} stroke-width="1.4" />`,
+    html`<rect x="12" y="7" width="16" height="26" fill=${f} stroke=${T} stroke-width=${sw} />${[11, 16, 21].map((y) => html`${vit(15, y, 4, 3, 1)}${vit(21, y, 4, 3, 1)}`)}<rect x="17" y="27" width="6" height="6" fill=${c} stroke=${T} stroke-width="1.3" /><path d="M16 5 L18 2.5 H22 L24 5 L20 9.5Z" fill=${c} stroke=${T} stroke-width="1.3" stroke-linejoin="round" /><rect x="5" y="22" width="7" height="11" fill=${c} stroke=${T} stroke-width="1.5" /><rect x="28" y="19" width="7" height="14" fill=${c} stroke=${T} stroke-width="1.5" />`,
+  ][i];
+  return html`<svg class="bat-ligue" width=${taille} height=${taille * .9} viewBox="0 0 40 36" role="img" aria-label=${"Ligue " + nom} style=${eteint ? "opacity:.35" : ""}><path d="M1 33.5 H39" stroke=${T} stroke-width="2" stroke-linecap="round" />${g}</svg>`;
+}
+const indexLigue = (elo) => LIGUES.findIndex((x) => x[0] === ligueDe(elo).nom);
+export const Blason = ({ elo, taille = 26 }) => html`<${BatLigue} i=${indexLigue(elo)} taille=${taille} />`;
 export const Pastille = ({ j, taille = 36, sansPhoto }) => j.photoV && !sansPhoto
   ? html`<img class="pastille-j" src=${"/api/photo/" + j.id + "?v=" + j.photoV} alt="" style=${`width:${taille}px;height:${taille}px;object-fit:cover`} />`
   : html`<span class="pastille-j" style=${`width:${taille}px;height:${taille}px;background:${COULEURS[(j.couleur || 0) % COULEURS.length]}`} aria-hidden="true">${(j.pseudo || "?")[0].toUpperCase()}</span>`;
@@ -112,20 +122,26 @@ function FeuilleLigues({ elo, fermer }) {
 
 // ---------- L'onglet Classement ----------
 function CarteMoi({ m, voirLigues }) {
-  const l = ligueDe(m.elo);
-  return html`<div class="carte-moi"><button type="button" class="blason-btn" onClick=${voirLigues} aria-label="Voir les ligues"><${Blason} elo=${m.elo} taille=${58} /><span>Ligues</span></button>
-    <div style="flex:1;min-width:0"><small>LIGUE ${l.nom.toUpperCase()}</small><div class="elo">${m.elo} <span>elo</span></div>
-      <div class="barre-ligue"><i style=${`width:${Math.round(l.part * 100)}%;background:${l.c}`}></i></div>
-      <span class="aide">${l.suivante ? `Il te manque ${l.manque} points pour passer ${l.suivante}` : "Tu es au sommet !"} · <button type="button" class="lien-ligues" onClick=${voirLigues}>voir les ligues</button></span></div>
-    <div class="rangs"><span>Mondial</span><b>${m.rangMondial ? "#" + m.rangMondial : "–"}</b><span>Amis</span><b>${m.rangAmis === 1 ? "1er" : m.rangAmis + "e"}</b></div></div>`;
+  const l = ligueDe(m.elo), idx = indexLigue(m.elo), pos = (idx + l.part) / (LIGUES.length - 1) * 100;
+  return html`<button type="button" class="carte-moi2" onClick=${voirLigues} aria-label="Voir les ligues">
+    <div class="h"><${Blason} elo=${m.elo} taille=${54} /><div style="flex:1;min-width:0"><small>LIGUE ${l.nom.toUpperCase()}</small><div class="elo">${m.elo} <span>elo</span></div></div>
+      <div class="rangs">Mondial <b>${m.rangMondial ? "#" + m.rangMondial : "–"}</b><br />Amis <b>${m.rangAmis === 1 ? "1er" : m.rangAmis + "e"}</b></div></div>
+    <div class="frise-l"><div class="rail"><i style=${`width:${pos}%`}></i></div><span class="toi" style=${`left:calc(20px + (100% - 40px) * ${pos / 100})`}></span>
+      <div class="crans">${LIGUES.map(([n], i) => html`<div class=${i === idx ? "ici" : ""}><${BatLigue} i=${i} taille=${34} eteint=${i > idx} />${n}</div>`)}</div></div>
+    <span class="aide">${l.suivante ? `Encore ${l.manque} points pour la ligue ${l.suivante}` : "Tu es au sommet !"}</span></button>`;
 }
-function Ligne({ rang, j, moi, valeur, sous, delta, sansPhoto, ouvrir }) {
-  const med = { 1: "#E0A526", 2: "#9AA3AE", 3: "#C98B5A" }[rang];
-  return html`<button type="button" class=${"ligne-cl" + (moi ? " moi" : "")} onClick=${() => ouvrir && ouvrir(j)} aria-label=${"Voir " + j.pseudo}>
-    ${med ? html`<span class="medaille" style=${"background:" + med}>${rang}</span>` : html`<span class="rang">${rang}</span>`}
-    <${Pastille} j=${j} sansPhoto=${sansPhoto} /><div style="flex:1;min-width:0"><b>${j.pseudo}${moi ? " (toi)" : ""}</b><span>${sous}</span></div>
-    ${valeur === undefined && html`<${Blason} elo=${j.elo} />`}
-    <div class="val"><b>${valeur !== undefined ? valeur : j.elo}</b>${delta != null && html`<span class=${delta >= 0 ? "pos" : "neg"}>${delta > 0 ? "+" : ""}${delta}</span>`}</div></button>`;
+function Ligne({ rang, j, moi, valeur, sous, delta, sansPhoto, ouvrir, bord }) {
+  const top = typeof rang === "number" && rang <= 3 && !moi ? " top" + rang : "";
+  return html`<button type="button" class=${"ligne-cl" + (moi ? " moi" : "") + top} style=${bord ? "border-left:6px solid " + bord : ""} onClick=${() => ouvrir && ouvrir(j)} aria-label=${"Voir " + j.pseudo}>
+    <span class=${"rang" + (typeof rang === "number" && rang <= 3 ? " fort" : "")}>${rang}</span>
+    <${Pastille} j=${j} sansPhoto=${sansPhoto} /><div style="flex:1;min-width:0"><b>${j.pseudo}${moi ? " (toi)" : ""}</b>${delta != null ? html`<span><span class=${delta >= 0 ? "pos" : "neg"}>${delta > 0 ? "+" : ""}${delta}</span> dernière partie</span>` : sous && html`<span>${sous}</span>`}</div>
+    <div class="val"><b>${valeur !== undefined ? valeur : j.elo}</b></div></button>`;
+}
+// Une liste classée par elo, découpée par ligue avec un intercalaire à chaque changement
+function ParLigue({ liste, rangDe, ligne }) {
+  let prec = null;
+  return liste.map((j, i) => { const l = ligueDe(j.elo), nouv = l.nom !== prec; prec = l.nom;
+    return html`${nouv && html`<div class="inter-ligue" style=${"color:" + l.c}><${Blason} elo=${j.elo} taille=${24} />LIGUE ${l.nom.toUpperCase()}</div>`}${ligne(j, rangDe(i), l.c)}`; });
 }
 export function Classement({ joueur }) {
   const [d, setD] = useState(() => enCache("classement"));
@@ -147,12 +163,11 @@ export function Classement({ joueur }) {
   if (d) {
     if (vue === "mondial") {
       const dedans = d.mondial.some((j) => j.id === moiId);
-      liste = html`${d.mondial.length ? d.mondial.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} sansPhoto=${!amisIds.has(j.id)} sous=${ligueDe(j.elo).nom} ouvrir=${ouvrir} />`) : html`<div class="carte vide">Personne n'a encore joué de partie classée. Lance la première !</div>`}
-        ${!dedans && html`<div class="points-suite" aria-hidden="true">• • •</div><${Ligne} rang=${d.moi.rangMondial || "–"} j=${d.moi} moi=${true} ouvrir=${ouvrir} sous=${d.moi.rangMondial ? ligueDe(d.moi.elo).nom : "Joue une partie classée pour entrer au classement"} />`}`;
+      liste = html`${d.mondial.length ? html`<${ParLigue} liste=${d.mondial} rangDe=${(i) => i + 1} ligne=${(j, r, c) => html`<${Ligne} rang=${r} j=${j} moi=${j.id === moiId} sansPhoto=${!amisIds.has(j.id)} bord=${c} ouvrir=${ouvrir} />`} />` : html`<div class="carte vide">Personne n'a encore joué de partie classée. Lance la première !</div>`}
+        ${!dedans && html`<div class="points-suite" aria-hidden="true">• • •</div><${Ligne} rang=${d.moi.rangMondial || "–"} j=${d.moi} moi=${true} ouvrir=${ouvrir} bord=${ligueDe(d.moi.elo).c} sous=${d.moi.rangMondial ? "Ligue " + ligueDe(d.moi.elo).nom : "Joue une partie classée pour entrer au classement"} />`}`;
     } else if (vue === "amis") {
-      liste = html`${d.amis.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} sous=${ligueDe(j.elo).nom} delta=${j.delta} ouvrir=${ouvrir} />`)}
-        ${d.amis.length === 1 && html`<div class="carte vide">Ajoute des amis pour te comparer à eux.</div>`}
-        <p class="aide-petite" style="text-align:center">Chiffre en couleur : ce que chacun a gagné ou perdu à sa dernière partie classée</p>`;
+      liste = html`<${ParLigue} liste=${d.amis} rangDe=${(i) => i + 1} ligne=${(j, r, c) => html`<${Ligne} rang=${r} j=${j} moi=${j.id === moiId} delta=${j.classees ? j.delta : null} sous=${j.classees ? "" : "Pas encore de partie classée"} bord=${c} ouvrir=${ouvrir} />`} />
+        ${d.amis.length === 1 && html`<div class="carte vide">Ajoute des amis pour te comparer à eux.</div>`}`;
     } else {
       liste = html`${d.campagne.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} ouvrir=${ouvrir} valeur=${j.etoiles + " ★"} sous=${"Chapitre " + (Math.floor((j.niveau - 1) / 10) + 1) + " · niveau " + j.niveau} />`)}
         <p class="aide-petite" style="text-align:center">Classé par niveau atteint, puis par étoiles</p>`;
@@ -160,7 +175,7 @@ export function Classement({ joueur }) {
   }
   return html`<div class="ecran classement2">
     <main class="contenu" style="gap:12px">
-      <div class="cl-haut"><div><small>TON NIVEAU</small><h1>Classement</h1></div>
+      <div class="cl-haut"><h1>Classement</h1>
         <button type="button" class="btn-amis" onClick=${() => setFeuille(true)}>👥 Mes amis${nbAmis ? " · " + nbAmis.n : ""}${nbAmis && nbAmis.d ? html`<span class="pastille-notif">${nbAmis.d}</span>` : ""}</button></div>
       ${d ? html`<${CarteMoi} m=${d.moi} voirLigues=${() => setLigues(true)} />` : html`<${Squelette} n=${4} haut=${56} />`}
       <div class="segments" role="tablist">${[["mondial", "Mondial"], ["amis", "Amis"], ["campagne", "Campagne"]].map(([k, n]) => html`<button type="button" role="tab" aria-selected=${vue === k} onClick=${() => setVue(k)}>${n}</button>`)}</div>
