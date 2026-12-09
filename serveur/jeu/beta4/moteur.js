@@ -92,7 +92,7 @@ function creerPartie(seed, joueurs, opts = {}) {
   const q = creerQuartier(h, joueurs.length);
   const e = { seed, annees: opts.annees || P.ANS, q, an: 0, climat: null, regle: null, evts: [], log: [], joueurs: joueurs.map((j, i) => {
     const tire = Object.keys(PROFILS)[Math.floor(h() * 4)], pr = PROFILS[j.profil] ? j.profil : tire;
-    return { id: i, ref: j.ref, nom: j.nom, strat: j.strat, profil: pr, caisse: j.apport || PROFILS[pr].apport, dettes: [], gamme: null, local: null, surface: 0, staff: 0, prix: 0, salaire: "normal",
+    return { id: i, ref: j.ref, nom: j.nom, strat: j.strat, profil: pr, apport: j.apport || PROFILS[pr].apport, caisse: j.apport || PROFILS[pr].apport, dettes: [], gamme: null, local: null, surface: 0, staff: 0, prix: 0, salaire: "normal",
       rep: 3, niv: { mkt: PROFILS[pr].mkt || 0, salle: 0, carte: PROFILS[pr].carte || 0 }, investi: 0, contrats: [], chef: false, hist: [], coups: 0, demasque: 0, decouvert: 0, emprunte: 0 };
   }) };
   // climat et règle : jamais une zone pleine qui monte encore (sinon tout le monde fonce au même endroit)

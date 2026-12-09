@@ -1629,3 +1629,20 @@ html[data-theme="sombre"] :is(.carte-tuto span span, .feuille-rappel p) { color:
 .recherche-amis:focus{outline:3px solid var(--or);outline-offset:1px}
 .lien-deplier{display:block;margin:10px auto 0;background:none;border:0;color:var(--encre-2);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px}
 .b4-jauge-sous{display:block;margin:-4px 0 8px;font-size:12px;line-height:1.35;color:var(--encre-2);opacity:.85}
+.j-statuts{list-style:none;margin:18px auto 0;padding:0;display:grid;gap:6px;width:min(280px,100%);text-align:left}
+.j-statuts li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:var(--carte,#fff);border:1.5px solid rgba(0,0,0,.08)}
+.j-statuts .n{flex:1;min-width:0;font-weight:700;color:var(--encre);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.j-statuts .s{font-size:13px;font-weight:700;white-space:nowrap}
+.j-statuts .pret .s{color:#1F7A55}
+.j-statuts .attend .s{color:var(--encre-2);font-weight:600}
+.j-statuts .attend .n{color:var(--encre-2)}
+.b4-litiges{display:grid;gap:12px;margin-top:12px}
+.b4-litige .j-statuts{margin:10px 0 0;width:100%}
+.b4-litige-t{font-size:16px}
+.b4-litige-pied{margin:0;text-align:center;font-size:13px;color:var(--encre-2)}
+.b4-etq.dispute{background:#C8553D;color:#fff;border-color:#C8553D}
+.b4-profil{text-align:left;display:grid;gap:6px;max-width:340px}
+.b4-profil small{font-weight:800;letter-spacing:.06em;color:var(--encre-2);font-size:12px}
+.b4-profil p{margin:0}
+.b4-profil .b4-gris{color:var(--encre-2);font-size:14px}
+.b4-profil button{justify-self:start;margin-top:6px}

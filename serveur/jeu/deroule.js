@@ -648,7 +648,7 @@ function vue4(etat, id, v) {
   const d = etat.deroule, M4 = require("./beta4/moteur"), j4 = etat.b4.joueurs[etat.b4.ordre.indexOf(id)];
   v.b4 = true; v.sansEmprunt = !!etat.b4.sansEmprunt;
   const pr = D4.vueProfil(etat, id);
-  v.moi.profil = { nom: pr.nom, force: pr.atout, faiblesse: "" };
+  v.moi.profil = { nom: pr.nom, force: pr.atout, faiblesse: "", ic: pr.ic, apport: pr.apport };
   v.contexte.budget = { montant: pr.apport, nom: "Ton apport" };
   if (!j4.local) v.moi.treso = Math.round(j4.caisse); // avant l'ouverture : l'apport (celui du niveau en campagne)
   { const c = D4.vueClimat(etat); v.contexte.climat = { ic: c.climat.ic, nom: c.climat.nom, desc: c.climat.desc }; v.contexte.regle = { ic: c.regle.ic, nom: c.regle.nom, desc: c.regle.desc }; }

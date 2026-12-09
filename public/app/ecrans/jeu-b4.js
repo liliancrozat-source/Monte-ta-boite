@@ -3,7 +3,7 @@
 // à partir de la demande prévue envoyée par le serveur (rivaux comme l'an dernier) : une indication, pas une promesse.
 import { useState, useEffect } from "preact/hooks";
 import { html } from "../composants.js";
-import { useAgir, euros, couleurJoueur, Chrono, MenuPartie, Attente } from "./jeu.js";
+import { useAgir, euros, couleurJoueur, Chrono, MenuPartie, Attente, Pastille } from "./jeu.js";
 import { jouer } from "../son.js";
 
 const K_NOM = { aises: "Aisés", familles: "Familles", etudiants: "Étudiants", touristes: "Touristes" };
@@ -25,15 +25,19 @@ const Avatar = ({ jeu, id, t = 28 }) => html`<span class=${"b4-av" + (id && id =
 const AvNom = ({ jeu, id, t = 36 }) => html`<span class=${"b4-avnom" + (id && id === jeu.moi.id ? " moi" : "")}><${Avatar} jeu=${jeu} id=${id} t=${t} /><small>${id ? (id === jeu.moi.id ? "Toi" : nomJ(jeu, id)) : "?"}</small></span>`;
 const Etoiles = ({ v }) => html`<span class="b4-etoiles" role="img" aria-label=${"Réputation " + fmt1(v) + " sur 5"}><span>★★★★★</span><span style=${"width:" + Math.max(0, Math.min(100, v / 5 * 100)) + "%"}>★★★★★</span></span>`;
 function Haut({ jeu, titre, etapes, ici, onEtape }) {
-  const [plan, setPlan] = useState(false);
+  const [plan, setPlan] = useState(false), [prof, setProf] = useState(false);
+  const pr = jeu.moi && jeu.moi.profil && jeu.moi.profil.ic ? jeu.moi.profil : null;
   const q = jeu.quartier4 && jeu.quartier4.locaux.some((l) => l.joueur !== undefined) ? jeu.quartier4 : null;
   const ouvrir = () => setPlan(true);
   return html`${plan && q && html`<div class="b4-voile" onClick=${() => setPlan(false)}><div class="b4-plein" onClick=${(e) => e.stopPropagation()}>
       <div class="b4-lig"><b class="b3-t" style="font-size:19px">Le quartier</b><button type="button" class="b3-pil clair" onClick=${() => setPlan(false)}>Fermer</button></div>
       <${Plan4} q=${q} jeu=${jeu} />
       <div class="b4-voisins">${jeu.joueurs.map((j) => html`<span><${Pt} id=${j.id} />${j.id === jeu.moi.id ? "Toi" : j.nom}</span>`)}</div></div></div>`}
+  ${prof && pr && html`<div class="b4-voile" onClick=${() => setProf(false)}><div class="b4-plein b4-profil" onClick=${(e) => e.stopPropagation()}>
+      <small>TON PROFIL</small><b class="b3-t" style="font-size:21px">${pr.ic} ${pr.nom}</b><p>${pr.force}.</p><p class="b4-gris">Apport de départ : ${euros(pr.apport)}</p>
+      <button type="button" class="b3-pil clair" onClick=${() => setProf(false)}>Fermer</button></div></div>`}
   <div class="b3-haut">
-    <div class="b3-pills"><span class="b3-pil">${titre}</span>${!etapes && q && html`<button type="button" class="b3-pil clair" onClick=${ouvrir}>🗺️ Quartier</button>`}</div>
+    <div class="b3-pills"><span class="b3-pil">${titre}</span>${pr && html`<button type="button" class="b3-pil clair" onClick=${() => setProf(true)} aria-label=${"Ton profil : " + pr.nom}>${pr.ic} Profil</button>`}${!etapes && q && html`<button type="button" class="b3-pil clair" onClick=${ouvrir}>🗺️ Quartier</button>`}</div>
     <${Chrono} jeu=${jeu} /><${MenuPartie} jeu=${jeu} />
   </div>
   ${etapes && html`<div class="b3-etapes">${etapes.map((n, i) => onEtape ? html`<button type="button" class=${i + 1 === ici ? "ici" : ""} onClick=${() => onEtape(i + 1)}>${i + 1 + " · " + n}</button>`
@@ -54,7 +58,7 @@ const Puces = ({ options, val, onChoix }) => html`<div class="b4-puces">${option
 // ---------- le plan du quartier : 2 rues, 4 zones, 2 locaux par zone ----------
 const PLACE = { no: { coin: [52, 56], calme: [4, 14] }, ne: { coin: [4, 56], calme: [52, 14] }, so: { coin: [52, 8], calme: [4, 52] }, se: { coin: [4, 8], calme: [52, 52] } };
 const QUAD = { no: [0, 0], ne: [54, 0], so: [0, 54], se: [54, 54] };
-export function Plan4({ q, jeu, choix, onChoisir, peutChoisir, petit, etiquette }) {
+export function Plan4({ q, jeu, choix, onChoisir, peutChoisir, petit, etiquette, sansLegende }) {
   const moi = jeu.moi.id;
   const metro = q.zones.find((z) => z.metro);
   return html`<div class=${"b4-plan" + (petit ? " petit" : "")}>
@@ -72,7 +76,7 @@ export function Plan4({ q, jeu, choix, onChoisir, peutChoisir, petit, etiquette 
     <div class="b4-rue h"><span>GRANDE RUE</span></div><div class="b4-rue v"></div>
     ${metro && html`<span class=${"b4-metro " + metro.pos}>Ⓜ Métro</span>`}
   </div>
-  ${q.zones.some((z) => z.foule) && html`<div class="b4-legende"><span><span class="b4-foule"><i class="on"></i><i></i><i></i></span> peu de monde</span><span><span class="b4-foule"><i class="on"></i><i class="on"></i><i></i></span> du monde</span><span><span class="b4-foule"><i class="on"></i><i class="on"></i><i class="on"></i></span> la foule</span><span><b class="b4-tend up">↗</b> ça va monter</span><span><b class="b4-tend down">↘</b> ça va baisser</span></div>`}`;
+  ${!sansLegende && q.zones.some((z) => z.foule) && html`<div class="b4-legende"><span><span class="b4-foule"><i class="on"></i><i></i><i></i></span> peu de monde</span><span><span class="b4-foule"><i class="on"></i><i class="on"></i><i></i></span> du monde</span><span><span class="b4-foule"><i class="on"></i><i class="on"></i><i class="on"></i></span> la foule</span><span><b class="b4-tend up">↗</b> ça va monter</span><span><b class="b4-tend down">↘</b> ça va baisser</span></div>`}`;
 }
 const preparerQ = (q) => q;
 
@@ -128,8 +132,16 @@ export function EcranOffre4({ code, jeu }) {
   const o = jeu.ouverture4, c = o.conflit;
   const [montant, setMontant] = useState(c ? c.mienne ?? c.base : 0);
   const [agir, occupe] = useAgir(code);
-  if (!c) return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">Un local est disputé</b><p>${o.enDispute > 1 ? "Des joueurs ont" : "Deux joueurs ont"} choisi le même local et font leur offre. Ça ne prend que quelques secondes.</p></div></div><${Attente} jeu=${jeu} /></div>`;
-  if (c.mienne !== null) return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">Offre envoyée : ${euros(c.mienne)}</b><p>Résultat dans quelques secondes. Si quelqu'un offre plus, tu choisiras un autre local.</p></div></div><${Attente} jeu=${jeu} /></div>`;
+  const disp = (l) => (o.litiges || []).find((x) => x.local === l.id);
+  const litiges = (o.litiges || []).length ? html`<div class="b4-litiges">
+    ${o.quartier && html`<${Plan4} q=${o.quartier} jeu=${jeu} petit=${true} sansLegende=${true} etiquette=${(l) => (disp(l) ? { txt: "🔥 disputé", cls: "dispute" } : o.mien && o.mien.local === l.id ? { txt: "ton local", cls: "ici" } : null)} />`}
+    ${o.litiges.map((x) => html`<div class="b3-carte b4-litige">
+      <b class="b4-litige-t">🔥 ${x.type === "coin" ? "Le carrefour" : "La rue calme"} des ${K_NOM[x.k].toLowerCase()}</b>
+      <ul class="j-statuts">${x.ids.map((id) => { const j = jeu.joueurs.find((y) => y.id === id) || { id, nom: "?" }, ok = x.envoye.includes(id);
+        return html`<li class=${ok ? "pret" : "attend"}><${Pastille} j=${j} petit eteint=${!ok} /><span class="n">${id === jeu.moi.id ? "Toi" : j.nom}</span><span class="s">${ok ? "✓ Offre faite" : "Réfléchit…"}</span></li>`; })}</ul></div>`)}
+      <p class="b4-litige-pied">Les montants restent secrets. Le plus offrant prend le local.</p></div>` : html`<${Attente} jeu=${jeu} />`;
+  if (!c) return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">${o.enDispute > 1 ? o.enDispute + " locaux sont disputés" : "Un local est disputé"}</b><p>Ton local est à toi. On attend que ces joueurs fassent leur offre : ça ne prend que quelques secondes.</p></div>${litiges}</div></div>`;
+  if (c.mienne !== null) return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">Offre envoyée : ${euros(c.mienne)}</b><p>Résultat dans quelques secondes. Si quelqu'un offre plus, tu choisiras un autre local.</p></div>${litiges}</div></div>`;
   const reste = c.reste - montant;
   return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" />
     <div class="b3-corps">
@@ -252,13 +264,17 @@ export function EcranAnnee4({ code, jeu }) {
   const aOuverture = !!(a.imprevu || (a.handicap && (a.handicap.baton || a.handicap.aide)) || nouveaux.length);
   const [ouverture, setOuverture] = useState(() => { if (!aOuverture || jeu.mesDecisions) return false; try { return !sessionStorage.getItem(cleOuv); } catch (e) { return true; } });
   useEffect(() => { window.scrollTo(0, 0); }, [a.an, etape, vue, ouverture]);
+  // brouillon gardé dans le navigateur : si l'écran se recharge (veille, reconnexion), on retrouve ses choix
+  const cleBrouillon = "mtb-brouillon-" + code + "-" + a.an;
   const init = () => {
     const m = jeu.mesDecisions;
     if (m) return { ...m, affaires: m.affaires || {}, amelio: m.amelio || [] };
+    try { const b = JSON.parse(sessionStorage.getItem(cleBrouillon) || "null"); if (b && typeof b === "object") return b; } catch (e) { /* rien */ }
     const staff = a.staff || Math.max(1, Math.round(demandeA(a.prev, a.prix) / a.prod));
     return { staff, prix: a.prix, salaire: a.salaire, amelio: [], agrandir: 0, emprunt: 0, renov: false, ouvrir2: null, affaires: {}, coup: null };
   };
   const [d, setD] = useState(init);
+  useEffect(() => { if (jeu.mesDecisions) return; try { sessionStorage.setItem(cleBrouillon, JSON.stringify(d)); } catch (e) { /* rien */ } }, [d]);
   const [agir, occupe] = useAgir(code);
   const titre = "Année " + a.an + " sur " + a.annees;
   if (jeu.mesDecisions && jeu.mesDecisions.valide) return html`<div class="b3"><${Haut} jeu=${jeu} titre=${titre} /><div class="b3-corps"><div class="b3-carte"><b class="b3-t">Année validée</b><p>On attend les autres, puis on découvre ce qui s'est passé.</p></div></div><${Attente} jeu=${jeu} /></div>`;

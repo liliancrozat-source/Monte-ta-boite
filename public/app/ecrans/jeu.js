@@ -84,8 +84,11 @@ export const Scene = ({ jeu, pilules, chrono = true, nuit, children, apres }) =>
 export const VILLES = { paris: "Paris", marseille: "Marseille", nice: "Nice", lyon: "Lyon", lille: "Lille" };
 export const nomLieu = (l) => l.nom.includes(",") ? l.nom.replace(", ", " · ") : l.nom + " · " + (VILLES[l.ville] || "");
 export function Attente({ jeu, texte = "En attente des autres joueurs" }) {
+  const moi = jeu.moi && jeu.moi.id;
   return html`<div class="j-attente"><div><div class="points">${texte}</div>
-    <div class="j-joueurs">${jeu.joueurs.map((j) => html`<${Pastille} j=${j} eteint=${!j.pret} />`)}</div></div></div>`;
+    <ul class="j-statuts">${jeu.joueurs.map((j) => html`<li class=${j.pret ? "pret" : "attend"}>
+      <${Pastille} j=${j} petit eteint=${!j.pret} /><span class="n">${j.id === moi ? "Toi" : j.nom}</span>
+      <span class="s">${j.pret ? "✓ Prêt" : "En attente…"}</span></li>`)}</ul></div></div>`;
 }
 // Envoie une action et affiche le refus éventuel.
 export function useAgir(code) {

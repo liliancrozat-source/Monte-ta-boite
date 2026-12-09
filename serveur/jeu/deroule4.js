@@ -13,10 +13,10 @@ const STRATEGIE = { facile: "normal", normal: "bon", difficile: "expert" };
 const K = { A: "aises", E: "etudiants", F: "familles", T: "touristes" };
 const POS = ["no", "ne", "so", "se"];
 const PROFILS = {
-  heritier: { nom: "L'héritier", atout: "Plus d'apport au départ" },
-  debrouillard: { nom: "Le débrouillard", atout: "Travaux 20 % moins chers" },
-  cuisinier: { nom: "L'ancien cuisinier", atout: "Commence avec la carte au niveau 1" },
-  commercial: { nom: "Le commercial", atout: "Commence avec le marketing au niveau 1" },
+  heritier: { nom: "L'héritier", ic: "💰", atout: "Un gros apport de départ, sans autre bonus" },
+  debrouillard: { nom: "Le débrouillard", ic: "🔧", atout: "Tes travaux coûtent 20 % moins cher : ouverture, agrandissement et 2e boutique" },
+  cuisinier: { nom: "L'ancien cuisinier", ic: "📋", atout: "Ta carte démarre au niveau 1 : chaque client dépense 5 % de plus, et +4 % de clients" },
+  commercial: { nom: "Le commercial", ic: "📣", atout: "Ton marketing démarre au niveau 1 : +8 % de clients qui veulent venir" },
 };
 const AFF = {
   promoteur: { titre: "Le promoteur agrandit l'immeuble", ic: "🏗️" },
@@ -300,7 +300,7 @@ function vueClimat(etat) {
   const carte = (x) => ({ ic: x.ic, nom: x.nom, desc: x.desc, tags: x.tags.map(([k, t, quand]) => ({ k: K[k], fleche: TAG[t], quand })) });
   return { climat: carte(c), regle: carte(r) };
 }
-function vueProfil(etat, id) { const j = jb(etat, id); return { id: j.profil, ...PROFILS[j.profil], apport: M4.PROFILS[j.profil].apport, travauxM2: travauxM2(j) }; }
+function vueProfil(etat, id) { const j = jb(etat, id); return { id: j.profil, ...PROFILS[j.profil], apport: j.apport || M4.PROFILS[j.profil].apport, travauxM2: travauxM2(j) }; }
 const gammesVue = () => Object.fromEntries(Object.entries(P.GAMMES).map(([g, G]) => [g, { bande: G.bande, ref: G.ref, prod: G.prod, m2: G.m2, vise: Object.entries(G.aff).sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => K[x[0]]) }]));
 function vueOuverture(etat, id) {
   const e = etat.b4, d = etat.deroule, j = jb(etat, id);
@@ -310,7 +310,10 @@ function vueOuverture(etat, id) {
     conflit = { local: c.local, k: K[l.k], type: l.type, metro: l.metro, base: BASE_PDP(l), max: offreMax(etat, id), reste: Math.round(resteApres(j, l, v.surface, v.emprunt)), autres: c.ids.filter((x) => x !== id), mienne: (d.offres || {})[id] ?? null }; }
   return { climat: vueClimat(etat), profil: vueProfil(etat, id), caisse: Math.round(j.caisse), quartier: vueQuartier(etat, id), gammes: gammesVue(), gammeImposee: e.gammeImposee || null, sansEmprunt: !!e.sansEmprunt,
     mien: d.phase === "repli4" ? (d.replis || {})[id] || null : (d.choix || {})[id] || null, repli: d.phase === "repli4", perdant: (d.perdants || []).includes(id),
-    voeu: d.voeux ? d.voeux[id] : null, disputes: d.disputes || [], conflit, enDispute: d.phase === "offre4" ? (d.conflits || []).length : 0 };
+    voeu: d.voeux ? d.voeux[id] : null, disputes: d.disputes || [], conflit, enDispute: d.phase === "offre4" ? (d.conflits || []).length : 0,
+    // pour ceux qui attendent : quels locaux sont disputés, entre qui, et qui a déjà fait son offre (les montants restent secrets)
+    litiges: d.phase === "offre4" ? (d.conflits || []).map((k) => { const l = e.q.locaux.find((y) => y.id === k.local);
+      return { local: k.local, k: K[l.k], type: l.type, ids: k.ids, envoye: k.ids.filter((x) => (d.offres || {})[x] != null) }; }) : [] };
 }
 function vueAnnee(etat, id) {
   const e = etat.b4, j = jb(etat, id), G = P.GAMMES[j.gamme], ev = e.evts[e.an];
