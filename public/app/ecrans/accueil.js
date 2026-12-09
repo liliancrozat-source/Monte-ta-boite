@@ -2,7 +2,7 @@
 import { useState, useEffect } from "preact/hooks";
 import { html, Squelette, Avatar, Barre, toast } from "../composants.js";
 import { api, enCache, mettreEnCache } from "../api.js";
-import { RueAccueil } from "./vitrine.js";
+import { RueJouer, Glyphe, murDe } from "./vitrine.js";
 import { surEvenement } from "../temps-reel.js";
 import { jouer } from "../son.js";
 
@@ -25,18 +25,15 @@ function CarteEnCours({ p }) {
   const titre = r && r.vitrine && r.vitrine.enseigne ? r.vitrine.enseigne : "Partie " + p.code;
   const ou = r ? (r.phase === "annee" || r.phase === "bilan" ? `année ${r.annee} sur ${r.duree}` : r.phase === "fin" ? "partie terminée" : "lancement") : "";
   const sous = r ? "Avec " + liste(r.autres) + (r.rang ? " · tu es " + rang(r.rang) : "") : "";
-  if (r && r.pause) return html`<a class="a-toi" href=${"#/partie/" + p.code}>
-    <div style="flex:1;min-width:0"><small>EN PAUSE${r.campagne ? " · CAMPAGNE, NIVEAU " + r.campagne : ""}</small><b>${titre} · ${ou}</b><span>Reprends là où tu en étais</span></div>
-    <span class="go">Reprendre</span></a>`;
-  if (r && r.aJouer) return html`<a class="a-toi" href=${"#/partie/" + p.code}>
-    <div style="flex:1;min-width:0"><small>À TOI DE JOUER${r.fin ? html` · <${Reste} fin=${r.fin} />` : ""}</small><b>${titre} · ${ou}</b><span>${sous}</span></div>
-    <span class="go">Reprendre</span></a>`;
-  return html`<a class="ligne-partie2" href=${"#/partie/" + p.code}>
-    <div style="flex:1;min-width:0"><b>${titre}${ou ? " · " + ou : ""}</b><span>${r ? "Les autres jouent · " + sous.toLowerCase() : "En cours"}</span></div><span class="go">Ouvrir</span></a>`;
+  const sect = r && r.vitrine && r.vitrine.secteur;
+  const vit = html`<span class="pt-vit" style=${"background:" + (sect ? murDe(sect) : "#E8C9A0")}><svg width="34" height="34" viewBox="-17 -17 34 34" aria-hidden="true"><${Glyphe} s=${sect} e=${.95} /></svg></span>`;
+  const toi = r && (r.aJouer || r.pause);
+  return html`<a class=${"pt" + (toi ? " toi" : "")} href=${"#/partie/" + p.code}>${vit}
+    <span class="pt-t">${toi && html`<small>${r.pause ? "EN PAUSE" + (r.campagne ? " · NIVEAU " + r.campagne : "") : html`À TOI DE JOUER${r.fin ? html` · <${Reste} fin=${r.fin} />` : ""}`}</small>`}
+      <b>${titre}${ou ? " · " + ou : ""}</b><span>${toi ? (r.pause ? "Reprends là où tu en étais" : sous) : r ? "Les autres jouent · " + sous.replace(/^Avec .*? · /, "") : "En cours"}</span></span>
+    <span class="go">${toi ? (r.pause ? "Reprendre" : "Jouer") : "Ouvrir"}</span></a>`;
 }
 
-const ILL_LIGNE = html`<svg width="90" height="60" viewBox="0 0 120 80" aria-hidden="true" class="ill"><g stroke="#1E1B2E" stroke-width="2.5"><circle cx="30" cy="30" r="13" fill="#FFCDB2" /><circle cx="60" cy="24" r="15" fill="#F4C7A1" /><circle cx="90" cy="30" r="13" fill="#E8B48F" /><path d="M14 70 q16 -26 32 0z" fill="#2A9D8F" /><path d="M40 72 q20 -32 40 0z" fill="#F2B134" /><path d="M74 70 q16 -26 32 0z" fill="#FFF8EE" /></g></svg>`;
-const ILL_SOLO = html`<svg width="80" height="61" viewBox="0 0 110 84" aria-hidden="true" class="ill"><g stroke="#1E1B2E" stroke-width="2.5"><circle cx="38" cy="30" r="14" fill="#FFCDB2" /><path d="M20 74 q18 -30 36 0z" fill="#C8553D" /><rect x="64" y="18" width="30" height="26" rx="7" fill="#CFC8D8" /><circle cx="74" cy="31" r="3" fill="#1E1B2E" /><circle cx="85" cy="31" r="3" fill="#1E1B2E" /><path d="M79 18 v-7" /><circle cx="79" cy="9" r="3" fill="#F2B134" /><path d="M62 74 q17 -28 34 0z" fill="#CFC8D8" /></g></svg>`;
 
 // Rejoindre avec un code : 4 cases
 function SaisieCode({ grand }) {
@@ -49,7 +46,7 @@ function SaisieCode({ grand }) {
     catch (err) { toast(err.message); setEnvoi(false); }
   }
   return html`<form class=${"saisie-code" + (grand ? " grand" : "")} onSubmit=${valider} novalidate>
-    ${!grand && html`<b>Rejoindre avec un code</b>`}
+    ${!grand && html`<b>Un code d'ami ?</b>`}
     <label class="cases"><span class="sr">Code de la partie</span>
       <input inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="4" value=${code}
         onInput=${(e) => setCode(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))} aria-label="Code de la partie" />
@@ -116,7 +113,14 @@ export function Accueil({ joueur }) {
   // le niveau 1 de la campagne sert de tuto : on y pousse les nouveaux, sans les obliger
   const [tutoFait, setTutoFait] = useState(() => { const c = enCache("tutoFait"); return c === null || c === undefined ? true : c; });
   const [rappel, setRappel] = useState(null);
-  useEffect(() => { api("/campagne").then((r) => setTutoFait(mettreEnCache("tutoFait", !!(r.progres && r.progres[1] && r.progres[1].etoiles > 0) || !!(r.enCours && r.enCours.campagne === 1)))).catch(() => {}); }, []);
+  const [camp, setCamp] = useState(() => enCache("campagneSuivant"));
+  useEffect(() => { api("/campagne").then((r) => {
+    setTutoFait(mettreEnCache("tutoFait", !!(r.progres && r.progres[1] && r.progres[1].etoiles > 0) || !!(r.enCours && r.enCours.campagne === 1)));
+    // la carte « Ta campagne » : le premier niveau pas encore réussi, et les étoiles gagnées
+    const pr = r.progres || {}, et = Object.values(pr).reduce((a, x) => a + (x.etoiles || 0), 0);
+    const suiv = r.niveaux.find((n) => !(pr[n.n] && pr[n.n].etoiles > 0)) || r.niveaux.at(-1);
+    setCamp(mettreEnCache("campagneSuivant", { n: suiv.n, titre: suiv.titre, etoiles: et, total: r.niveaux.length * 3 }));
+  }).catch(() => {}); }, []);
   const lancerTuto = async () => { try { const r = await api("/campagne/1/jouer", {}); location.hash = "#/partie/" + r.code; } catch (e) { toast(e.message || "Impossible de lancer le tuto"); } };
   const ouvrir = (f) => (tutoFait ? setFeuille(f) : setRappel(f));
   useEffect(() => {
@@ -132,33 +136,25 @@ export function Accueil({ joueur }) {
   // l'accueil ne montre que les parties lancées (en ligne ou solo) ; les salles d'attente restent dans « toutes tes parties »
   const actives = (parties || []).filter((p) => p.etat === "en_cours");
   const enCours = actives.filter((p) => p.etat === "en_cours").sort((a, b) => ((b.resume && b.resume.aJouer) ? 1 : 0) - ((a.resume && a.resume.aJouer) ? 1 : 0));
-  // la vitrine en haut : ta partie en cours la plus récente, sinon ta dernière partie terminée
-  const avecVitrine = (parties || []).find((p) => p.resume && p.resume.vitrine && p.resume.vitrine.enseigne);
-  const vitrine = avecVitrine ? avecVitrine.resume.vitrine : null;
-  const vide = false; // toujours la même disposition ; sans partie en cours, un cadre en pointillés
-  const cartes = (grand) => html`<div class=${"modes" + (grand ? " grand" : "")}>
-    <button type="button" class="mode" style="background:#C8553D" onClick=${() => ouvrir("ligne")}>${ILL_LIGNE}<b>${grand ? "Jouer en ligne" : "En ligne"}</b><span>${grand ? "Crée une partie privée ou classée, ou rejoins tes potes" : "Avec tes potes, privée ou classée"}</span></button>
-    <button type="button" class="mode" style="background:#2A9D8F" onClick=${() => ouvrir("solo")}>${ILL_SOLO}<b>${grand ? "Jouer en solo" : "Solo"}</b><span>${grand ? "Une partie contre des bots, à ton rythme" : "Contre des bots, 3 niveaux"}</span></button></div>`;
+  const cartes = () => html`<div class="modes">
+    <button type="button" class="mode" style="background:#C8553D" onClick=${() => ouvrir("ligne")}><span class="fl" aria-hidden="true">›</span><b>En ligne</b><span>Avec tes potes</span><span class="tags"><em>Privée</em><em>Classée</em></span></button>
+    <button type="button" class="mode" style="background:#2A9D8F" onClick=${() => ouvrir("solo")}><span class="fl" aria-hidden="true">›</span><b>Solo</b><span>Contre des bots</span><span class="tags"><em>3 niveaux</em></span></button></div>`;
 
-  return html`<div class="ecran accueil2">
-    ${vide ? html`<div class="scene hero-nuit"><${RueAccueil} vitrine=${vitrine} nuit=${true} hauteur=${350} />
-        <div class="hero-titre"><small>Salut ${joueur.pseudo}</small><h1>Monte ta boîte</h1><span>Ouvre ton commerce et fais mieux que tes potes.</span></div>
-        <a class="hero-avatar" href="#/profil" aria-label="Mon profil"><${Avatar} joueur=${joueur} taille=${42} /></a></div>
-      <main class="panneau">${cartes(true)}
-        <div class="liens-bas"><button type="button" class="passer" onClick=${() => setFeuille("ligne")}>Un code d'un ami ? <b>Rejoindre</b></button><a class="passer" href="#/regles">Comment on joue ?</a></div></main>`
-    : html`<div class="scene"><${RueAccueil} vitrine=${vitrine} hauteur=${220} />
-        <div class="logo-carte"><small>Salut ${joueur.pseudo}</small><b>Monte ta boîte</b></div>
-        <a class="hero-avatar" href="#/profil" aria-label="Mon profil"><${Avatar} joueur=${joueur} taille=${42} /></a></div>
-      <main class="panneau">
-        ${invitations.map((inv) => html`<${Invitation} inv=${inv} retirer=${(c) => setInvitations(invitations.filter((x) => x.code !== c))} />`)}
-        <div class="etiq">TES PARTIES</div>
-        ${!parties ? html`<${Squelette} n=${2} haut=${86} />` : html`${enCours.length ? enCours.slice(0, 2).map((p) => html`<${CarteEnCours} p=${p} />`) : html`<div class="carte vide">Aucune partie en cours pour l'instant.</div>`}
-          ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`}
-        ${!tutoFait && html`<button type="button" class="carte-tuto" onClick=${lancerTuto}><span class="ct-ic">🎓</span><span><small>NOUVEAU ? COMMENCE ICI</small><b>Le tuto : niveau 1 de la campagne</b><span>Environ 10 minutes pour comprendre les règles en jouant.</span></span><b class="ct-go">›</b></button>`}
-        <div class="etiq" style="margin-top:4px">NOUVELLE PARTIE</div>
-        ${cartes(false)}
-        <${SaisieCode} />
-      </main>`}
+  return html`<div class="ecran accueil2 jouer2">
+    <div class="scene"><${RueJouer} />
+      <a class="hero-avatar" href="#/profil" aria-label="Mon profil"><${Avatar} joueur=${joueur} taille=${40} /></a></div>
+    <main class="panneau">
+      ${invitations.map((inv) => html`<${Invitation} inv=${inv} retirer=${(c) => setInvitations(invitations.filter((x) => x.code !== c))} />`)}
+      ${!parties ? html`<${Squelette} n=${2} haut=${70} />`
+        : enCours.length ? html`<h2 class="j2-t">Tes parties</h2>${enCours.slice(0, 2).map((p) => html`<${CarteEnCours} p=${p} />`)}
+          ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`
+        : tutoFait && camp ? html`<h2 class="j2-t">Ta campagne</h2>
+          <a class="pt camp" href=${"#/campagne/" + camp.n}><span class="pt-num">${camp.n}</span><span class="pt-t"><b>Niveau ${camp.n} · ${camp.titre}</b><span>Ton prochain niveau · <i class="et">★</i> ${camp.etoiles} sur ${camp.total}</span></span><span class="chev" aria-hidden="true">›</span></a>` : null}
+      ${!tutoFait && html`<button type="button" class="pt pt-tuto" onClick=${lancerTuto}><span class="pt-num">1</span><span class="pt-t"><b>Nouveau ? Fais le tuto</b><span>10 minutes pour apprendre en jouant</span></span><span class="chev" aria-hidden="true">›</span></button>`}
+      <h2 class="j2-t">Nouvelle partie</h2>
+      ${cartes()}
+      <${SaisieCode} />
+    </main>
     ${rappel && html`<div class="voile-rappel" onClick=${() => setRappel(null)}><div class="feuille-rappel" role="dialog" aria-label="Le tuto" onClick=${(e) => e.stopPropagation()}>
       <span class="ct-ic">🎓</span><b>Tu n'as pas encore fait le tuto</b><p>Le niveau 1 de la campagne explique les règles en jouant, en 10 minutes environ. Tu comprendras mieux tes parties ensuite.</p>
       <button type="button" class="b-ok" onClick=${lancerTuto}>Faire le tuto</button><button type="button" class="b-non" onClick=${() => { const f = rappel; setRappel(null); setFeuille(f); }}>Jouer quand même</button></div></div>`}

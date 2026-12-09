@@ -1670,3 +1670,37 @@ html[data-theme="sombre"] :is(.carte-tuto span span, .feuille-rappel p) { color:
 .b4-com i+i{margin-left:8px}
 .b4-legende-note{flex-basis:100%;text-align:center;font-size:12px;color:var(--encre-2);margin-top:2px}
 .b3-sec > span { white-space: nowrap; flex-shrink: 0; }
+
+/* ---- onglet Jouer (refonte) ---- */
+.jouer2 .scene { background: #A9D6EC; padding-top: var(--haut); }
+html[data-theme="sombre"] .jouer2 .scene { background: #252147; }
+.jouer2 .scene > svg.rue-jouer { display: block; width: 100%; height: auto; }
+.jouer2 .hero-avatar { top: calc(10px + var(--haut)); }
+.jouer2 .panneau { display: flex; flex-direction: column; gap: 10px; }
+.j2-t { font-family: var(--titre); font-weight: 800; font-size: 20px; letter-spacing: -.01em; margin: 8px 0 0; color: var(--encre); }
+.jouer2 .pt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; border-radius: 16px; padding: 12px 14px; background: var(--carte); color: var(--encre); border: 2px solid var(--trait); text-decoration: none; cursor: pointer; }
+.jouer2 .pt.toi { background: var(--nuit); color: var(--sur-nuit); border-color: var(--nuit); }
+.jouer2 .pt-vit { width: 42px; height: 42px; border-radius: 12px; border: 2.5px solid var(--nuit); display: grid; place-items: center; flex: none; }
+.jouer2 .pt-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.jouer2 .pt-t small { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--or); }
+.jouer2 .pt-t b { font-size: 15px; line-height: 1.25; }
+.jouer2 .pt-t > span { font-size: 13px; color: var(--encre-2); }
+.jouer2 .pt.toi .pt-t > span { color: var(--sur-nuit-2); }
+.jouer2 .pt .go { flex: none; font-size: 13px; font-weight: 800; padding: 8px 12px; border-radius: 99px; background: var(--trait-2); color: var(--encre); }
+.jouer2 .pt.toi .go { background: var(--brique); color: #fff; }
+.jouer2 .pt-num { width: 40px; height: 40px; border-radius: 50%; border: 2.5px solid var(--nuit); display: grid; place-items: center; flex: none; font-family: var(--titre); font-weight: 800; font-size: 18px; background: var(--sarcelle); color: #fff; }
+.jouer2 .pt.pt-tuto { background: #FFF1D2; border-color: #F2D28A; color: #1E1B2E; }
+.jouer2 .pt.pt-tuto .pt-num { background: var(--or); color: var(--nuit); }
+.jouer2 .pt.pt-tuto .pt-t > span { color: #6E6758; }
+.jouer2 .pt .chev { margin-left: auto; font-size: 24px; font-weight: 800; }
+.jouer2 .pt .et { font-style: normal; color: var(--or); }
+.jouer2 .modes { gap: 12px; }
+.jouer2 .mode { min-height: 150px; justify-content: flex-end; padding: 16px 14px 14px; border-width: 2.5px; box-shadow: 4px 4px 0 var(--nuit); }
+.jouer2 .mode b { font-family: var(--titre); font-weight: 800; font-size: 25px; letter-spacing: -.02em; }
+.jouer2 .mode > span:not(.fl):not(.tags) { font-size: 13px; opacity: .92; }
+.jouer2 .mode .fl { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.22); display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+.jouer2 .mode .tags { display: flex; gap: 6px; margin-top: 8px; }
+.jouer2 .mode .tags em { font-style: normal; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.2); border-radius: 99px; padding: 3px 8px; }
+.jouer2 .saisie-code { border: 0; background: var(--carte); margin-top: 6px; }
+html[data-theme="sombre"] .jouer2 .pt.pt-tuto { background: #2A2640; border-color: #4A4466; color: var(--encre); }
+html[data-theme="sombre"] .jouer2 .pt.pt-tuto .pt-t > span { color: var(--encre-2); }

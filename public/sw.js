@@ -1,6 +1,6 @@
 // Service worker : permet l'installation et un démarrage rapide.
 // Stratégie « réseau d'abord » : on prend toujours la dernière version, la copie locale ne sert que hors connexion.
-const CACHE = "mtb-v103";
+const CACHE = "mtb-v104";
 const COQUILLE = ["/", "/index.html", "/app/style.css", "/manifest.webmanifest", "/icones/icone-192.png"];
 
 self.addEventListener("install", (e) => {

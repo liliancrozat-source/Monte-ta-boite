@@ -249,3 +249,46 @@ export function RueAccueil({ vitrine, nuit, hauteur = 190 }) {
     <rect x="0" y=${s} width="390" height="24" fill=${sol} />
   </svg>`;
 }
+
+// La rue de l'onglet Jouer : trois façades, l'enseigne du jeu sur l'immeuble du milieu et un local à louer.
+// Le jour en mode clair, le soir (guirlande, vitrines allumées) en mode sombre.
+export function RueJouer() {
+  const [nuit, setNuit] = useState(() => document.documentElement.dataset.theme === "sombre");
+  useEffect(() => { const f = () => setNuit(document.documentElement.dataset.theme === "sombre"); addEventListener("theme", f); return () => removeEventListener("theme", f); }, []);
+  const c = nuit
+    ? { h: "#252147", m: "#5B4677", b: "#D98A73", toits: "#3A3160", g: "#4C6B5A", c: "#6B4E57", d: "#5A4A6E", fen: "#FFD27A", fen2: "#2E2A45", vit: "#FFD27A", loc: "#FFE3A0", sol: "#3A3550", bord: "#2E2A45" }
+    : { h: "#A9D6EC", m: "#C9E6F2", b: "#E4F3F8", toits: "#CFE6EE", g: "#9EB89A", c: "#F3D9B1", d: "#D9A6B8", fen: "#7AA6BF", fen2: "#7AA6BF", vit: "#FFE7B8", loc: "#E9E1D3", sol: "#E3D6C3", bord: "#CDBEA8" };
+  const store = (x, id) => html`<path d=${`M${x} 168 h110 v12` + " q-6.9 8 -13.8 0".repeat(8) + "z"} fill=${"url(#" + id + ")"} stroke=${ENCRE} stroke-width="2" />`;
+  const raye = (id, col) => html`<pattern id=${id} width="16" height="20" patternUnits="userSpaceOnUse"><rect width="8" height="20" fill=${col} /><rect x="8" width="8" height="20" fill=${CREME} /></pattern>`;
+  const fen = (x, y, w, h, allumee) => html`<rect x=${x} y=${y} width=${w} height=${h} rx="2" fill=${allumee ? c.fen : c.fen2} stroke=${ENCRE} stroke-width="2" />`;
+  return html`<svg class="rue-jouer" viewBox="0 40 390 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs><linearGradient id="rj-ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color=${c.h} /><stop offset=".6" stop-color=${c.m} /><stop offset="1" stop-color=${c.b} /></linearGradient>
+      ${raye("rj-a", SARCELLE)}${raye("rj-b", BRIQUE)}
+      <filter id="rj-lueur" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="4" result="f" /><feMerge><feMergeNode in="f" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
+    <rect y="40" width="390" height="210" fill="url(#rj-ciel)" />
+    ${nuit ? html`<g fill=${CREME}><circle cx="40" cy="52" r="1.4" /><circle cx="150" cy="48" r="1" /><circle cx="230" cy="58" r="1.3" /><circle cx="300" cy="46" r="1" /><circle cx="365" cy="60" r="1.4" /></g>
+        <circle cx="96" cy="64" r="14" fill="#F4EBD0" /><circle cx="90" cy="59" r="13" fill="#2E2752" />`
+      : html`<circle cx="100" cy="62" r="30" fill="#FFE9A8" opacity=".5" /><circle cx="100" cy="62" r="20" fill=${JAUNE} />
+        <g fill="#fff" opacity=".9"><ellipse cx="300" cy="58" rx="26" ry="9" /><ellipse cx="318" cy="52" rx="16" ry="9" /></g>`}
+    <path d="M0 120 h30 v-14 h20 v14 h40 v-22 h14 v22 h60 v-10 h30 v10 h60 v-18 h18 v18 h118 v20 H0z" fill=${c.toits} />
+    <rect y="98" width="118" height="132" fill=${c.g} />${fen(16, 112, 22, 28, nuit)}${fen(62, 112, 22, 28, false)}
+    <rect x="8" y="150" width="104" height="16" rx="3" fill=${ENCRE} /><text x="60" y="162" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="10" fill=${CREME}>LA FOURCHETTE</text>
+    ${store(4, "rj-a")}<rect x="14" y="190" width="58" height="40" fill=${c.vit} stroke=${ENCRE} stroke-width="2.5" /><rect x="80" y="186" width="26" height="44" fill=${ENCRE} />
+    <rect x="124" y="70" width="146" height="160" fill=${c.c} />${fen(140, 84, 24, 30, nuit)}${fen(185, 84, 24, 30, false)}${fen(230, 84, 24, 30, nuit)}
+    <path d="M136 116 h36 M181 116 h36 M226 116 h36" stroke=${ENCRE} stroke-width="2" />
+    <g filter=${nuit ? "url(#rj-lueur)" : null}><rect x="134" y="132" width="126" height="30" rx="6" fill=${ENCRE} stroke=${JAUNE} stroke-width="2.5" />
+      <text x="197" y="153" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="17" fill=${nuit ? "#FFD27A" : CREME}>Monte ta boîte</text></g>
+    <rect x="138" y="176" width="88" height="54" fill=${c.loc} stroke=${ENCRE} stroke-width="2.5" /><rect x="150" y="188" width="64" height="22" rx="3" fill="#fff" stroke=${BRIQUE} stroke-width="2" />
+    <text x="182" y="203" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="10" fill=${BRIQUE}>À LOUER</text>
+    <rect x="234" y="172" width="28" height="58" fill=${ENCRE} /><circle cx="256" cy="202" r="2" fill=${JAUNE} />
+    <rect x="276" y="104" width="114" height="126" fill=${c.d} />${fen(292, 116, 22, 26, false)}${fen(340, 116, 22, 26, nuit)}
+    <rect x="284" y="150" width="100" height="16" rx="3" fill=${ENCRE} /><text x="334" y="162" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="10" fill=${CREME}>FIL ROUGE</text>
+    ${store(280, "rj-b")}<rect x="290" y="190" width="60" height="40" fill=${c.vit} stroke=${ENCRE} stroke-width="2.5" /><rect x="356" y="186" width="26" height="44" fill=${ENCRE} />
+    ${nuit && html`<path d="M0 96 q98 30 195 6 q98 -24 195 8" fill="none" stroke=${ENCRE} stroke-width="1.5" />
+      <g fill="#FFD27A" filter="url(#rj-lueur)">${[[30, 104], [75, 112], [120, 114], [165, 107], [215, 98], [260, 92], [305, 93], [350, 100]].map(([x, y]) => html`<circle cx=${x} cy=${y} r="3.5" />`)}</g>`}
+    <rect y="230" width="390" height="20" fill=${c.sol} /><rect y="230" width="390" height="3" fill=${c.bord} />
+    <g><rect x="94" y="218" width="14" height="12" fill=${BRIQUE} stroke=${ENCRE} stroke-width="2" /><circle cx="101" cy="212" r="8" fill="#5E9C6A" /></g>
+    <g><rect x="264" y="218" width="14" height="12" fill=${BRIQUE} stroke=${ENCRE} stroke-width="2" /><circle cx="271" cy="212" r="8" fill="#5E9C6A" /></g>
+    <g><circle cx="230" cy="206" r="5.5" fill="#F4C7A1" /><rect x="224" y="212" width="12" height="18" rx="4" fill="#3D5A80" /><circle cx="318" cy="206" r="5.5" fill="#8D5A3B" /><rect x="312" y="212" width="12" height="18" rx="4" fill=${JAUNE} /></g>
+  </svg>`;
+}
