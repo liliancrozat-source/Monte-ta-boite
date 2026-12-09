@@ -104,8 +104,8 @@ export function Partie({ code, joueur }) {
       <${EnteteSimple} surtitre=${NOM_DUREE[v.reglages.duree] + " · " + v.reglages.exercices + " exercices"} titre="La partie commence !" retour="#/accueil" />
       <main class="contenu">
         <div class="carte nuit" style="text-align:center;padding:22px 16px">
-          <div class="surtitre" style="color:var(--or)">Exercice 1 sur ${v.reglages.exercices}</div>
-          <p style="margin:10px 0 0;font-size:15px">Le jeu arrive avec la nouvelle version : tirage du quartier, choix du profil, et c'est parti.</p>
+          <div class="surtitre" style="color:var(--or)">Partie introuvable</div>
+          <p style="margin:10px 0 0;font-size:15px">Cette partie vient d'une ancienne version du jeu, ou son lancement a été interrompu : elle ne peut pas être reprise. Elle va disparaître de tes parties.</p>
         </div>
         <section class="rubrique"><h2 class="surtitre" style="color:var(--encre-2);margin:0">Joueurs</h2>
           ${v.participants.map((p) => html`<${LigneJoueur} p=${p} hote=${v.hote} />`)}</section>

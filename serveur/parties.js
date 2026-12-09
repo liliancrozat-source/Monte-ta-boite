@@ -25,7 +25,11 @@ const INVITER = `insert into invitations (partie_id, joueur_id, de_id)
   on conflict do nothing`;
 // Ménage régulier : une salle d'attente jamais lancée au bout de 24 h est abandonnée.
 async function menage() {
-  try { await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'attente' and maj_le < now() - interval '24 hours'"); }
+  try {
+    await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'attente' and maj_le < now() - interval '24 hours'");
+    // parties « en cours » sans état de jeu lisible (très anciennes versions, ou lancement interrompu) : impossibles à reprendre
+    await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'en_cours' and (jeu is null or not (jeu ? 'deroule')) and coalesce(lance_le, cree_le) < now() - interval '10 minutes'");
+  }
   catch (e) { console.error("ménage", e.message); }
 }
 setTimeout(menage, 5000); setInterval(menage, 3600 * 1000).unref();
