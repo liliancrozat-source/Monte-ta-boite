@@ -135,7 +135,10 @@ function routes() {
     // résumé des parties en cours, et de la dernière terminée (pour dessiner ta vitrine à l'accueil)
     const aResumer = parties.filter((x) => x.etat === "en_cours").concat(parties.filter((x) => x.etat === "terminee").slice(0, 1));
     await Promise.all(aResumer.map(async (x) => { x.resume = await direct.resumeJeu(x.code, req.joueur.id).catch(() => null); }));
-    res.json({ parties });
+    // une partie « en cours » dont le jeu ne sait rien te montrer (illisible, ou tu n'y as plus de place) ne s'affiche plus
+    const lancees = new Map(gardees.map((x) => [x.code, x.lance_le || x.cree_le]));
+    const visibles = parties.filter((x) => x.etat !== "en_cours" || x.resume || Date.now() - new Date(lancees.get(x.code)) < 15 * 60 * 1000);
+    res.json({ parties: visibles });
   }));
 
   r.post("/", action(async (req, res) => {
