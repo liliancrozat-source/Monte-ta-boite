@@ -29,6 +29,10 @@ async function menage() {
     await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'attente' and maj_le < now() - interval '24 hours'");
     // parties « en cours » sans état de jeu lisible (très anciennes versions, ou lancement interrompu) : impossibles à reprendre
     await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'en_cours' and (jeu is null or not (jeu ? 'deroule')) and coalesce(lance_le, cree_le) < now() - interval '10 minutes'");
+    // parties « en cours » d'anciennes règles (bêta 2 ou 3) : le jeu ne sait plus les reprendre
+    await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'en_cours' and jeu ? 'deroule' and (jeu->>'version') is distinct from '4'");
+    // parties « en cours » sans aucun mouvement depuis 7 jours (pause oubliée, partie bloquée)
+    await q("update parties set etat = 'abandonnee', maj_le = now() where etat = 'en_cours' and maj_le < now() - interval '7 days'");
   }
   catch (e) { console.error("ménage", e.message); }
 }
