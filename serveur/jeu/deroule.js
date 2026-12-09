@@ -246,7 +246,7 @@ function etape(etat, now) {
     case "secteur": {
       if (tous.every((id) => etat.joueurs[id].secteur) || expire) {
         for (const id of tous) if (!etat.joueurs[id].secteur) { const ps = secteursPermis(etat); etat.joueurs[id].secteur = flux(etat.graine, "auto-secteur", id).choisir(ps.length > 1 ? ps.filter((s) => s !== "boite") : ps); }
-        if (etat.version === 4) { d.phase = "ouverture4"; d.fin = now + DUREES.ouverture4; d.choix = {}; return "encore"; }
+        if (etat.version === 4) { for (const x of etat.b4.joueurs) x.secteur = etat.joueurs[x.ref].secteur; d.phase = "ouverture4"; d.fin = now + DUREES.ouverture4; d.choix = {}; return "encore"; }
         M.genererLocaux(etat);
         if (niveauDe(etat) && niveauDe(etat).reve) localDeReve(etat);
         for (const id of bots(etat)) d.choix[id] = B.choisirLocal(etat, etat.joueurs[id], etat.locaux);
@@ -550,7 +550,7 @@ function vue(etat, id, now) {
     }; }),
   };
   if (etat.campagne) { const n = niveauDe(etat); v.campagne = { niveau: n.n, titre: n.titre, mission: n.mission, etoiles: CAMP.publicNiveau(n).etoiles, tuto: !!n.tuto, gamme: n.gamme || null, secteurs: n.secteurs, reve: etat.reve ?? null }; }
-  if (d.phase === "secteur") v.secteurs = secteursPermis(etat).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min }));
+  if (d.phase === "secteur") v.secteurs = secteursPermis(etat).map((s) => ({ id: s, nom: D.SECTEURS[s].nom, ic: D.SECTEURS[s].ic, desc: DESC_SECTEURS[s], min: D.SECTEURS[s].min, clientele: etat.version === 4 ? clienteleDe(s) : null }));
   if (etat.version === 4 && etat.b4) return vue4(etat, id, v);
   if (["local", "attribution", "enchere", "repli"].includes(d.phase)) {
     v.locaux = etat.locaux.map((l) => ({ id: l.id, case: l.case, pres: l.pres, rue: l.rue, m2: l.m2, passage: l.passage, loyerMois: l.loyerMois, pdp: l.pdp,
@@ -644,6 +644,9 @@ function estimations(etat, j) {
   return { gammes: res, charges: etat.version >= 2 ? M.chargesEstimees(etat, j) : null, saison: etat.version >= 2 ? M.saisonDe(D.LIEUX[etat.contexte.lieu]) : 0, serre: etat.version >= 2 ? M.SERRE : 0, maxSalaries: M.maxSalaries(j), salaire: s.salaire, achats: s.achats, jours: s.mensuel ? 12 : s.jours, mensuel: !!s.mensuel, unite: s.unite, clients: s.mensuel ? "abonnés" : "clients/jour", precision: precis ? "précise" : connu ? "affinée" : "approximative" };
 }
 
+// clientèle favorisée et délaissée d'un commerce (bêta 4)
+const NOMS_K = { A: "aisés", E: "étudiants", F: "familles", T: "touristes" };
+function clienteleDe(s) { const c = require("./beta4/moteur").COMMERCE[s]; return c ? { plus: NOMS_K[c[0]], moins: NOMS_K[c[1]] } : null; }
 function vue4(etat, id, v) {
   const d = etat.deroule, M4 = require("./beta4/moteur"), j4 = etat.b4.joueurs[etat.b4.ordre.indexOf(id)];
   v.b4 = true; v.sansEmprunt = !!etat.b4.sansEmprunt;
@@ -653,6 +656,10 @@ function vue4(etat, id, v) {
   if (!j4.local) v.moi.treso = Math.round(j4.caisse); // avant l'ouverture : l'apport (celui du niveau en campagne)
   { const c = D4.vueClimat(etat); v.contexte.climat = { ic: c.climat.ic, nom: c.climat.nom, desc: c.climat.desc }; v.contexte.regle = { ic: c.regle.ic, nom: c.regle.nom, desc: c.regle.desc }; }
   v.moi.valeur = Math.round(M4.valeur(j4));
+  // le commerce de chacun, montré une fois les locaux attribués (et toujours le sien)
+  for (const o of v.joueurs) { const x = etat.b4.joueurs.find((y) => y.ref === o.id), s = etat.joueurs[o.id].secteur;
+    if (s && D.SECTEURS[s] && (o.id === id || (x && x.local))) o.commerce = { ic: D.SECTEURS[s].ic, nom: D.SECTEURS[s].nom, clientele: clienteleDe(s) }; }
+  { const s = etat.joueurs[id].secteur; if (s && D.SECTEURS[s]) v.moi.commerce = { ic: D.SECTEURS[s].ic, nom: D.SECTEURS[s].nom, clientele: clienteleDe(s) }; }
   for (const o of v.joueurs) {
     if (d.phase === "ouverture4") o.pret = !!d.choix[o.id] || o.bot;
     if (d.phase === "offre4") o.pret = !(d.conflits || []).some((c) => c.ids.includes(o.id)) || (d.offres || {})[o.id] !== undefined || o.bot;

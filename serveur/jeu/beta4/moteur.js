@@ -16,7 +16,7 @@ const P = {
   LOYER_COIN: 400, LOYER_CALME: 200, LOYER_METRO: 1.15, TRAVAUX: 500, AGRANDIR_M2: 700,
   M2_CLIENT: 1.4, PROD: 15, SALAIRE: 6500, EMBAUCHE: 3000, LICENCIE: 3000, MARCH: .40,
   AMELIO: [15000, 22000, 33000, 50000], AMELIO_PAR_AN: 1, DOMMAGES: 2, REP_BIEN: .7, TAUX: .07, DUREE: 5, DECOUVERT: .12,
-  STAND: .2, INVEST_VALEUR: .5, RESULTAT_VALEUR: 1.5, IMPOT: .25,
+  STAND: .2, INVEST_VALEUR: .5, COMMERCE_EFFET: .1, RESULTAT_VALEUR: 1.5, IMPOT: .25,
 };
 const KS = ["A", "E", "F", "T"];
 const PROFILS = {
@@ -42,6 +42,9 @@ const REGLES = {
   normal: { ic: "🏙️", nom: "Quartier sans histoire", desc: "Rien ne bouge particulièrement.", m: () => 1, tags: [] },
 };
 const FOULE_LOYER = { 1: .8, 2: 1, 3: 1.3 };
+// chaque commerce attire un peu plus une clientèle et un peu moins une autre : [favorisée, délaissée]
+const COMMERCE = { restaurant: ["T", "E"], boulangerie: ["F", "A"], bar: ["E", "F"], coiffeur: ["A", "T"], vetements: ["T", "F"], sport: ["A", "T"], boite: ["E", "A"],
+  bateaux: ["T", "E"], casino: ["A", "E"], tacos: ["E", "A"], brasserie: ["T", "F"] };
 const multK = (e, k, an) => (e.climat ? CLIMATS[e.climat].m(k, an) * REGLES[e.regle].m(k, an) : 1);
 // fréquentation d'une zone : 1 peu de monde, 2 du monde, 3 la foule ; tendance sur 2 ans
 function foule(e, z, an) {
@@ -133,6 +136,7 @@ function attrait(e, j, k, d, mods = {}) {
   for (const c of j.contrats) if (c.k === k && c.fin >= e.an) a *= 1.5;
   a *= 1 + .2 * (j.vitrines || 0);
   a *= Math.pow(1.5, j.renov || 0);
+  const cm = COMMERCE[j.secteur]; if (cm) a *= cm[0] === k ? 1 + P.COMMERCE_EFFET : cm[1] === k ? 1 - P.COMMERCE_EFFET : 1;
   if (mods.article) a *= 1.25;
   if (j.chef) a *= 1.15;
   if (mods.rumeur) a *= .9;
@@ -387,4 +391,4 @@ function ouvrir(e, j, local, surface, gamme, pasDePorte = 0) {
   const tr = surface * P.TRAVAUX * (PROFILS[j.profil].travaux || 1);
   j.caisse -= tr + pasDePorte; j.investi += tr;
 }
-module.exports = { COUPS, IMPREVUS, CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, offreSansCout, locauxLibres, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS, ASSOCIE };
+module.exports = { COUPS, IMPREVUS, CLIMATS, REGLES, foule, tendance, multK, surfTot, P, KS, PROFILS, rng, clamp, creerPartie, debutAnnee, resoudre, demandes, resultatAn, attrait, capacite, chargesFixes, offreAffaire, offreSansCout, COMMERCE, locauxLibres, loyerM2, passage, population, ouvrir, valeur, classement, dette, GAGNANTS, ASSOCIE };
