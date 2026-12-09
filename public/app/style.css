@@ -1760,3 +1760,10 @@ html[data-theme="sombre"] .jouer2 .pt.pt-tuto .pt-t > span { color: var(--encre-
 .rj-ampoule, .rj-etoile { animation: rj-scintille 2.4s ease-in-out infinite; } .rj-etoile { animation-duration: 3.5s; } @keyframes rj-scintille { 50% { opacity: .35; } }
 .rj-fenetre { animation: rj-allume 11s steps(1) infinite; } .rj-f2 { animation-delay: -5s; } @keyframes rj-allume { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rue-jouer * { animation: none !important; } }
+
+/* Passage d'un onglet du menu à l'autre : l'écran entre par le côté (la barre du bas reste fixe) */
+@keyframes glisse-d { from { transform: translateX(46px); opacity: .25; } to { transform: none; opacity: 1; } }
+@keyframes glisse-g { from { transform: translateX(-46px); opacity: .25; } to { transform: none; opacity: 1; } }
+body.glisse-d .ecran > :not(.barre) { animation: glisse-d .26s cubic-bezier(.2, .8, .3, 1) both; }
+body.glisse-g .ecran > :not(.barre) { animation: glisse-g .26s cubic-bezier(.2, .8, .3, 1) both; }
+#appli { overflow-x: clip; }
