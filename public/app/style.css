@@ -1766,4 +1766,9 @@ html[data-theme="sombre"] .jouer2 .pt.pt-tuto .pt-t > span { color: var(--encre-
 @keyframes glisse-g { from { transform: translateX(-46px); opacity: .25; } to { transform: none; opacity: 1; } }
 body.glisse-d .ecran > :not(.barre) { animation: glisse-d .26s cubic-bezier(.2, .8, .3, 1) both; }
 body.glisse-g .ecran > :not(.barre) { animation: glisse-g .26s cubic-bezier(.2, .8, .3, 1) both; }
+/* après un swipe : le nouvel écran arrive de tout le bord, dans la continuité du geste */
+@keyframes glisse-d-plein { from { transform: translateX(100vw); } to { transform: none; } }
+@keyframes glisse-g-plein { from { transform: translateX(-100vw); } to { transform: none; } }
+body.glisse-d.plein .ecran > :not(.barre) { animation: glisse-d-plein .3s cubic-bezier(.2, .85, .3, 1) both; }
+body.glisse-g.plein .ecran > :not(.barre) { animation: glisse-g-plein .3s cubic-bezier(.2, .85, .3, 1) both; }
 #appli { overflow-x: clip; }

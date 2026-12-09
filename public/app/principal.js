@@ -34,35 +34,52 @@ addEventListener("click", (e) => {
 const ONGLETS_SWIPE = ["accueil", "campagne", "classement", "profil"];
 // index de l'onglet du menu affiché, ou -1 ailleurs (partie, fiche de niveau, profil d'un joueur…)
 const indexOnglet = (r) => r.arg ? -1 : ONGLETS_SWIPE.indexOf(r.nom);
-// Glisser vers le côté dans un onglet du menu passe à l'onglet voisin.
+// Glisser vers le côté dans un onglet du menu passe à l'onglet voisin : l'écran suit le doigt, puis sort, et le voisin entre.
 // Ignoré : feuille ouverte, champ de saisie, zone qui défile déjà sur le côté, départ au bord de l'écran, geste surtout vertical.
+let swipeEnCours = false;
 function activerSwipe() {
   let d = null;
   const defileCote = (el) => { for (; el && el !== document.body; el = el.parentElement) { const o = getComputedStyle(el).overflowX; if ((o === "auto" || o === "scroll") && el.scrollWidth > el.clientWidth + 2) return true; } return false; };
+  const pages = () => [...document.querySelectorAll(".ecran > :not(.barre)")];
+  const poser = (x, anim) => pages().forEach((el) => { el.style.transition = anim ? `transform ${anim}ms cubic-bezier(.25,.8,.3,1)` : "none"; el.style.transform = x ? `translateX(${x}px)` : ""; });
   addEventListener("touchstart", (e) => {
     d = null;
-    if (e.touches.length !== 1 || indexOnglet(lireRoute()) < 0) return;
+    if (swipeEnCours || e.touches.length !== 1 || indexOnglet(lireRoute()) < 0) return;
     const t = e.touches[0], el = e.target;
-    if (t.clientX < 28 || t.clientX > innerWidth - 28) return;
+    if (t.clientX < 24 || t.clientX > innerWidth - 24) return;
     if (document.querySelector(".feuille, .voile, [role=dialog]")) return;
     if (el.closest && el.closest("input, textarea, select, .barre")) return;
     if (defileCote(el)) return;
-    d = { x: t.clientX, y: t.clientY, t: Date.now() };
+    d = { x: t.clientX, y: t.clientY, t: Date.now(), sens: null, dx: 0, vx: 0, lt: Date.now(), lx: t.clientX };
   }, { passive: true });
-  addEventListener("touchend", (e) => {
-    if (!d) return; const t = e.changedTouches[0], dx = t.clientX - d.x, dy = t.clientY - d.y, dt = Date.now() - d.t; d = null;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || dt > 700) return;
-    const i = indexOnglet(lireRoute()), j = i + (dx < 0 ? 1 : -1);
-    if (i >= 0 && j >= 0 && j < ONGLETS_SWIPE.length) location.hash = "#/" + ONGLETS_SWIPE[j];
-  }, { passive: true });
-  addEventListener("touchcancel", () => { d = null; }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (!d) return; const t = e.touches[0], dx = t.clientX - d.x, dy = t.clientY - d.y;
+    if (!d.sens) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; d.sens = Math.abs(dx) > Math.abs(dy) * 1.3 ? "h" : "v"; }
+    if (d.sens !== "h") { d = null; return; }
+    e.preventDefault();
+    const i = indexOnglet(lireRoute()), bout = (dx > 0 && i === 0) || (dx < 0 && i === ONGLETS_SWIPE.length - 1);
+    const now = Date.now(); d.vx = (t.clientX - d.lx) / Math.max(1, now - d.lt); d.lx = t.clientX; d.lt = now;
+    d.dx = bout ? dx * .25 : dx; poser(d.dx);
+  }, { passive: false });
+  const finir = () => {
+    if (!d) return; const x = d; d = null;
+    if (x.sens !== "h") return;
+    const i = indexOnglet(lireRoute()), j = i + (x.dx < 0 ? 1 : -1);
+    const assez = Math.abs(x.dx) > innerWidth * .28 || (Math.abs(x.dx) > 40 && Math.abs(x.vx) > .45 && Math.sign(x.vx) === Math.sign(x.dx));
+    if (!assez || j < 0 || j >= ONGLETS_SWIPE.length) { poser(0, 220); setTimeout(() => poser(0), 240); return; }
+    swipeEnCours = true;
+    poser(x.dx < 0 ? -innerWidth : innerWidth, 170);
+    setTimeout(() => { glisser.plein = true; location.hash = "#/" + ONGLETS_SWIPE[j]; setTimeout(() => { swipeEnCours = false; }, 320); }, 160);
+  };
+  addEventListener("touchend", finir, { passive: true });
+  addEventListener("touchcancel", () => { if (d && d.sens === "h") poser(0, 200); d = null; }, { passive: true });
 }
 // petite entrée glissée quand on passe d'un onglet du menu à un autre (swipe ou barre du bas)
 function glisser(avant, apres) {
   const i = indexOnglet(avant), j = indexOnglet(apres);
   if (i < 0 || j < 0 || i === j || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const b = document.body; b.classList.remove("glisse-g", "glisse-d"); void b.offsetWidth;
-  b.classList.add(j > i ? "glisse-d" : "glisse-g"); clearTimeout(glisser.m); glisser.m = setTimeout(() => b.classList.remove("glisse-g", "glisse-d"), 400);
+  const b = document.body, plein = glisser.plein; glisser.plein = false; b.classList.remove("glisse-g", "glisse-d", "plein"); void b.offsetWidth;
+  b.classList.add(j > i ? "glisse-d" : "glisse-g"); if (plein) b.classList.add("plein"); clearTimeout(glisser.m); glisser.m = setTimeout(() => b.classList.remove("glisse-g", "glisse-d", "plein"), 420);
 }
 const lireRoute = () => { const [nom, arg] = location.hash.replace(/^#\/?/, "").split("/"); return { nom: nom || "accueil", arg: arg || "" }; };
 // Un lien d'invitation ouvert sans être connecté : on y retourne après la connexion.
