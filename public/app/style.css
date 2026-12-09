@@ -1704,9 +1704,11 @@ html[data-theme="sombre"] .jouer2 .scene { background: #252147; }
 .jouer2 .saisie-code { border: 0; background: var(--carte); margin-top: 6px; }
 html[data-theme="sombre"] .jouer2 .pt.pt-tuto { background: #2A2640; border-color: #4A4466; color: var(--encre); }
 html[data-theme="sombre"] .jouer2 .pt.pt-tuto .pt-t > span { color: var(--encre-2); }
-.j-quartier{background:var(--nuit);color:var(--sur-nuit);border-radius:16px;padding:14px 16px;margin-top:14px;display:grid;gap:10px;box-shadow:4px 4px 0 var(--or)}
+.j-quartier{background:var(--carte);border:2px solid var(--trait);border-radius:16px;padding:12px 14px;margin-bottom:14px;display:grid;gap:8px}
 .j-quartier > b{font-family:var(--titre);font-size:16px}
 .j-quartier .l{display:flex;gap:10px;align-items:flex-start}.j-quartier .ic{font-size:22px;line-height:1.2}
-.j-quartier .l b{display:block;font-size:14px}.j-quartier .l small{display:block;font-size:12.5px;color:var(--sur-nuit-2);line-height:1.35}
-.j-quartier > b{color:var(--or)}
+.j-quartier .l b{display:block;font-size:14px}.j-quartier .l small{display:block;font-size:12.5px;color:var(--encre-2);line-height:1.35}
 .b4-com .annule{color:var(--encre-2);font-weight:600}
+.j-partage{margin-top:14px;background:var(--nuit);color:var(--sur-nuit);border-radius:16px;padding:14px 16px;display:grid;gap:4px;box-shadow:4px 4px 0 var(--or)}
+.j-partage b{color:var(--or);font-family:var(--titre);font-size:16px}
+.j-partage span{font-size:14px;line-height:1.4}
