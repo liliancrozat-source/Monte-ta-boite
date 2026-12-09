@@ -136,7 +136,10 @@ function attrait(e, j, k, d, mods = {}) {
   for (const c of j.contrats) if (c.k === k && c.fin >= e.an) a *= 1.5;
   a *= 1 + .2 * (j.vitrines || 0);
   a *= Math.pow(1.5, j.renov || 0);
-  const cm = COMMERCE[j.secteur]; if (cm) a *= cm[0] === k ? 1 + P.COMMERCE_EFFET : cm[1] === k ? 1 - P.COMMERCE_EFFET : 1;
+  const cm = COMMERCE[j.secteur];
+  if (cm) { // le bonus du commerce se partage : seul +10 %, à deux +5 % chacun, à trois ou plus plus rien ; le malus reste
+    const n = e.joueurs.filter((x) => x.secteur === j.secteur).length;
+    a *= cm[0] === k ? 1 + P.COMMERCE_EFFET * (n === 1 ? 1 : n === 2 ? .5 : 0) : cm[1] === k ? 1 - P.COMMERCE_EFFET : 1; }
   if (mods.article) a *= 1.25;
   if (j.chef) a *= 1.15;
   if (mods.rumeur) a *= .9;

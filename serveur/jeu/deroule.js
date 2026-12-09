@@ -658,7 +658,7 @@ function vue4(etat, id, v) {
   v.moi.valeur = Math.round(M4.valeur(j4));
   // le commerce de chacun, montré une fois les locaux attribués (et toujours le sien)
   for (const o of v.joueurs) { const x = etat.b4.joueurs.find((y) => y.ref === o.id), s = etat.joueurs[o.id].secteur;
-    if (s && D.SECTEURS[s] && (o.id === id || (x && x.local))) o.commerce = { ic: D.SECTEURS[s].ic, nom: D.SECTEURS[s].nom, clientele: clienteleDe(s) }; }
+    if (s && D.SECTEURS[s] && (o.id === id || (x && x.local))) o.commerce = { ic: D.SECTEURS[s].ic, nom: D.SECTEURS[s].nom, clientele: clienteleDe(s), partage: x && x.local ? etat.b4.joueurs.filter((y) => y.secteur === s).length : 1 }; }
   { const s = etat.joueurs[id].secteur; if (s && D.SECTEURS[s]) v.moi.commerce = { ic: D.SECTEURS[s].ic, nom: D.SECTEURS[s].nom, clientele: clienteleDe(s) }; }
   for (const o of v.joueurs) {
     if (d.phase === "ouverture4") o.pret = !!d.choix[o.id] || o.bot;

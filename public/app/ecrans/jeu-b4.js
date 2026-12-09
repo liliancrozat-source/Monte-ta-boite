@@ -177,7 +177,7 @@ export function Revelation4({ code, jeu }) {
         : html`<div class="b4-info">Aucun local disputé : chacun a eu celui qu'il voulait.</div>`}
       <div class="b3-carte b4-ouv">${locs.map((l) => { const cm = (jeu.joueurs.find((j) => j.id === l.joueur) || {}).commerce;
         return html`<div class="b4-ouv-l"><${Pt} id=${l.joueur} /><div class="t"><b>${nomJ(jeu, l.joueur)}${l.b2 ? " (2e boutique)" : ""}</b><small>${cm && !l.b2 ? cm.ic + " " + cm.nom + " · " : ""}${K_NOM[l.k]} · ${l.type === "coin" ? "carrefour" : "rue calme"}${l.metro ? " · métro" : ""}</small>
-          ${cm && !l.b2 && cm.clientele && html`<small class="b4-com"><i class="pos">↑ ${cm.clientele.plus}</i> <i class="neg">↓ ${cm.clientele.moins}</i></small>`}</div><b class="m2">${l.surface} m²</b></div>`; })}</div>
+          ${cm && !l.b2 && cm.clientele && html`<small class="b4-com">${cm.partage > 2 ? html`<s class="annule">↑ ${cm.clientele.plus}</s>` : html`<i class="pos">↑ ${cm.clientele.plus}${cm.partage === 2 ? " (partagé)" : ""}</i>`} <i class="neg">↓ ${cm.clientele.moins}</i></small>`}</div><b class="m2">${l.surface} m²</b></div>`; })}</div>
     </div>
     <div class="b3-barre"><div class="b3-barre-b"><button type="button" class="b3-suite" disabled=${moiPret || occupe} onClick=${() => agir("pret")}>${moiPret ? "En attente des autres" : "C'est parti"}</button></div></div>
   </div>`;
