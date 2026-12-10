@@ -109,7 +109,7 @@ export function Jeu({ code, partie, joueur }) {
   const phase = jeu && jeu.phase;
   useEffect(() => {
     if (!phase) return;
-    changerAmbiance(["attribution", "enchere", "repli"].includes(phase) ? "tension" : "calme");
+    changerAmbiance(["attribution", "enchere", "repli", "offre4", "repli4", "revelation"].includes(phase) ? "tension" : ["bilan", "fin"].includes(phase) ? "bilan" : "partie");
     const s = { attribution: "notification", revelation: "revelation", annee: "notification", fin: "fanfare" }[phase];
     if (s) jouer(s);
   }, [phase]);

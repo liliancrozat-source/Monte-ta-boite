@@ -21,7 +21,7 @@ import { etatNotifs, activerNotifs, rafraichirAbonnement } from "./notifs.js";
 import { ListeAvis } from "./ecrans/avis.js";
 import { Stats } from "./ecrans/stats.js";
 import { ProfilJoueur } from "./ecrans/joueur.js";
-import { jouer } from "./son.js";
+import { jouer, changerAmbiance } from "./son.js";
 
 // Petit bruit à chaque toucher de bouton
 addEventListener("click", (e) => {
@@ -118,7 +118,10 @@ function Appli() {
   useEffect(() => {
     charger();
     let avant = lireRoute();
-    const surHash = () => { const r = lireRoute(); glisser(avant, r); avant = r; setRoute(r); window.scrollTo(0, 0); };
+    // la musique suit l'écran : jazz dans les menus, le chapitre en cours dans la campagne ; en partie, c'est la partie qui choisit
+    const musique = (r) => { if (r.nom !== "partie") changerAmbiance(r.nom === "campagne" ? "paris" : "menu"); };
+    musique(avant);
+    const surHash = () => { const r = lireRoute(); glisser(avant, r); avant = r; musique(r); setRoute(r); window.scrollTo(0, 0); };
     activerSwipe();
     addEventListener("hashchange", surHash);
     return () => removeEventListener("hashchange", surHash);
