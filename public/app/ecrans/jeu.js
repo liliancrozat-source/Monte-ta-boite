@@ -121,13 +121,15 @@ export function Jeu({ code, partie, joueur }) {
 
 // ---------------- Tutoriel du niveau 1 de campagne : une bulle par étape, une seule fois ----------------
 const TUTO = {
-  secteur: ["Bienvenue", "Voici les cartes de ta partie. Ici ton commerce est imposé. Le but : que ta boîte vaille le plus cher à la fin. Ta mission et ses 3 étoiles sont dans le menu ⋯, bouton « 🎯 Objectifs »."],
-  ouverture4: ["Choisis ton local", "Le plan montre 4 zones, chacune avec sa clientèle. Les bonshommes disent s'il y a du monde, les flèches si ça va monter ou baisser. Un emplacement au carrefour (★) est plus passant mais plus cher. Puis choisis ta gamme et ta surface : la 1re année de loyer se paie tout de suite."],
-  offre4: ["Un local disputé", "Quelqu'un veut le même local. Chacun propose en secret un pas-de-porte : le plus offrant le prend, l'autre choisit un autre local. Tu ne paies que si tu gagnes."],
-  revelation: ["Qui a ouvert où", "Le quartier se dévoile. Tout le monde se partage les mêmes clients : ta zone, ton prix et ta réputation font la différence."],
-  annee: ["Ton année", "Règle ton équipe, ton prix et tes salaires. La jauge te dit combien de clients veulent venir, combien tu peux en servir, et ce qui te limite : ton équipe ou ta salle. Le bas de l'écran te dit ce qu'il te restera fin décembre. Le loyer et les salaires sont payés par tes ventes de l'année."],
-  bilan: ["Le bilan", "D'abord ce qui s'est passé, toujours dans le même ordre. Puis ton année en une phrase et trois barres : touche une barre pour voir son détail."],
+  secteur: ["Bienvenue", "Ta mission : décrocher les 3 étoiles affichées juste en dessous. Tu les retrouves à tout moment dans le menu ⋯."],
+  ouverture4: ["Choisis ton local", "Chaque zone a sa clientèle : les bonshommes disent s'il y a du monde, les flèches si ça va monter. Le carrefour (★) est plus passant, mais plus cher."],
+  offre4: ["Un local disputé", "Un autre joueur veut ce local. Propose un prix en secret : le plus offrant le prend, et tu ne paies que si tu gagnes."],
+  revelation: ["Qui a ouvert où", "Tout le monde se partage les mêmes clients : ta zone, ton prix et ta réputation font la différence."],
+  annee: ["Ton année", "Règle ton équipe et ton prix. Plus bas, la jauge compare les clients qui veulent venir à ceux que tu peux servir : si ton équipe ou ta salle est trop petite, tu en perds."],
+  bilan: ["Le bilan", "Ce qui s'est passé, puis ton année en trois barres. Touche une barre pour voir son détail."],
 };
+// étapes où la bulle se met en haut, pour laisser voir ce qu'elle explique (la mission, la jauge)
+const TUTO_HAUT = ["secteur", "annee"];
 const lireTuto = () => { try { return JSON.parse(localStorage.getItem("mtb-tuto") || "[]"); } catch (e) { return []; } };
 function Tuto({ phase, texte }) {
   const cle = phase === "repli4" ? "ouverture4" : phase;
@@ -135,7 +137,7 @@ function Tuto({ phase, texte }) {
   const t = texte || TUTO[cle];
   if (!t || vus.includes(cle) || (!texte && vus.includes("tout"))) return null;
   const marquer = (k) => { const v = vus.concat(k); setVus(v); try { localStorage.setItem("mtb-tuto", JSON.stringify(v)); } catch (e) {} };
-  return html`<div class="tuto" role="note"><div class="t-h"><b>${t[0]}</b></div><p>${t[1]}</p>
+  return html`<div class=${"tuto" + (TUTO_HAUT.includes(cle) && !texte ? " haut" : "")} role="note"><div class="t-h"><b>${t[0]}</b></div><p>${t[1]}</p>
     <div class="t-b"><button type="button" onClick=${() => marquer("tout")}>Passer le tuto</button><button type="button" class="ok" onClick=${() => marquer(cle)}>Compris</button></div></div>`;
 }
 function ecranPhase(jeu, p) {
@@ -150,7 +152,7 @@ function ecranPhase(jeu, p) {
     case "creation": return html`<${Creation} ...${p} />`;
     case "annee": return jeu.b4 ? html`<${EcranAnnee4} ...${p} />` : jeu.b3 ? html`<${EcranAnnee3} ...${p} />` : html`<${EcranAnnee} ...${p} />`;
     case "bilan": return jeu.b4 ? html`<${EcranBilan4} ...${p} />` : jeu.b3 ? html`<${EcranBilan3} ...${p} />` : html`<${EcranBilan} ...${p} />`;
-    case "fin": return html`<${EcranFin} ...${p} />`;
+    case "fin": try { localStorage.setItem("mtb-1re-partie", "1"); } catch (e) {} return html`<${EcranFin} ...${p} />`;
   }
   return null;
 }
@@ -183,15 +185,18 @@ function Contexte({ code, jeu, suite }) {
       apres=${html`<div class=${"objectif " + cl(0)}><small>POUR GAGNER</small><b>${titre}</b><span>${detail}</span></div>`}>
       <${Quartier} ville=${c.lieu.ville} nuit=${jeu.nuit} hauteur=${250} /></${Scene}>
     <main class="panneau">
+      ${jeu.campagne && jeu.campagne.etoiles && html`<div class="mission-depart"><small>TA MISSION · NIVEAU ${jeu.campagne.niveau}</small>
+        <ol>${jeu.campagne.etoiles.map((t, i) => html`<li><span>${"★".repeat(i + 1)}</span>${t}</li>`)}</ol>
+        ${jeu.b4 && html`<p>La valeur de ta boîte, c'est ta caisse moins tes dettes, plus une partie de ce que tu as investi.</p>`}</div>`}
       <div class=${cl(1)}><${PlaqueLieu} lieu=${c.lieu} />
         ${jeu.b4 ? html`<div class="sous" style="margin:2px 0 8px">4 zones, une par clientèle : les aisés, les étudiants, les familles et les touristes. Tu découvres le plan en choisissant ton local.</div>`
           : html`<div class="sous" style="margin:2px 0 8px">${c.lieu.desc}</div>
         <div class="jauges4">${c.lieu.jauges.slice(0, 4).map(([n, v]) => html`<div>${n}<${Points} n=${v} /></div>`)}</div>`}</div>
-      <div class=${"deux-cartes " + cl(2)}>
+      ${!(jeu.campagne && jeu.campagne.tuto) && html`<div class=${"deux-cartes " + cl(2)}>
         <div><small style="color:#2A6FB0">RÈGLE DU QUARTIER</small><b>${c.regle.nom}</b><span>${c.regle.desc}</span></div>
         <div><small style="color:#A86A00">CLIMAT</small><b>${c.climat.nom}</b><span>${c.climat.desc}</span></div></div>
       <div class=${"carte-profil " + cl(3)}><${Portrait} />
-        <div style="flex:1;min-width:0"><small>TON PROFIL</small><b>${m.profil.nom}</b><span>${m.profil.force}. ${m.profil.faiblesse}</span></div></div>
+        <div style="flex:1;min-width:0"><small>TON PROFIL</small><b>${m.profil.nom}</b><span>${m.profil.force}. ${m.profil.faiblesse}</span></div></div>`}
       ${jeu.b4 ? html`<div class=${"ligne-treso " + cl(4)}><${Coffre} /><span>Tu démarres avec <b>${euros(m.treso)}</b>${jeu.sansEmprunt ? " · pas d'emprunt possible dans ce niveau" : " · tu pourras emprunter à 7 % par an pour ouvrir plus grand"}</span></div>`
       : html`<div class=${"ligne-treso " + cl(4)}><${Coffre} /><span>Tu démarres avec <b>${euros(m.treso)}</b>${m.treso !== c.budget.montant ? html` (les autres : ${euros(c.budget.montant)})` : ""} · ta banque (${c.banque.nom}) te prête jusqu'à ${euros(m.pretMax)} à ${taux} %</span></div>`}
       <div class=${"noms " + cl(5)}>${jeu.joueurs.map((j) => html`<span style=${"background:" + COUL[+j.id % COUL.length]}>${j.id === m.id ? "Toi" : j.nom}${j.bot ? " · bot" : ""}</span>`)}</div>

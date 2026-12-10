@@ -27,7 +27,7 @@ const AvNom = ({ jeu, id, t = 36 }) => html`<span class=${"b4-avnom" + (id && id
 const Etoiles = ({ v }) => html`<span class="b4-etoiles" role="img" aria-label=${"Réputation " + fmt1(v) + " sur 5"}><span>★★★★★</span><span style=${"width:" + Math.max(0, Math.min(100, v / 5 * 100)) + "%"}>★★★★★</span></span>`;
 function Haut({ jeu, titre, etapes, ici, onEtape }) {
   const [plan, setPlan] = useState(false), [prof, setProf] = useState(false);
-  const pr = jeu.moi && jeu.moi.profil && jeu.moi.profil.ic ? jeu.moi.profil : null;
+  const pr = jeu.moi && jeu.moi.profil && jeu.moi.profil.ic && !(jeu.campagne && jeu.campagne.tuto) ? jeu.moi.profil : null;
   const q = jeu.quartier4 && jeu.quartier4.locaux.some((l) => l.joueur !== undefined) ? jeu.quartier4 : null;
   const ouvrir = () => setPlan(true);
   return html`${plan && q && html`<div class="b4-voile" onClick=${() => setPlan(false)}><div class="b4-plein" onClick=${(e) => e.stopPropagation()}>
@@ -106,7 +106,7 @@ export function EcranOuverture4({ code, jeu }) {
     <${Haut} jeu=${jeu} titre="Ouverture" etapes=${["Emplacement", "Ta boutique"]} ici=${l ? 2 : 1} onEtape=${(n) => { const el = document.querySelector(n === 1 ? ".b4-plan" : ".b4-gammes"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
     <div class="b3-corps">
       ${repli ? html`<div class="b4-bandeau rouge">${perdu ? html`${nomJ(jeu, perdu.gagnant)} a pris ce local avec une meilleure offre (${euros(perdu.offres[0].montant)}). Choisis-en un autre.` : "Ce local est parti. Choisis-en un autre."}</div>`
-        : html`${[["LE CLIMAT", o.climat.climat], ["LA RÈGLE DU QUARTIER", o.climat.regle]].map(([t, c]) => html`<div class="b4-bandeau nuit"><span class="b4-ic">${c.ic}</span><span><small>${t}</small><b>${c.nom}</b><small class="b4-desc">${c.desc}</small>${c.tags.length > 0 && html`<span class="b4-tags">${c.tags.map((x) => html`<span><i style=${"background:" + K_COUL[x.k]}></i>${K_NOM[x.k]} ${x.fleche} ${x.quand}</span>`)}</span>`}</span></div>`)}
+        : jeu.campagne && jeu.campagne.tuto ? "" : html`${[["LE CLIMAT", o.climat.climat], ["LA RÈGLE DU QUARTIER", o.climat.regle]].map(([t, c]) => html`<div class="b4-bandeau nuit"><span class="b4-ic">${c.ic}</span><span><small>${t}</small><b>${c.nom}</b><small class="b4-desc">${c.desc}</small>${c.tags.length > 0 && html`<span class="b4-tags">${c.tags.map((x) => html`<span><i style=${"background:" + K_COUL[x.k]}></i>${K_NOM[x.k]} ${x.fleche} ${x.quand}</span>`)}</span>`}</span></div>`)}
           <div class="b4-info"><b>${pr.nom}</b> · apport ${euros(pr.apport)} · ${pr.atout}</div>`}
       <div class="b3-sec"><span>OÙ OUVRIR ?</span><small>★ carrefour : passant et cher · rue calme : plus de m² pour le prix · la foule fait monter le loyer</small></div>
       <${Plan4} q=${preparerQ(q)} jeu=${jeu} choix=${local} onChoisir=${(x) => setLocal(x.id)} peutChoisir=${(x) => x.joueur === undefined} />
@@ -148,7 +148,7 @@ export function EcranOffre4({ code, jeu }) {
   return html`<div class="b3"><${Haut} jeu=${jeu} titre="Ouverture" />
     <div class="b3-corps">
       <div class="b4-imprevu"><div class="b4-imprevu-h"><span class="b4-ic">🔥</span><span><small>LOCAL DISPUTÉ</small><b>${c.autres.map((x) => nomJ(jeu, x)).join(", ")} ${c.autres.length > 1 ? "veulent" : "veut"} aussi ${c.type === "coin" ? "le carrefour" : "la rue calme"} des ${K_NOM[c.k].toLowerCase()}</b></span></div>
-        <p>Chacun propose en secret un pas-de-porte. Le plus offrant prend le local, les autres en choisissent un autre. Tu ne paies que si tu gagnes.</p></div>
+        <p>Chacun propose en secret un prix d'entrée (le « pas-de-porte »). Le plus offrant prend le local, les autres en choisissent un autre. Tu ne paies que si tu gagnes.</p></div>
       <div class="b3-carte fort">
         <div class="b4-lig"><b>Ton offre</b><b class="b3-t" style="font-size:26px">${euros(montant)}</b></div>
         <input type="range" class="b4-curseur" min=${c.base} max=${c.max} step="100" value=${montant} onInput=${(ev) => setMontant(+ev.target.value)} aria-label="Montant de ton offre" />
@@ -385,7 +385,7 @@ export function EcranAnnee4({ code, jeu }) {
     <div class="b3-corps">
       ${rappels}
       <div class="b3-carte fort">
-        <div class="b4-lig"><span>Ta caisse</span><b>${euros(a.caisse)}</b></div>
+        ${(a.charges.remb > 0 || c.embauche > 0) && html`<div class="b4-lig"><span>Ta caisse</span><b>${euros(a.caisse)}</b></div>`}
         ${a.charges.remb > 0 && html`<div class="b4-lig"><span>Remboursement d'emprunt</span><b class="neg">− ${euros(a.charges.remb)}</b></div>`}
         ${c.embauche > 0 && html`<div class="b4-lig"><span>${d.staff > a.staff ? "Embauches" : "Indemnités de licenciement"}</span><b class="neg">− ${euros(c.embauche)}</b></div>`}
         <div class="b4-lig total"><b>À dépenser cette année</b><b class="b3-t" style=${"font-size:20px;color:" + (c.base < 0 ? "#B0351F" : "#C27C0E")}>${euros(c.base)}</b></div>

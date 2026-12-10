@@ -1772,3 +1772,14 @@ body.glisse-g .ecran > :not(.barre) { animation: glisse-g .26s cubic-bezier(.2, 
 body.glisse-d.plein .ecran > :not(.barre) { animation: glisse-d-plein .3s cubic-bezier(.2, .85, .3, 1) both; }
 body.glisse-g.plein .ecran > :not(.barre) { animation: glisse-g-plein .3s cubic-bezier(.2, .85, .3, 1) both; }
 #appli { overflow-x: clip; }
+
+/* Tuto : bulle en haut quand ce qu'elle explique est plus bas */
+.tuto.haut { bottom: auto; top: calc(74px + env(safe-area-inset-top, 0px)); }
+.tuto.haut::after { bottom: auto; top: -9px; border-top: 0; border-bottom: 10px solid var(--fort); border-bottom-color: var(--nuit); }
+/* Mission affichée dès le début d'un niveau de campagne */
+.mission-depart { background: var(--carte); border: 2.5px solid var(--nuit); border-radius: 16px; box-shadow: 4px 4px 0 var(--or); padding: 10px 14px; margin-bottom: 12px; }
+.mission-depart small { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; color: var(--brique); }
+.mission-depart ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 5px; }
+.mission-depart li { display: flex; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.mission-depart li span { color: #E0A526; min-width: 34px; letter-spacing: -1px; }
+.mission-depart p { margin: 8px 0 0; font-size: 12.5px; color: var(--encre-2); }

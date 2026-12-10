@@ -47,7 +47,7 @@ function activerSwipe() {
     if (swipeEnCours || e.touches.length !== 1 || indexOnglet(lireRoute()) < 0) return;
     const t = e.touches[0], el = e.target;
     if (t.clientX < 24 || t.clientX > innerWidth - 24) return;
-    if (document.querySelector(".feuille, .voile, [role=dialog]")) return;
+    if (document.querySelector(".feuille, .voile, [role=dialog]:not(.bulle-install)")) return;
     if (el.closest && el.closest("input, textarea, select, .barre")) return;
     if (defileCote(el)) return;
     d = { x: t.clientX, y: t.clientY, t: Date.now(), sens: null, dx: 0, vx: 0, lt: Date.now(), lx: t.clientX };
@@ -178,9 +178,11 @@ addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); invite = e;
 
 function BulleInstall() {
   const vu = () => { try { return localStorage.getItem("mtb-bulle-install") === "1"; } catch (e) { return false; } };
-  const [ouverte, setOuverte] = useState(!installee() && iOS && !vu());
+  const premiere = () => { try { return localStorage.getItem("mtb-1re-partie") === "1"; } catch (e) { return false; } };
+  // proposée seulement après une première partie finie : à la toute première visite, place au tuto
+  const [ouverte, setOuverte] = useState(!installee() && iOS && !vu() && premiere());
   useEffect(() => {
-    const f = () => { if (!installee() && !vu()) setOuverte(true); };
+    const f = () => { if (!installee() && !vu() && premiere()) setOuverte(true); };
     addEventListener("mtb-installable", f);
     if (invite) f();
     return () => removeEventListener("mtb-installable", f);
