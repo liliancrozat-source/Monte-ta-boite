@@ -6,7 +6,6 @@ import { api, enCache, mettreEnCache } from "../api.js";
 import { Glyphe, murDe } from "./vitrine.js";
 import { NOMS_SECTEURS } from "./jeu.js";
 import { dessinerCarte } from "./carte-rue.js";
-import { changerAmbiance } from "../son.js";
 
 const NB_NIVEAUX = 20;
 const etoilesChap = (progres, c) => Object.entries(progres).filter(([n]) => (c === 1 ? +n <= 10 : +n > 10)).reduce((s, [, p]) => s + p.etoiles, 0);
@@ -78,7 +77,6 @@ export function Campagne({ arg }) {
   const [vue, setVue] = useState(null); // le chapitre affiché en haut : celui où on a fait défiler la carte
   const vueC = vue || chap;
   const etoiles = etoilesChap(progres, vueC);
-  useEffect(() => { changerAmbiance(vueC === 2 ? "marseille" : "paris"); }, [vueC]);
   const echelle = () => { const el = document.querySelector(".carte-rue"); return el ? [el, el.getBoundingClientRect().width / 390] : [null, 1]; };
   const allerA = (y, ou = .55, doux) => { const [el, k] = echelle(); if (!el) return; scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY + y * k - innerHeight * ou), behavior: doux ? "smooth" : "auto" }); };
   // on peut toujours aller voir l'autre chapitre, même fermé

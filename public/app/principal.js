@@ -118,8 +118,8 @@ function Appli() {
   useEffect(() => {
     charger();
     let avant = lireRoute();
-    // la musique suit l'écran : jazz dans les menus, le chapitre en cours dans la campagne ; en partie, c'est la partie qui choisit
-    const musique = (r) => { if (r.nom !== "partie") changerAmbiance(r.nom === "campagne" ? "paris" : "menu"); };
+    // une seule musique pour tous les onglets du menu, sans coupure en passant de l'un à l'autre ; en partie, c'est la partie qui choisit
+    const musique = (r) => { if (r.nom !== "partie") changerAmbiance("menu"); };
     musique(avant);
     const surHash = () => { const r = lireRoute(); glisser(avant, r); avant = r; musique(r); setRoute(r); window.scrollTo(0, 0); };
     activerSwipe();
