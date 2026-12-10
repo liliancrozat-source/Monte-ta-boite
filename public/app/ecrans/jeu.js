@@ -125,7 +125,7 @@ const TUTO = {
   ouverture4: ["Choisis ton local", "Chaque zone a sa clientèle : les bonshommes disent s'il y a du monde, les flèches si ça va monter. Le carrefour (★) est plus passant, mais plus cher."],
   offre4: ["Un local disputé", "Un autre joueur veut ce local. Propose un prix en secret : le plus offrant le prend, et tu ne paies que si tu gagnes."],
   revelation: ["Qui a ouvert où", "Tout le monde se partage les mêmes clients : ta zone, ton prix et ta réputation font la différence."],
-  annee: ["Ton année", "Règle ton équipe et ton prix. Plus bas, la jauge compare les clients qui veulent venir à ceux que tu peux servir : si ton équipe ou ta salle est trop petite, tu en perds."],
+  annee: ["Ton année", "Règle ton équipe et ton prix. Plus bas, la jauge estime combien de clients veulent venir et combien tu peux en servir, avec ton quartier, ton prix et ta boutique. Elle ne sait pas ce que feront tes rivaux, ni combien de clients en plus tes achats vont attirer : ça, c'est à toi de l'anticiper."],
   bilan: ["Le bilan", "Ce qui s'est passé, puis ton année en trois barres. Touche une barre pour voir son détail."],
 };
 // étapes où la bulle se met en haut, pour laisser voir ce qu'elle explique (la mission, la jauge)
