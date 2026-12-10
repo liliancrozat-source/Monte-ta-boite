@@ -126,7 +126,9 @@ function decider(e, j, strat, h) {
   if (e.an >= 2 && (strat === "agressif" || (strat !== "prudent" && M.valeur(leader) > M.valeur(j) * 1.15))) {
     // débaucher fait mal à une boutique pleine, la rumeur à une boutique qui a de la place
     const der = leader.hist.at(-1), plein = der && der.servi >= der.demande * .95;
-    d.coup = (strat === "agressif" || h() < .5) ? { type: plein && leader.staff > 2 ? "debaucher" : "rumeur", cible: leader.id } : null;
+    // pas d'attaque automatique dès qu'on passe devant : même un agressif ne frappe pas à tous les tours, ni deux ans de suite la même cible
+    const recidive = j.dernierCoupAn === e.an - 1 && j.dernierCible === leader.id;
+    d.coup = (!recidive && h() < (strat === "agressif" ? .6 : .35)) ? { type: plein && leader.staff > 2 ? "debaucher" : "rumeur", cible: leader.id } : null;
     if (d.coup) dispo -= M.COUPS[d.coup.type] * 1.6; // en comptant le risque de payer des dommages
   }
   // choix : par rentabilité, dans la limite de la trésorerie (+ emprunt si très rentable)

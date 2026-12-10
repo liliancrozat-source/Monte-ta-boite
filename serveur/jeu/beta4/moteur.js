@@ -336,7 +336,7 @@ function resoudre(e, decs) {
   for (const j of J) {
     const c = decs[j.id].coup; if (!c || e.sansCoups) continue;
     const t = J[c.cible]; if (!t || t === j) continue;
-    j.coups++;
+    j.coups++; j.dernierCoupAn = an; j.dernierCible = t.id;
     const pris = h() < 1 / 3, cout = COUPS[c.type];
     j.caisse -= cout; fl[j.id].coups += cout;
     if (c.type === "rumeur") mods[t.id].rumeur = true;

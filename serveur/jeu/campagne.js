@@ -250,7 +250,7 @@ const NIVEAUX = [
     n: 9, titre: "Coups bas", coups: true,
     histoire: "Tes trois voisins ne reculent devant rien : rumeurs et débauchages à tour de bras. Tiens bon, et rends-leur la monnaie si tu l'oses, sans te faire prendre.",
     secteurs: null, duree: 5, difficulte: "normal",
-    v4: { profil: "cuisinier", apport: 65000, botsApport: 60000, bots: ["agressif", "agressif", "agressif"], climat: "reprise", regle: "normal" },
+    v4: { profil: "cuisinier", apport: 65000, botsApport: 42000, bots: ["agressif", "agressif", "agressif"], climat: "reprise", regle: "normal" },
     bots: [{}, {}, {}],
     mission: "Survis aux coups bas et passe devant",
     paliers: [
@@ -339,7 +339,7 @@ const NIVEAUX = [
     n: 16, titre: "Les requins",
     histoire: "Trois requins se partagent le quai et ne reculent devant rien : rumeurs et débauchages tous les ans. Tiens bon, et rends-leur la monnaie si tu l'oses.",
     secteurs: null, duree: 5, difficulte: "normal",
-    v4: { profil: "cuisinier", apport: 60000, botsApport: 80000, bots: ["agressif", "agressif", "agressif"], climat: "reprise", regle: "normal" },
+    v4: { profil: "cuisinier", apport: 60000, botsApport: 55000, bots: ["agressif", "agressif", "agressif"], climat: "reprise", regle: "normal" },
     bots: [{}, {}, {}],
     mission: "Survis aux requins",
     paliers: [

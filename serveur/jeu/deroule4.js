@@ -199,6 +199,10 @@ function resoudre(etat, decisionsHumains) {
     else { const d = decisionsHumains[j.ref]; decs[j.id] = d ? { ...d } : defaut(j); }
     // sans trésorerie, un humain ne peut pas dépenser ce qu'il n'a pas : on complète par un emprunt automatique si la caisse plonge
   }
+  // les bots ne s'acharnent pas tous sur la même cible : au plus un coup en douce de bot par victime et par an
+  const hc = rngDe(etat, "coups", e.an, 0), parCible = {};
+  for (const j of e.joueurs) { const c = decs[j.id] && decs[j.id].coup; if (c && etat.joueurs[j.ref].bot) (parCible[c.cible] = parCible[c.cible] || []).push(j.id); }
+  for (const ids of Object.values(parCible)) if (ids.length > 1) { const garde = ids[Math.floor(hc() * ids.length)]; ids.forEach((id) => { if (id !== garde) decs[id].coup = null; }); }
   const avant = e.joueurs.map((j) => ({ caisse: j.caisse, dette: M4.dette(j), staff: j.staff, rang: M4.classement(e).indexOf(j.id), rep: j.rep, investi: j.investi, surface: M4.surfTot(j), b2: !!j.b2, renov: j.renov || 0 }));
   const copie = JSON.parse(JSON.stringify(decs));
   // ce que la jauge annonçait (situation de départ) et ce qu'y ajoutent tes propres achats : pour expliquer l'écart au bilan
