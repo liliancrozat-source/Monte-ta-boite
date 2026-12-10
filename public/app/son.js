@@ -34,8 +34,18 @@ function demarrer() {
   return true;
 }
 // Premier toucher : on débloque le son et on lance la musique si elle est active.
-const debloquer = () => { if (demarrer()) { lancerMusique(); removeEventListener("pointerdown", debloquer); removeEventListener("keydown", debloquer); } };
-addEventListener("pointerdown", debloquer); addEventListener("keydown", debloquer);
+// L'iPhone ne débloque le son que sur certains gestes (doigt levé, clic) : on écoute tous ces gestes,
+// on joue un son muet pour réveiller la sortie, et on ne s'arrête d'écouter qu'une fois le son vraiment actif.
+const GESTES = ["pointerdown", "touchend", "click", "keydown"];
+const debloquer = () => {
+  if (!demarrer()) return;
+  try { const b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0); } catch (e) {}
+  const fin = () => { if (ctx.state !== "running") return; lancerMusique(); GESTES.forEach((g) => removeEventListener(g, debloquer, true)); };
+  if (ctx.state === "running") fin(); else ctx.resume().then(fin, () => {});
+};
+GESTES.forEach((g) => addEventListener(g, debloquer, true));
+// au retour dans l'appli (après l'avoir quittée), le navigateur peut avoir suspendu le son : on le relance au premier geste
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx && ctx.state !== "running") GESTES.forEach((g) => addEventListener(g, debloquer, true)); });
 
 export const lireReglages = () => ({ ...reglages });
 export function regler(nom, v) {
