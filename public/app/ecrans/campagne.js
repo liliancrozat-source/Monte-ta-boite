@@ -72,7 +72,10 @@ export function Campagne({ arg }) {
   const etats = etatsDe(progres, seuil), suivant = etats.indexOf("actuel") + 1;
   const ouvert2 = etoilesChap(progres, 1) >= seuil;
   const titres = useMemo(() => Object.fromEntries(((d && d.niveaux) || []).map((x) => [x.n, x.titre])), [d && d.niveaux]);
-  const carte = useMemo(() => dessinerCarte({ etats, titres, seuil, ouvert2 }), [etats.join(","), titres, seuil, ouvert2]);
+  // thème sombre : la carte passe en version de nuit
+  const [nuit, setNuit] = useState(() => document.documentElement.dataset.theme === "sombre");
+  useEffect(() => { const f = () => setNuit(document.documentElement.dataset.theme === "sombre"); addEventListener("theme", f); return () => removeEventListener("theme", f); }, []);
+  const carte = useMemo(() => dessinerCarte({ etats, titres, seuil, ouvert2, nuit }), [etats.join(","), titres, seuil, ouvert2, nuit]);
   const chap = suivant > 10 || (suivant === 0 && ouvert2 && progres[11]) ? 2 : 1;
   const [vue, setVue] = useState(null); // le chapitre affiché en haut : celui où on a fait défiler la carte
   const vueC = vue || chap;

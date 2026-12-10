@@ -1,6 +1,30 @@
 // La carte de la campagne : Montmartre (chapitre 1) en bas, Marseille (chapitre 2) au-dessus.
 // Chaque niveau est un rond sur le chemin, devant sa boutique ; le quartier s'embellit en montant.
 // Le dessin est généré une fois (chaîne SVG) ; les ronds portent data-n pour ouvrir la fiche du niveau.
+// ---------- version de nuit (thème sombre) ----------
+// Le décor est assombri et bleui couleur par couleur ; les lumières (vitrines, fenêtres allumées, réverbères, la statue dorée)
+// gardent leur éclat et reçoivent un halo ; on ajoute la lune et les étoiles. Le chemin et les ronds restent tels quels.
+let NUIT = false;
+const GARDE = new Set(["#FFD98A", "#FFE7A3", "#F2B134", "#E8C35A", "#FFD166"]);
+function teinte(hex) {
+  let h = hex.toUpperCase(); if (h.length === 4) h = "#" + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+  if (GARDE.has(h)) return h;
+  const v = parseInt(h.slice(1), 16), r = v >> 16, g = (v >> 8) & 255, b = v & 255;
+  const c = (x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, "0");
+  return "#" + c(r * .36 + 12) + c(g * .4 + 16) + c(b * .5 + 44);
+}
+function deNuit(decor, [lx, ly]) {
+  const sombre = decor.replace(/#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b/g, teinte);
+  let halos = "";
+  // halo autour de chaque vitrine ou fenêtre allumée
+  decor.replace(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)"[^>]*fill="#FFD98A"/g, (_, x, y, w, h) => { halos += `<ellipse cx="${+x + w / 2}" cy="${+y + h / 2}" rx="${w * .9 + 6}" ry="${h * .9 + 6}" fill="url(#cr-lueur)"/>`; });
+  // halo des réverbères
+  decor.replace(/<path d="M([\d.-]+) ([\d.-]+) h10 l-2 -9 h-6z" fill="#FFD98A"/g, (_, x, y) => { halos += `<circle cx="${+x + 5}" cy="${+y - 4}" r="26" fill="url(#cr-lueur)"/>`; });
+  let ciel = "";
+  for (let k = 0; k < 46; k++) { const x = (k * 97 + 13) % 390, y = (k * 53 + 7) % 190, t = k % 5 === 0 ? 1.6 : .9; ciel += `<circle cx="${x}" cy="${y}" r="${t}" fill="#FFF8EE" opacity="${.5 + (k % 3) * .2}"${k % 7 === 0 ? ' class="cr-lum"' : ""}/>`; }
+  ciel += `<circle cx="${lx}" cy="${ly}" r="30" fill="#F4EEDC" opacity=".12"/><circle cx="${lx}" cy="${ly}" r="17" fill="#F4EEDC"/><circle cx="${lx + 7}" cy="${ly - 4}" r="15" fill="${teinte("#CFE6F0")}"/>`;
+  return `<defs><radialGradient id="cr-lueur"><stop offset="0" stop-color="#FFD98A" stop-opacity=".55"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient></defs>${sombre}<g style="mix-blend-mode:screen">${halos}</g>${ciel}`;
+}
 function paris(ETAT, TITRES) {
   const out = [];
 
@@ -88,7 +112,7 @@ function facade(x, sol, w, et = 3, opts = {}) {
   s += `<rect x="${x}" y="${haut}" width="${w}" height="${sol - haut}" fill="${mur}" stroke="${TR}" stroke-width="1.6"/>`;
   if (R >= 2) s += `<rect x="${x - 2}" y="${haut}" width="${w + 4}" height="${R === 3 ? 6 : 4}" fill="${PIERRE2}" stroke="${TR}" stroke-width="1.5"/>${R === 3 ? `<path d="M${x} ${haut + 6} H${x + w}" stroke="#E0A526" stroke-width="1.2"/>` : ""}`;
   for (let r = 0; r < et; r++) { const y = haut + 6 + r * eh;
-    for (let c = 0; c < cols; c++) { const cx = x + 4 + c * pas + pas / 2, lit = opts.lum && (r * 3 + c * 7 + x) % 11 === 0;
+    for (let c = 0; c < cols; c++) { const cx = x + 4 + c * pas + pas / 2, lit = opts.lum && (r * 3 + c * 7 + x) % (NUIT ? 4 : 11) === 0;
       if (R <= 1) { const vol = ["#5E8C6A", "#6C8FB0", "#9A6B8C", "#5E8C6A"][k % 4]; s += `<rect x="${cx - 10.5}" y="${y}" width="5" height="${eh - 9}" fill="${vol}" stroke="${TR}" stroke-width=".9"/><rect x="${cx + 5.5}" y="${y}" width="5" height="${eh - 9}" fill="${vol}" stroke="${TR}" stroke-width=".9"/>`; }
       s += `<rect x="${cx - 4.5}" y="${y}" width="9" height="${eh - 9}" rx="${R === 3 ? 4.5 : 1}" fill="${lit ? LUM : VITRE}" stroke="${TR}" stroke-width="1.1" ${lit ? 'class="cr-lum"' : ""}/>`;
       if (R === 3 && r === 0) s += `<rect x="${cx - 6}" y="${y + eh - 11}" width="12" height="4" rx="1" fill="#7A5A44"/><circle cx="${cx - 3}" cy="${y + eh - 12}" r="2" fill="#E07A8F"/><circle cx="${cx + 1}" cy="${y + eh - 12.5}" r="2" fill="#C8553D"/><circle cx="${cx + 4}" cy="${y + eh - 12}" r="1.8" fill="#7FAE7A"/>`; }
@@ -260,6 +284,7 @@ add(`<g transform="translate(300 1286)"><rect x="-14" y="-44" width="28" height=
   <g transform="translate(0 -48)"><g class="cr-moulin"><path transform="translate(0 48)" d="M0 -48 L-34 -82 L-28 -88 L0 -52 M0 -48 L34 -82 L28 -88 L0 -52 M0 -48 L-34 -14 L-28 -8 L0 -44 M0 -48 L34 -14 L28 -8 L0 -44" fill="#F3EEE3" stroke="${TR}" stroke-width="1.4"/></g></g><circle cx="0" cy="-48" r="3" fill="${INK}"/></g>`);
 arbre(200, 1272); reverbere(140, 1276); terrasse(30, 1262);
 
+const nDecor = out.length;
 // ---------- le chemin et les ronds, par-dessus la ville ----------
 const RY = 40; // le chemin suit le milieu de la chaussée
 const pos = {}, PTS = [];
@@ -313,7 +338,7 @@ pos[10] = N10;
 noeud(10, N10, ETAT[10], true);
 
 
-  return { svg: out.join(""), pos, H };
+  return { svg: NUIT ? deNuit(out.slice(0, nDecor).join(""), [[320, 64], [70, 70]][ETAT.__ch] || [320, 64]) + out.slice(nDecor).join("") : out.join(""), pos, H };
 }
 function marseille(ETAT, TITRES) {
   const out = [];
@@ -331,7 +356,7 @@ function ciel() {
     <pattern id="cm-rideau" width="6" height="5" patternUnits="userSpaceOnUse"><rect width="6" height="5" fill="#A7A9B2"/><path d="M0 4.5 H6" stroke="#868896" stroke-width="1.2"/></pattern>
     <radialGradient id="cm-spot"><stop offset="0" stop-color="#FFE7A3" stop-opacity=".95"/><stop offset="1" stop-color="#FFE7A3" stop-opacity="0"/></radialGradient></defs>
     <rect width="${W}" height="${H}" fill="url(#cm-cg)"/>`);
-  add(`<circle cx="70" cy="70" r="20" fill="#FFD166"/><circle cx="70" cy="70" r="30" fill="#FFD166" opacity=".25"/>`);
+  if (!NUIT) add(`<circle cx="70" cy="70" r="20" fill="#FFD166"/><circle cx="70" cy="70" r="30" fill="#FFD166" opacity=".25"/>`);
   // la mer à l'horizon et les îles du Frioul, le château d'If
   add(`<rect x="0" y="150" width="${W}" height="100" fill="#4FA3C7"/><path d="M0 150 H${W}" stroke="#3E8CB0" stroke-width="2"/>`);
   add(`<path d="M10 160 q14 -12 30 -4 q12 -8 24 2 q10 4 20 2 v6 H10Z" fill="#D8CDB8" stroke="${TR}" stroke-width="1.2"/><path d="M300 158 q18 -14 40 -4 q16 -6 30 4 v6 H300Z" fill="#D8CDB8" stroke="${TR}" stroke-width="1.2"/>`);
@@ -370,7 +395,7 @@ function facade(x, sol, w, et, R, k) {
   s += `<rect x="${x}" y="${haut}" width="${w}" height="${sol - haut}" fill="${mur}" stroke="${TR}" stroke-width="1.6"/><path d="M${x} ${haut + 3} H${x + w}" stroke="${TR}" stroke-width="1" stroke-dasharray="3 2"/>`;
   if (R === 0) s += `<ellipse cx="${x + w * .35}" cy="${haut + 30}" rx="${w * .14}" ry="9" fill="#000" opacity=".06"/><ellipse cx="${x + w * .7}" cy="${sol - 75}" rx="${w * .1}" ry="7" fill="#000" opacity=".05"/>`;
   for (let r = 0; r < et; r++) { const y = haut + 7 + r * eh;
-    for (let c = 0; c < cols; c++) { const cx = x + 4 + c * pas + pas / 2, lit = (r * 3 + c * 7 + x) % 13 === 0;
+    for (let c = 0; c < cols; c++) { const cx = x + 4 + c * pas + pas / 2, lit = (r * 3 + c * 7 + x) % (NUIT ? 4 : 13) === 0;
       const ouvert = (r + c + k) % 3 !== 0, fw = R === 3 ? 12 : 9;
       s += `<rect x="${cx - fw / 2}" y="${y}" width="${fw}" height="${eh - 10}" fill="${lit ? LUM : VITRE}" stroke="${TR}" stroke-width="1" ${lit ? 'class="cr-lum"' : ""}/>`;
       s += ouvert ? `<rect x="${cx - fw / 2 - 5}" y="${y}" width="5" height="${eh - 10}" fill="${vol}" stroke="${TR}" stroke-width=".8"/><rect x="${cx + fw / 2}" y="${y}" width="5" height="${eh - 10}" fill="${vol}" stroke="${TR}" stroke-width=".8"/>`
@@ -505,6 +530,7 @@ ciel();
 RANGS.forEach(rangee);
 port(1250);
 
+const nDecor = out.length;
 // ---------- le chemin et les ronds ----------
 const RY = 40, pos = {};
 RANGS.forEach(({ sol, esc, g, d }) => { const xG = esc === "D" ? 83 : 129, xD = esc === "D" ? 260 : 307, xE = esc === "D" ? 347 : 43, y = sol + RY; pos[g] = [xG, y]; pos[d] = [xD, y]; pos["e" + sol] = [xE, y]; });
@@ -543,7 +569,7 @@ pos[20] = N20;
 [11, 12, 13, 14, 15, 16, 17, 18, 19].forEach((n) => noeud(n, pos[n], ETAT[n]));
 noeud(20, N20, ETAT[20], true);
 
-  return { svg: out.join(""), pos, H };
+  return { svg: NUIT ? deNuit(out.slice(0, nDecor).join(""), [[320, 64], [70, 70]][ETAT.__ch] || [320, 64]) + out.slice(nDecor).join("") : out.join(""), pos, H };
 }
 // le passage d'un chapitre à l'autre : le train de Paris à Marseille
 function passage(y, ouvert, seuil) {
@@ -555,14 +581,15 @@ function passage(y, ouvert, seuil) {
     <g transform="translate(195 32)"><rect x="-92" y="-14" width="184" height="30" rx="10" fill="#2A9D8F" stroke="${INK}" stroke-width="2.5"/><text y="0" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="9" fill="#DFF3EF" letter-spacing="1">CHAPITRE 2 · MARSEILLE</text>
       <text y="12" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="10" fill="#fff">${ouvert ? "Ouvert : en voiture !" : "🔒 " + seuil + " ★ au chapitre 1 pour y aller"}</text></g></g>`;
 }
-export function dessinerCarte({ etats, titres, seuil, ouvert2 }) {
+export function dessinerCarte({ etats, titres, seuil, ouvert2, nuit }) {
+  NUIT = !!nuit;
   const E = {}; etats.forEach((e, i) => { E[i + 1] = e; });
   const T = (n) => titres[n] || "Niveau " + n;
   const TT = new Proxy({}, { get: (_, n) => T(+n) });
-  const m = marseille(E, TT), p = paris(E, TT), BANDE = 110, oP = m.H + BANDE, H = oP + p.H;
+  const Em = Object.assign({}, E, { __ch: 1 }), m = marseille(Em, TT), p = paris(E, TT), BANDE = 110, oP = m.H + BANDE, H = oP + p.H;
   const pos = {};
   Object.entries(m.pos).forEach(([n, [x, y]]) => { if (/^\d+$/.test(n)) pos[n] = [x, y]; });
   Object.entries(p.pos).forEach(([n, [x, y]]) => { if (/^\d+$/.test(n)) pos[n] = [x, y + oP]; });
-  const svg = `<svg class="carte-rue" viewBox="0 0 390 ${H}" role="img" aria-label="Carte de la campagne">${m.svg}${passage(m.H, ouvert2, seuil)}<g transform="translate(0 ${oP})">${p.svg}</g></svg>`;
+  const svg = `<svg class="carte-rue" viewBox="0 0 390 ${H}" role="img" aria-label="Carte de la campagne">${m.svg}${NUIT ? passage(m.H, ouvert2, seuil).replace(/#[0-9A-Fa-f]{6}\b/g, (c) => ["#FFF8EE", "#DFF3EF", "#2A9D8F"].includes(c.toUpperCase()) ? c : teinte(c)) : passage(m.H, ouvert2, seuil)}<g transform="translate(0 ${oP})">${p.svg}</g></svg>`;
   return { svg, pos, H, debutChap1: oP };
 }

@@ -1826,3 +1826,5 @@ body.glisse-g.plein .ecran > :not(.barre) { animation: glisse-g-plein .3s cubic-
 .b4-jauge-sous .jg-oui, .b4-jauge-sous .jg-non { display: block; padding-left: 1.1em; text-indent: -1.1em; }
 .b4-jauge-sous .jg-oui { color: #2E7D4F; } .b4-jauge-sous .jg-non { color: #A8452F; margin-top: 2px; }
 html[data-theme="sombre"] .b4-jauge-sous .jg-oui { color: #7FD0A0; } html[data-theme="sombre"] .b4-jauge-sous .jg-non { color: #F09A82; }
+
+html[data-theme="sombre"] .campagne2 { background: linear-gradient(#1F2A55 50%, #3D3E5C 50%); }
