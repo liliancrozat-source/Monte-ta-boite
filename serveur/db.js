@@ -31,6 +31,8 @@ async function preparer() {
 // Migrations ponctuelles, faites une seule fois (repérées dans la table meta)
 async function migrations() {
   await pool.query("create table if not exists meta (cle text primary key, valeur text)");
+  // Décembre 2026 : début de la mesure du temps passé dans les menus
+  await pool.query("insert into meta (cle, valeur) values ('menu-depuis', to_char((now() at time zone 'Europe/Paris')::date, 'YYYY-MM-DD')) on conflict do nothing");
   // Décembre 2026 : la campagne passe aux règles de la bêta 2 (missions et seuils changés) : les étoiles repartent de zéro
   const fait = (await pool.query("select 1 from meta where cle = 'campagne-beta2'")).rows.length;
   if (!fait) await transaction(async (t) => {

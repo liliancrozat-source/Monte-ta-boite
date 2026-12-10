@@ -10,34 +10,40 @@ const D = require("./jeu/donnees");
 const A = require("./jeu/actions");
 
 // ---------- temps passé ----------
+// Chaque morceau de temps visible est rangé « en partie » si l'écran d'une partie est ouvert, sinon « dans les menus ».
 const MAX_MORCEAU = 30 * 60; // au-delà, l'appli est sûrement restée ouverte sans personne devant
-async function ajouterTemps(joueurId, secondes) {
-  const s = Math.max(0, Math.min(MAX_MORCEAU, Math.round(secondes)));
-  await q(`insert into activite (joueur_id, jour, secondes) values ($1, (now() at time zone 'Europe/Paris')::date, $2)
-    on conflict (joueur_id, jour) do update set secondes = activite.secondes + $2`, [joueurId, s]);
+async function ajouterTemps(joueurId, secondes, menu) {
+  const s = Math.max(0, Math.min(MAX_MORCEAU, Math.round(secondes))), m = menu ? s : 0;
+  await q(`insert into activite (joueur_id, jour, secondes, secondes_menu) values ($1, (now() at time zone 'Europe/Paris')::date, $2, $3)
+    on conflict (joueur_id, jour) do update set secondes = activite.secondes + $2, secondes_menu = activite.secondes_menu + $3`, [joueurId, s, m]);
+}
+// Enregistre le temps écoulé depuis le dernier point, et repart de maintenant.
+function compter(socket) {
+  if (!socket.data.depuis) return;
+  const s = (Date.now() - socket.data.depuis) / 1000; socket.data.depuis = Date.now();
+  ajouterTemps(socket.data.joueurId, s, !socket.data.partie).catch(() => {});
 }
 // À brancher sur chaque connexion directe : début quand l'appli devient visible, fin quand elle se cache ou se coupe.
 function suivreSocket(socket) {
-  const id = socket.data.joueurId;
   return (visible) => {
-    if (visible && !socket.data.depuis) { socket.data.depuis = Date.now(); ajouterTemps(id, 0).catch(() => {}); }
-    else if (!visible && socket.data.depuis) { const s = (Date.now() - socket.data.depuis) / 1000; socket.data.depuis = null; ajouterTemps(id, s).catch(() => {}); }
+    if (visible && !socket.data.depuis) { socket.data.depuis = Date.now(); ajouterTemps(socket.data.joueurId, 0, false).catch(() => {}); }
+    else if (!visible && socket.data.depuis) { compter(socket); socket.data.depuis = null; }
   };
 }
 // Toutes les 5 minutes, on enregistre le temps des sessions en cours (rien n'est perdu si le serveur redémarre)
 function vidangePeriodique(io) {
   setInterval(async () => {
-    try {
-      for (const s of await io.fetchSockets()) if (s.data.depuis) {
-        const sec = (Date.now() - s.data.depuis) / 1000; s.data.depuis = Date.now();
-        await ajouterTemps(s.data.joueurId, sec);
-      }
-    } catch (e) { console.error("stats", e.message); }
+    try { for (const s of await io.fetchSockets()) compter(s); } catch (e) { console.error("stats", e.message); }
   }, 5 * 60 * 1000).unref();
 }
 
+// ---------- bandeau de pub : estimation ----------
+// Scénario central : eCPM d'une bannière mobile ≈ 1 $ (0,85 €) pour 1 000 affichages, bannière renouvelée toutes les 30 s,
+// 90 % des emplacements remplis. Soit 0,85 / 1000 × 2 × 0,9 ≈ 0,00153 € par minute passée dans les menus.
+const PUB = { ecpm: 0.85, parMinute: 2, remplissage: 0.9 };
+const EUROS_PAR_MINUTE = PUB.ecpm / 1000 * PUB.parMinute * PUB.remplissage;
+
 // ---------- le tableau ----------
-const mode = (p) => p.reglages.campagne ? "campagne" : p.reglages.classe ? "classe" : p.humains > 1 ? "potes" : "solo";
 const AVANT = ["secteur", "local", "attribution", "enchere", "repli", "revelation"];
 function etape(arretee) {
   if (!arretee) return null;
@@ -50,11 +56,33 @@ const mediane = (l) => { if (!l.length) return null; const s = l.slice().sort((a
 // admin : ses parties de test sont exclues des stats (parties, abandons, campagne, équilibrage) ;
 // une partie où il joue avec d'autres vrais joueurs compte, mais pas ses propres résultats.
 async function tableau(admin) {
-  // activité
-  const comptes = (await q(`select count(*) n, count(*) filter (where cree_le > now() - interval '7 days') nouveaux from joueurs`)).rows[0];
-  const jours = (await q(`select to_char(jour, 'YYYY-MM-DD') jour, count(*) joueurs, sum(secondes) secondes from activite where jour > (now() at time zone 'Europe/Paris')::date - 14 group by activite.jour order by activite.jour`)).rows;
-  const aujourd = (await q(`select count(*) n from activite where jour = (now() at time zone 'Europe/Paris')::date`)).rows[0].n;
-  const sept = (await q(`select count(distinct joueur_id) n, coalesce(sum(secondes), 0) s from activite where jour > (now() at time zone 'Europe/Paris')::date - 7`)).rows[0];
+  // activité (le compte admin compte ici, sauf dans l'estimation des revenus)
+  const jourParis = `(now() at time zone 'Europe/Paris')::date`;
+  const jours = (await q(`select to_char(jour, 'YYYY-MM-DD') jour, count(*) filter (where secondes > 0) joueurs, sum(secondes) secondes from activite where jour > ${jourParis} - 14 group by activite.jour order by activite.jour`)).rows;
+  const per = (await q(`select
+      count(*) filter (where jour = ${jourParis} and secondes > 0) j1, coalesce(sum(secondes) filter (where jour = ${jourParis}), 0) s1,
+      count(distinct joueur_id) filter (where jour > ${jourParis} - 7 and secondes > 0) j7, coalesce(sum(secondes) filter (where jour > ${jourParis} - 7), 0) s7,
+      coalesce(sum(secondes), 0) stout
+    from activite`)).rows[0];
+  const deja = (await q(`select count(*) n from joueurs j where exists (select 1 from activite a where a.joueur_id = j.id and a.secondes > 0)
+    or exists (select 1 from participants pa where pa.joueur_id = j.id)`)).rows[0].n;
+
+  // bandeau de pub : temps dans les menus, sans l'admin. Avant le début de la mesure, on l'estime avec la part de menus observée depuis.
+  const depuis = ((await q("select valeur from meta where cle = 'menu-depuis'")).rows[0] || {}).valeur || null;
+  const m = (await q(`select
+      coalesce(sum(secondes_menu) filter (where jour = ${jourParis}), 0) m1,
+      coalesce(sum(secondes_menu) filter (where jour = ${jourParis} - 1), 0) mhier,
+      coalesce(sum(secondes) filter (where jour = ${jourParis} - 1 and jour < $2::date), 0) thier_avant,
+      coalesce(sum(secondes_menu) filter (where jour > ${jourParis} - 7), 0) m7,
+      coalesce(sum(secondes) filter (where jour > ${jourParis} - 7 and jour < $2::date), 0) t7_avant,
+      coalesce(sum(secondes_menu), 0) mtout,
+      coalesce(sum(secondes) filter (where jour < $2::date), 0) ttout_avant,
+      coalesce(sum(secondes) filter (where jour >= $2::date), 0) tmesure
+    from activite where joueur_id <> $1`, [admin, depuis || "1970-01-01"])).rows[0];
+  for (const k in m) m[k] = Number(m[k]);
+  const part = m.tmesure > 600 ? m.mtout / m.tmesure : null; // part du temps passée dans les menus, une fois assez de recul
+  const rev = (menuMesure, avant) => { const est = part === null ? 0 : avant * part; return { minutes: (menuMesure + est) / 60, euros: (menuMesure + est) / 60 * EUROS_PAR_MINUTE, estime: avant > 0 }; };
+  const revenus = { depuis, part, hypotheses: PUB, aujourdhui: rev(m.m1, 0), hier: rev(m.mhier, m.thier_avant), sept: rev(m.m7, m.t7_avant), tout: rev(m.mtout, m.ttout_avant) };
 
   // parties des 60 derniers jours, avec le nombre d'humains
   const parties = (await q(`select p.id, p.code, p.etat, p.reglages, p.lance_le, p.maj_le, p.jeu,
@@ -64,12 +92,6 @@ async function tableau(admin) {
         and (select count(*) from participants x where x.partie_id = p.id and x.joueur_id is not null) = 1)
     order by p.id desc limit 600`, [admin])).rows;
   for (const p of parties) p.humains = Number(p.humains);
-  const modes = { solo: { lancees: 0, terminees: 0 }, potes: { lancees: 0, terminees: 0 }, classe: { lancees: 0, terminees: 0 }, campagne: { lancees: 0, terminees: 0 } };
-  const ilYa7 = Date.now() - 7 * 864e5;
-  for (const p of parties) if (new Date(p.lance_le) > ilYa7) {
-    const m = modes[mode(p)]; m.lancees++;
-    if (p.etat === "terminee" && !(p.jeu.deroule && p.jeu.deroule.arretee)) m.terminees++;
-  }
 
   // où l'on décroche : parties arrêtées ou laissées en plan
   const abandons = {};
@@ -129,17 +151,13 @@ async function tableau(admin) {
       pseudo: x.pseudo, vuLe: x.vu_le, creeLe: x.cree_le, minutes: Math.round(Number(x.secondes) / 60), jours: Number(x.jours), revenu: !!x.revenu,
       lancees: Number(x.lancees), tuto: !!x.tuto, niveauMax: Number(x.niveau_max), admin: String(x.id) === String(admin),
       ...(String(x.id) === String(admin) ? {} : { terminees: Number(x.terminees), abandonnees: Number(x.abandonnees), niveau: Number(x.niveaux), etoiles: Number(x.etoiles) }) }));
-  // l'entonnoir : de l'inscription au retour, pour tous et pour les inscrits de la semaine
-  const entonnoir = (liste) => ({ inscrits: liste.length, lance: liste.filter((j) => j.lancees > 0).length, tuto: liste.filter((j) => j.tuto).length,
-    termine: liste.filter((j) => j.terminees > 0).length, revenu: liste.filter((j) => j.jours >= 2).length, semaine: liste.filter((j) => j.revenu).length });
-  const vrais = joueurs.filter((j) => !j.admin);
-  const funnel = { tous: entonnoir(vrais), semaine: entonnoir(vrais.filter((j) => new Date(j.creeLe) > new Date(Date.now() - 7 * 864e5))) };
 
   const avis = (await q(`select count(*) n, count(*) filter (where cree_le > now() - interval '7 days') recents from avis`)).rows[0];
   return {
-    activite: { comptes: Number(comptes.n), nouveaux: Number(comptes.nouveaux), aujourdhui: Number(aujourd), sept: Number(sept.n), minutesSept: Math.round(Number(sept.s) / 60),
-      jours: jours.map((x) => ({ jour: x.jour, joueurs: Number(x.joueurs), minutes: Math.round(Number(x.secondes) / 60) })), modes },
-    joueurs, funnel,
+    activite: { aujourdhui: Number(per.j1), sept: Number(per.j7), deja: Number(deja),
+      minutes: { aujourdhui: Math.round(per.s1 / 60), sept: Math.round(per.s7 / 60), tout: Math.round(per.stout / 60) },
+      jours: jours.map((x) => ({ jour: x.jour, joueurs: Number(x.joueurs), minutes: Math.round(Number(x.secondes) / 60) })) },
+    revenus, joueurs,
     decrochage: { campagne: campagne.map(({ joueurs, ...c }) => c), abandons: Object.entries(abandons).map(([etape, n]) => ({ etape, n })),
       durees: Object.entries(durees).map(([annees, l]) => ({ annees: Number(annees), parties: l.length, minutes: Math.round(mediane(l)) })) },
     equilibrage: { gammes, ...eq },
@@ -158,4 +176,4 @@ function routes() {
   return r;
 }
 
-module.exports = { routes, suivreSocket, vidangePeriodique };
+module.exports = { routes, suivreSocket, vidangePeriodique, compter };

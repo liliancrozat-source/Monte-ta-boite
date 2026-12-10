@@ -6,6 +6,7 @@ import { api } from "../api.js";
 const duree = (min) => min >= 60 ? Math.floor(min / 60) + " h " + String(min % 60).padStart(2, "0") : min + " min";
 const ilYa = (d) => { if (!d) return "jamais"; const m = Math.floor((Date.now() - new Date(d)) / 60000); return m < 5 ? "en ligne" : m < 60 ? "il y a " + m + " min" : m < 1440 ? "il y a " + Math.floor(m / 60) + " h" : "il y a " + Math.floor(m / 1440) + " j"; };
 const inscrit = (d) => { const j = Math.floor((Date.now() - new Date(d)) / 864e5); return j < 1 ? "aujourd'hui" : j < 2 ? "hier" : "il y a " + j + " jours"; };
+const eurosFins = (e) => e.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " €";
 const JOURS = ["di", "lu", "ma", "me", "je", "ve", "sa"];
 const JOURS_LONGS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const pc = (a, b) => b ? Math.round(100 * a / b) + " %" : "–";
@@ -21,7 +22,6 @@ export function Stats() {
   const [tous, setTous] = useState(false);
   const [filtre, setFiltre] = useState("recents");
   const [cherche, setCherche] = useState("");
-  const [vueF, setVueF] = useState("tous");
   const [sel, setSel] = useState(13);
   useEffect(() => { api("/stats").then(setD).catch((e) => { setErr(e.message); toast(e.message); }); }, []);
   const entete = html`<${EnteteSimple} surtitre="Admin" titre="Tableau de bord" retour="#/profil" />`;
@@ -34,27 +34,22 @@ export function Stats() {
   const ab = d.decrochage.abandons.slice().sort((x, y) => y.n - x.n), maxAb = Math.max(1, ...ab.map((x) => x.n));
   return html`<div class="ecran stats">${entete}
     <main class="contenu">
-      <div class="st-cartes">
-        <div><small>AUJOURD'HUI</small><b>${a.aujourdhui}</b><span>joueur${a.aujourdhui > 1 ? "s" : ""} actif${a.aujourdhui > 1 ? "s" : ""}</span></div>
-        <div><small>7 DERNIERS JOURS</small><b>${a.sept}</b><span>joueur${a.sept > 1 ? "s" : ""} actif${a.sept > 1 ? "s" : ""}</span></div>
-        <div><small>TEMPS DE JEU · 7 J</small><b>${duree(a.minutesSept)}</b><span>${a.sept ? duree(Math.round(a.minutesSept / a.sept)) + " par joueur" : "–"}</span></div>
-        <div><small>COMPTES</small><b>${a.comptes}</b><span>+${a.nouveaux} cette semaine</span></div>
+      <h2 class="st-titre">Joueurs actifs</h2>
+      <div class="st-cartes trois">
+        <div><small>AUJOURD'HUI</small><b>${a.aujourdhui}</b></div>
+        <div><small>7 JOURS</small><b>${a.sept}</b></div>
+        <div><small>DEPUIS LE DÉBUT</small><b>${a.deja}</b><span>ont joué au moins 1 fois</span></div>
       </div>
-
-      <${Section} titre="Est-ce que ça accroche ?" sous="De l'inscription au retour. « Revenus dans la semaine » : rejoué entre le lendemain et 7 jours après l'inscription.">
-        <div class="st-onglets">${[["tous", "Tous les inscrits"], ["semaine", "Inscrits cette semaine"]].map(([k, t]) => html`<button type="button" class=${vueF === k ? "on" : ""} onClick=${() => setVueF(k)}>${t}</button>`)}</div>
-        ${(() => { const f = d.funnel[vueF]; return [["Inscrits", f.inscrits], ["Ont lancé une partie", f.lance], ["Ont réussi le tuto (niveau 1)", f.tuto], ["Ont terminé une partie", f.termine], ["Revenus un autre jour", f.revenu], ["Revenus dans la semaine", f.semaine]]
-          .map(([t, n], k) => html`<div class="st-ligne"><span class="t">${t}</span><${Barre} x=${n} max=${f.inscrits} c=${k ? "var(--vert)" : "var(--or)"} /><b class="st-nb">${n}${k ? html`<small>${pc(n, f.inscrits)}</small>` : ""}</b></div>`); })()}
-      </${Section}>
+      <h2 class="st-titre">Temps de jeu</h2>
+      <div class="st-cartes trois">
+        <div><small>AUJOURD'HUI</small><b>${duree(a.minutes.aujourdhui)}</b>${a.aujourdhui ? html`<span>${duree(Math.round(a.minutes.aujourdhui / a.aujourdhui))} / joueur</span>` : null}</div>
+        <div><small>7 JOURS</small><b>${duree(a.minutes.sept)}</b>${a.sept ? html`<span>${duree(Math.round(a.minutes.sept / a.sept))} / joueur</span>` : null}</div>
+        <div><small>DEPUIS LE DÉBUT</small><b>${duree(a.minutes.tout)}</b></div>
+      </div>
 
       <${Section} titre="Joueurs actifs par jour" sous="Les 14 derniers jours. Touche une barre pour le détail du jour.">
         <div class="st-jours">${jours.map((j, k) => html`<button type="button" class=${sel === k ? "on" : ""} onClick=${() => setSel(k)} aria-label=${j.jour + " " + j.label + " : " + j.joueurs + " joueur(s), " + duree(j.minutes)}><b>${j.joueurs || ""}</b><i style=${"height:" + Math.round(70 * j.joueurs / maxJ) + "px"}></i><span>${j.label}</span><span class="js">${j.jour}</span></button>`)}</div>
         <p class="aide-petite" style="margin:8px 0 0">${JOURS_LONGS[JOURS.indexOf(jours[sel].jour)]} ${jours[sel].label} : <b>${jours[sel].joueurs} joueur${jours[sel].joueurs > 1 ? "s" : ""}</b>, ${duree(jours[sel].minutes)} de jeu au total</p>
-      </${Section}>
-
-      <${Section} titre="Parties des 7 derniers jours" sous="Sans tes parties de test (celles où tu étais le seul vrai joueur).">
-        <table class="st-table"><thead><tr><th>Mode</th><th>Lancées</th><th>Terminées</th></tr></thead>
-          <tbody>${Object.entries(a.modes).map(([k, m]) => html`<tr><td>${NOMS_MODES[k]}</td><td>${m.lancees}</td><td>${m.terminees} <small>${m.lancees ? "(" + pc(m.terminees, m.lancees) + ")" : ""}</small></td></tr>`)}</tbody></table>
       </${Section}>
 
       <${Section} titre="Joueurs" sous="Temps de jeu, parties lancées (terminées · abandonnées), et où ils en sont de la campagne.">
@@ -65,7 +60,7 @@ export function Stats() {
           if (filtre === "nouveaux") l = l.filter((j) => new Date(j.creeLe) > semaine).sort((x, y) => new Date(y.creeLe) - new Date(x.creeLe));
           if (filtre === "actifs") l = l.slice().sort((x, y) => y.minutes - x.minutes);
           if (filtre === "decroches") l = l.filter((j) => !j.admin && !j.terminees && new Date(j.vuLe) < maintenant - 2 * 864e5);
-          const nb = l.length, montres = tous ? l : l.slice(0, 20);
+          const nb = l.length, montres = tous ? l : l.slice(0, 8);
           return html`<div class="st-onglets">${Object.entries(FILTRES).map(([k, t]) => html`<button type="button" class=${filtre === k ? "on" : ""} onClick=${() => { setFiltre(k); setTous(false); }}>${t}</button>`)}</div>
             <input class="st-cherche" type="search" placeholder="Chercher un pseudo" value=${cherche} onInput=${(e) => setCherche(e.target.value)} aria-label="Chercher un pseudo" />
             ${filtre === "decroches" && html`<p class="aide-petite" style="margin:0 0 8px">Inscrits qui n'ont jamais terminé de partie et ne sont pas revenus depuis 2 jours.</p>`}
@@ -77,8 +72,16 @@ export function Stats() {
               <div class="st-j3">inscrit ${inscrit(j.creeLe)}${!j.admin && !j.tuto ? " · tuto pas fait" : ""}</div>
             </div>`)}</div>
             ${!nb ? html`<p class="aide-petite">Personne ici.</p>` : null}
-            ${nb > 20 && !tous ? html`<button type="button" class="lien-mod" style="margin-top:8px" onClick=${() => setTous(true)}>Voir les ${nb} joueurs</button>` : null}`;
+            ${nb > 8 ? html`<button type="button" class="lien-mod" style="margin-top:8px" onClick=${() => setTous(!tous)}>${tous ? "Réduire au top 8" : "Voir les " + nb + " joueurs"}</button>` : null}`;
         })()}
+      </${Section}>
+
+      <${Section} titre="Si l'appli avait un bandeau de pub" sous="Estimation à partir du temps passé dans les menus (hors parties). Ton compte n'est pas compté.">
+        ${(() => { const r = d.revenus, h = r.hypotheses;
+          const carte = (t, x, sous) => html`<div><small>${t}</small><b>${eurosFins(x.euros)}</b><span>${duree(Math.round(x.minutes))} de menus${x.estime ? " (en partie estimé)" : ""}${sous ? " · " + sous : ""}</span></div>`;
+          return html`<div class="st-cartes trois st-pub">${carte("AUJOURD'HUI", r.aujourdhui, "hier : " + eurosFins(r.hier.euros))}${carte("7 JOURS", r.sept)}${carte("DEPUIS LE DÉBUT", r.tout)}</div>
+            <p class="aide-petite" style="margin:10px 0 0">Scénario moyen : ${String(h.ecpm).replace(".", ",")} € pour 1 000 affichages, bandeau renouvelé toutes les ${60 / h.parMinute} s, ${Math.round(h.remplissage * 100)} % des affichages remplis.
+              Temps dans les menus mesuré depuis le ${r.depuis ? new Date(r.depuis).toLocaleDateString("fr-FR") : "–"}${r.part !== null ? html`, soit <b>${Math.round(r.part * 100)} %</b> du temps passé sur l'appli. Avant, il est estimé avec cette part.` : ". Avant, pas encore assez de recul pour l'estimer."}</p>`; })()}
       </${Section}>
 
       <${Section} titre="Campagne : où ça bloque" sous="Par niveau : combien de joueurs l'ont réussi (la barre se compare au niveau 1), et les réussites sur les essais des 60 derniers jours.">

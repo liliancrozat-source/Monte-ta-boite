@@ -117,6 +117,8 @@ create table if not exists activite (
   secondes    integer not null default 0,
   primary key (joueur_id, jour)
 );
+-- dont le temps passé hors partie (menus) : sert à estimer ce qu'un bandeau de pub rapporterait
+alter table activite add column if not exists secondes_menu integer not null default 0;
 -- Avis et bugs envoyés depuis l'appli
 create table if not exists avis (
   id          bigserial primary key,

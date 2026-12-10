@@ -1828,3 +1828,10 @@ body.glisse-g.plein .ecran > :not(.barre) { animation: glisse-g-plein .3s cubic-
 html[data-theme="sombre"] .b4-jauge-sous .jg-oui { color: #7FD0A0; } html[data-theme="sombre"] .b4-jauge-sous .jg-non { color: #F09A82; }
 
 html[data-theme="sombre"] .campagne2 { background: linear-gradient(#1F2A55 50%, #3D3E5C 50%); }
+.st-titre { font-family: var(--titre); font-weight: 800; font-size: 15px; margin: 4px 0 -2px; }
+.st-cartes.trois { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.st-cartes.trois > div { padding: 9px 9px; }
+.st-cartes.trois b { font-size: 20px; }
+.st-cartes.trois span { font-size: 11px; line-height: 1.3; }
+.st-pub > div { box-shadow: none; border-width: 2px; }
+.st-pub b { color: var(--vert); }

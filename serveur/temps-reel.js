@@ -39,6 +39,7 @@ function brancher(httpServer) {
       try {
         const code = parties.nettoyerCode(m && m.code);
         const avant = socket.data.partie;
+        stats.compter(socket); // le temps passé jusqu'ici reste dans la bonne case (menus ou partie)
         for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle);
         if (avant && avant !== code) { socket.data.partie = null; majPresence(socket.data.joueurId, avant, true); }
         const v = await parties.vue(code, socket.data.joueurId);
@@ -67,6 +68,7 @@ function brancher(httpServer) {
     socket.on("visible", (v) => { regler(!!v); if (socket.data.partie) majPresence(socket.data.joueurId, socket.data.partie); });
     socket.on("disconnect", () => { regler(false); if (socket.data.partie) majPresence(socket.data.joueurId, socket.data.partie); });
     socket.on("ne-plus-suivre", () => {
+      stats.compter(socket);
       for (const salle of socket.rooms) if (salle.startsWith("partie:")) socket.leave(salle);
       const c = socket.data.partie; socket.data.partie = null; if (c) majPresence(socket.data.joueurId, c, true);
     });
