@@ -403,7 +403,7 @@ export function EcranAnnee4({ code, jeu }) {
         <small class="b4-aide">${eff[0]}<b class=${eff[2]}>${eff[1]}</b></small>
       </div>
       <${Jauge} titre="CLIENTS PAR JOUR" dem=${c.dem} cap=${c.cap} rep=${a.rep} cause=${causeClients(c.dem, c.cap, c.capSalle, c.capEquipe)}
-        sous="Sans les rivaux, les affaires, ni les clients que tes achats attirent." />
+        sous=${html`<span class="jg-oui">✓ Compté : l'annonce de l'année, les tendances, ton prix, ton équipe et tes agrandissements.</span><span class="jg-non">✗ Pas compté : ce que feront les rivaux, les affaires, et les clients que tes améliorations attirent.</span>`} />
       <details class="b3-carte b4-details"><summary><b>Ton année estimée</b><small>${c.activite < 0 ? "− " : "+ "}${euros(Math.abs(c.activite))}</small></summary>
         <div class="b4-lig fin"><span>Ventes − marchandises</span><b class="pos">+ ${euros(c.marge)}</b></div>
         <div class="b4-lig fin"><span>Loyer${a.loyerPaye ? " (déjà payé à l'ouverture)" : a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""}</span><b class="neg">${a.loyerPaye ? "0 €" : "− " + euros(c.loyer)}</b></div>

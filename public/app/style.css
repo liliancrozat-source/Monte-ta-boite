@@ -1821,3 +1821,8 @@ body.glisse-g.plein .ecran > :not(.barre) { animation: glisse-g-plein .3s cubic-
 .carte-rue .cr-train { animation: cr-train 16s linear infinite; }
 .carte-rue .cr-moulin { animation: cr-moulin 20s linear infinite; transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: reduce) { .carte-rue * { animation: none !important; } }
+
+/* sous la jauge : ce qu'elle compte et ce qu'elle ne compte pas */
+.b4-jauge-sous .jg-oui, .b4-jauge-sous .jg-non { display: block; padding-left: 1.1em; text-indent: -1.1em; }
+.b4-jauge-sous .jg-oui { color: #2E7D4F; } .b4-jauge-sous .jg-non { color: #A8452F; margin-top: 2px; }
+html[data-theme="sombre"] .b4-jauge-sous .jg-oui { color: #7FD0A0; } html[data-theme="sombre"] .b4-jauge-sous .jg-non { color: #F09A82; }
