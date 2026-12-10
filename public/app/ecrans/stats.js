@@ -78,10 +78,10 @@ export function Stats() {
 
       <${Section} titre="Si l'appli avait un bandeau de pub" sous="Estimation à partir du temps passé dans les menus (hors parties). Ton compte n'est pas compté.">
         ${(() => { const r = d.revenus, h = r.hypotheses;
-          const carte = (t, x, sous) => html`<div><small>${t}</small><b>${eurosFins(x.euros)}</b><span>${duree(Math.round(x.minutes))} de menus${x.estime ? " (en partie estimé)" : ""}${sous ? " · " + sous : ""}</span></div>`;
-          return html`<div class="st-cartes trois st-pub">${carte("AUJOURD'HUI", r.aujourdhui, "hier : " + eurosFins(r.hier.euros))}${carte("7 JOURS", r.sept)}${carte("DEPUIS LE DÉBUT", r.tout)}</div>
+          const carte = (t, x, sous) => html`<div><small>${t}</small><b>${eurosFins(x.euros)}</b><span>${duree(Math.round(x.minutes))} de menus${sous ? " · " + sous : ""}</span></div>`;
+          return html`<div class="st-cartes trois st-pub">${carte("AUJOURD'HUI", r.aujourdhui, "hier : " + eurosFins(r.hier.euros))}${carte("7 JOURS", r.sept)}${carte("DEPUIS LE " + (r.depuis ? new Date(r.depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "numeric" }) : "DÉBUT"), r.tout)}</div>
             <p class="aide-petite" style="margin:10px 0 0">Scénario moyen : ${String(h.ecpm).replace(".", ",")} € pour 1 000 affichages, bandeau renouvelé toutes les ${60 / h.parMinute} s, ${Math.round(h.remplissage * 100)} % des affichages remplis.
-              Temps dans les menus mesuré depuis le ${r.depuis ? new Date(r.depuis).toLocaleDateString("fr-FR") : "–"}${r.part !== null ? html`, soit <b>${Math.round(r.part * 100)} %</b> du temps passé sur l'appli. Avant, il est estimé avec cette part.` : ". Avant, pas encore assez de recul pour l'estimer."}</p>`; })()}
+              Seul le temps mesuré compte : la mesure a commencé le ${r.depuis ? new Date(r.depuis).toLocaleDateString("fr-FR") : "–"}, rien n'est estimé avant.</p>`; })()}
       </${Section}>
 
       <${Section} titre="Campagne : où ça bloque" sous="Par niveau : combien de joueurs l'ont réussi (la barre se compare au niveau 1), et les réussites sur les essais des 60 derniers jours.">

@@ -67,22 +67,16 @@ async function tableau(admin) {
   const deja = (await q(`select count(*) n from joueurs j where exists (select 1 from activite a where a.joueur_id = j.id and a.secondes > 0)
     or exists (select 1 from participants pa where pa.joueur_id = j.id)`)).rows[0].n;
 
-  // bandeau de pub : temps dans les menus, sans l'admin. Avant le début de la mesure, on l'estime avec la part de menus observée depuis.
+  // bandeau de pub : seulement le temps dans les menus mesuré (depuis le 10/12/2026), sans l'admin
   const depuis = ((await q("select valeur from meta where cle = 'menu-depuis'")).rows[0] || {}).valeur || null;
   const m = (await q(`select
       coalesce(sum(secondes_menu) filter (where jour = ${jourParis}), 0) m1,
       coalesce(sum(secondes_menu) filter (where jour = ${jourParis} - 1), 0) mhier,
-      coalesce(sum(secondes) filter (where jour = ${jourParis} - 1 and jour < $2::date), 0) thier_avant,
       coalesce(sum(secondes_menu) filter (where jour > ${jourParis} - 7), 0) m7,
-      coalesce(sum(secondes) filter (where jour > ${jourParis} - 7 and jour < $2::date), 0) t7_avant,
-      coalesce(sum(secondes_menu), 0) mtout,
-      coalesce(sum(secondes) filter (where jour < $2::date), 0) ttout_avant,
-      coalesce(sum(secondes) filter (where jour >= $2::date), 0) tmesure
-    from activite where joueur_id <> $1`, [admin, depuis || "1970-01-01"])).rows[0];
-  for (const k in m) m[k] = Number(m[k]);
-  const part = m.tmesure > 600 ? m.mtout / m.tmesure : null; // part du temps passée dans les menus, une fois assez de recul
-  const rev = (menuMesure, avant) => { const est = part === null ? 0 : avant * part; return { minutes: (menuMesure + est) / 60, euros: (menuMesure + est) / 60 * EUROS_PAR_MINUTE, estime: avant > 0 }; };
-  const revenus = { depuis, part, hypotheses: PUB, aujourdhui: rev(m.m1, 0), hier: rev(m.mhier, m.thier_avant), sept: rev(m.m7, m.t7_avant), tout: rev(m.mtout, m.ttout_avant) };
+      coalesce(sum(secondes_menu), 0) mtout
+    from activite where joueur_id <> $1`, [admin])).rows[0];
+  const rev = (sec) => ({ minutes: Number(sec) / 60, euros: Number(sec) / 60 * EUROS_PAR_MINUTE });
+  const revenus = { depuis, hypotheses: PUB, aujourdhui: rev(m.m1), hier: rev(m.mhier), sept: rev(m.m7), tout: rev(m.mtout) };
 
   // parties des 60 derniers jours, avec le nombre d'humains
   const parties = (await q(`select p.id, p.code, p.etat, p.reglages, p.lance_le, p.maj_le, p.jeu,
