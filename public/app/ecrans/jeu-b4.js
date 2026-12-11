@@ -46,16 +46,27 @@ function Haut({ jeu, titre, etapes, ici, onEtape }) {
   ${etapes && html`<div class="b3-etapes">${etapes.map((n, i) => onEtape ? html`<button type="button" class=${i + 1 === ici ? "ici" : ""} onClick=${() => onEtape(i + 1)}>${i + 1 + " · " + n}</button>`
     : html`<span class=${i + 1 < ici ? "fait" : i + 1 === ici ? "ici" : ""}>${i + 1 < ici ? "✓ " + n : i + 1 + " · " + n}</span>`)}${q && html`<button type="button" class="b4-onglet-plan" onClick=${ouvrir}>🗺️ Quartier</button>`}</div>`}`;
 }
+// un nombre qui glisse vers sa nouvelle valeur quand il change (0,4 s), au lieu de sauter
+function Roule({ v, f = (x) => Math.round(x) }) {
+  const [x, setX] = useState(v), prec = useRef(v);
+  useEffect(() => {
+    const de = prec.current; prec.current = v;
+    if (de === v || typeof de !== "number" || matchMedia("(prefers-reduced-motion: reduce)").matches) { setX(v); return; }
+    let raf, t0; const pas = (t) => { t0 = t0 || t; const k = Math.min(1, (t - t0) / 400), e = 1 - Math.pow(1 - k, 3); setX(de + (v - de) * e); if (k < 1) raf = requestAnimationFrame(pas); };
+    raf = requestAnimationFrame(pas); return () => cancelAnimationFrame(raf);
+  }, [v]);
+  return f(x);
+}
 function Barre({ reste, base, sous, retour, suite, texte, occupe, desactive, fin }) {
   const r = base > 0 ? Math.max(0, Math.min(1, reste / base)) : reste > 0 ? 1 : 0;
   const etat = reste < 0 ? "rouge" : r < .2 ? "orange" : "vert";
-  const txt = fin ? (reste < 0 ? "≈ − " + euros(-reste) : "≈ " + euros(reste)) : reste < 0 ? "Il te manque " + euros(-reste) : "Il te reste " + euros(reste);
+  const txt = html`<${Roule} v=${reste} f=${(x) => (fin ? (x < 0 ? "≈ − " + euros(-x) : "≈ " + euros(x)) : x < 0 ? "Il te manque " + euros(-x) : "Il te reste " + euros(x))} />`;
   return html`<div class="b3-barre"><div class="b3-barre-l"><span>${sous}</span><b class=${"b3-reste " + etat}>${txt}</b></div>
     <div class="b3-treso"><i class=${etat} style=${"width:" + (reste < 0 ? 100 : Math.max(2, r * 100)) + "%"}></i></div>
     <div class="b3-barre-b">${retour && html`<button type="button" class="b3-retour" onClick=${retour} aria-label="Écran précédent">←</button>`}
       <button type="button" class="b3-suite" disabled=${occupe || desactive} onClick=${suite}>${texte}</button></div></div>`;
 }
-const Pas = ({ val, moins, plus, aMoins = true, aPlus = true, label }) => html`<span class="b4-pas"><button type="button" disabled=${!aMoins} onClick=${moins} aria-label=${label + " moins"}>−</button><b>${val}</b><button type="button" disabled=${!aPlus} onClick=${plus} aria-label=${label + " plus"}>+</button></span>`;
+const Pas = ({ val, moins, plus, aMoins = true, aPlus = true, label }) => html`<span class="b4-pas"><button type="button" disabled=${!aMoins} onClick=${moins} aria-label=${label + " moins"}>−</button><b class="b4-pas-v" key=${val}>${val}</b><button type="button" disabled=${!aPlus} onClick=${plus} aria-label=${label + " plus"}>+</button></span>`;
 const Puces = ({ options, val, onChoix }) => html`<div class="b4-puces">${options.map(([v, t]) => html`<button type="button" class=${val === v ? "sel" : ""} onClick=${() => onChoix(v)}>${t}</button>`)}</div>`;
 
 // ---------- le plan du quartier : 2 rues, 4 zones, 2 locaux par zone ----------
@@ -248,7 +259,7 @@ function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, c
     <div class="b4-jauge-h"><span>${titre}</span><span class="b4-jauge-rep"><${Etoiles} v=${rep} /> ${repAvant != null && Math.abs(rep - repAvant) >= .05 ? fmt1(repAvant) + " → " : ""}${fmt1(rep)}${fl && html` <b class=${fl === "↑" ? "pos" : "neg"}>${fl}</b>`}</span></div>
     ${sous && html`<small class="b4-jauge-sous">${sous}</small>`}
     <div class="b4-jauge-b"><i class="dem" style=${"width:" + w(dem)}></i><i class=${"servi" + (dem > cap ? " coupe" : "")} style=${"width:" + w(Math.min(dem, cap))}></i><i class="cap" style=${"left:" + w(cap)}></i></div>
-    <div class="b4-jauge-l"><span><i></i>veulent venir : ${Math.round(dem)}</span><span><b>|</b> ${servisTxt} : ${Math.round(cap)}</span></div>
+    <div class="b4-jauge-l"><span><i></i>veulent venir : <${Roule} v=${dem} /></span><span><b>|</b> ${servisTxt} : <${Roule} v=${cap} /></span></div>
     ${cause && html`<div class=${"b4-cause " + cause[0]}><b>${cause[1]}</b>${cause[2] ? " " + cause[2] : ""}</div>`}
     ${note && html`<small class="b4-jauge-note">${note}</small>`}
   </div>`;
@@ -413,7 +424,7 @@ export function EcranAnnee4({ code, jeu }) {
           if (!l.length) return null;
           const tot = l.reduce((x, [, v]) => x * v, 1), apres = Math.round(c.dem * tot);
           return html`<span class="jg-achats">💡 Avec ${l.map(([n, v]) => n + " (≈ +" + Math.max(1, Math.round(c.dem * (v - 1))) + ")").join(", ")} : <b>≈ ${apres} veulent venir</b>${apres > Math.round(c.cap) ? html`, <em>ton équipe ou ta salle n'en sert que ${Math.round(c.cap)}</em>` : ""}.</span>`; })()} />
-      <details class="b3-carte b4-details"><summary><b>Ton année estimée</b><small>${c.activite < 0 ? "− " : "+ "}${euros(Math.abs(c.activite))}</small></summary>
+      <details class="b3-carte b4-details"><summary><b>Ton année estimée</b><small><${Roule} v=${c.activite} f=${(x) => (x < 0 ? "− " : "+ ") + euros(Math.abs(x))} /></small></summary>
         <div class="b4-lig fin"><span>Ventes − marchandises</span><b class="pos">+ ${euros(c.marge)}</b></div>
         <div class="b4-lig fin"><span>Loyer${a.loyerPaye ? " (déjà payé à l'ouverture)" : a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""}</span><b class="neg">${a.loyerPaye ? "0 €" : "− " + euros(c.loyer)}</b></div>
         <div class="b4-lig fin"><span>Salaires (${d.staff})</span><b class="neg">− ${euros(c.sal)}</b></div>

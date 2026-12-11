@@ -1927,3 +1927,12 @@ html[data-theme="sombre"] .aa-l b.pos { color: #6FD3A2; } html[data-theme="sombr
 .jg-achats b { color: #1E1B2E; } .jg-achats em { font-style: normal; font-weight: 700; color: #B0351F; }
 html[data-theme="sombre"] .jg-achats { background: #3A3320; color: #F2D49B; } html[data-theme="sombre"] .jg-achats b { color: #FFF8EE; }
 .b4-jauge-b i.servi.coupe { border-radius: 8px 0 0 8px; } /* la partie servie s’arrête net sur le trait noir, sans bout jaune avant */
+/* finitions : barres qui glissent, valeurs qui rebondissent, boutons qui s'enfoncent */
+.b4-jauge-b i { transition: width .45s cubic-bezier(.3, 1.15, .4, 1), left .45s cubic-bezier(.3, 1.15, .4, 1); }
+.b3-treso i { transition: width .4s ease-out, background-color .3s; }
+.b4-pas-v { display: inline-block; animation: b4-bond .3s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes b4-bond { from { transform: translateY(-5px) scale(1.22); } }
+.b4-pas button, .b4-puces button, .b4-entree, .b4-fam, .b3-suite { transition: transform .08s, background-color .15s, color .15s; }
+.b4-pas button:active:not(:disabled) { transform: scale(.9); }
+.b4-puces button:active, .b4-entree:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .b4-jauge-b i, .b3-treso i { transition: none; } .b4-pas-v { animation: none; } }
