@@ -26,7 +26,7 @@ const Avatar = ({ jeu, id, t = 28 }) => html`<span class=${"b4-av" + (id && id =
 // pastille + prénom dessous : on sait toujours qui est qui, et « Toi » saute aux yeux
 const AvNom = ({ jeu, id, t = 36 }) => html`<span class=${"b4-avnom" + (id && id === jeu.moi.id ? " moi" : "")}><${Avatar} jeu=${jeu} id=${id} t=${t} /><small>${id ? (id === jeu.moi.id ? "Toi" : nomJ(jeu, id)) : "?"}</small></span>`;
 const Etoiles = ({ v }) => html`<span class="b4-etoiles" role="img" aria-label=${"Réputation " + fmt1(v) + " sur 5"}><span>★★★★★</span><span style=${"width:" + Math.max(0, Math.min(100, v / 5 * 100)) + "%"}>★★★★★</span></span>`;
-function Haut({ jeu, titre, etapes, ici, onEtape }) {
+export function Haut({ jeu, titre, etapes, ici, onEtape }) {
   const [plan, setPlan] = useState(false), [prof, setProf] = useState(false);
   const pr = jeu.moi && jeu.moi.profil && jeu.moi.profil.ic && !(jeu.campagne && jeu.campagne.tuto) ? jeu.moi.profil : null;
   const q = jeu.quartier4 && jeu.quartier4.locaux.some((l) => l.joueur !== undefined) ? jeu.quartier4 : null;

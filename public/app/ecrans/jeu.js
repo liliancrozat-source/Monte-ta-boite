@@ -10,6 +10,7 @@ import { EcranOuverture4, EcranOffre4, Revelation4, EcranAnnee4, EcranBilan4 } f
 import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe, RueEnchere } from "./vitrine.js";
 import { Plan } from "./plan.js";
 import { dejaVu, marquerVu } from "../vus.js";
+import { DebutPartie4 } from "./debut4.js";
 
 const NOM_K = { aises: "aisés", etudiants: "étudiants", familles: "familles", touristes: "touristes" };
 export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR").format(Math.abs(Math.round(n))).replace(/\s/g, " ") + " €";
@@ -222,6 +223,7 @@ const Portrait = () => html`<svg width="56" height="56" viewBox="0 0 58 58" aria
 const Coffre = () => html`<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style="flex-shrink:0"><rect x="3" y="12" width="28" height="18" rx="4" fill="#2A9D8F" stroke="#1E1B2E" stroke-width="2.5" /><rect x="9" y="5" width="16" height="8" rx="2" fill="#FFF8EE" stroke="#1E1B2E" stroke-width="2.5" /><circle cx="17" cy="21" r="3" fill="#FFF8EE" /></svg>`;
 
 function Secteur({ code, jeu }) {
+  if (jeu.b4 && jeu.secteurs) return html`<${DebutPartie4} code=${code} jeu=${jeu} />`;
   const [vu, setVu] = useState(false);
   const [choix, setChoix] = useState(() => jeu.secteurs && jeu.secteurs.length === 1 ? jeu.secteurs[0].id : null);
   const [agir, occupe] = useAgir(code);
