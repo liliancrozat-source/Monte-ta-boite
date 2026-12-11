@@ -190,6 +190,63 @@ function nettoyer(etat, id, x = {}) {
   return { staff, prix, salaire, amelio, agrandir, emprunt, affaires, coup, ouvrir2, renov, valide: x.valide !== false };
 }
 const defaut = (j) => ({ staff: Math.max(1, j.staff), prix: j.prix, salaire: j.salaire || "normal", amelio: [], agrandir: 0, emprunt: 0, affaires: {}, coup: null });
+// ---------- l'écart entre la jauge et la réalité ----------
+// On repart de ce que la jauge annonçait (rivaux à leur prix de l'an dernier, rien d'acheté) et on ajoute les changements
+// de l'année un par un : prix des rivaux, achats des rivaux, tes achats, coups en douce, imprévu. La somme tombe sur la vraie demande.
+const NIV_NOM = { mkt: "marketing", carte: "carte" };
+function ecarts(e, J0, decs, rapport) {
+  const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+  const J1 = e.joueurs, n = J0.length;
+  const demande = (J, prix, mods) => { const ec = { ...e, joueurs: J }, d = {}; J.forEach((j) => (d[j.id] = { gamme: j.gamme, prix: prix[j.id] })); return M4.demandes(ec, d, mods); };
+  const prixAvant = {}, prixApres = {};
+  J0.forEach((j) => (prixAvant[j.id] = j.prix || P.GAMMES[j.gamme].ref)); J1.forEach((j) => (prixApres[j.id] = j.prix));
+  const article = new Set(); for (const a of rapport.affaires) if (a.type === "article") a.gagnants.forEach((g) => article.add(g));
+  const champs = ["niv", "renov", "b2", "vitrines", "chef", "contrats", "surface"];
+  // ce que chacun a acheté cette année et qui attire des clients
+  const achats = (i) => { const a = J0[i], b = J1[i], l = [];
+    for (const f of ["mkt", "carte"]) if ((b.niv[f] || 0) > (a.niv[f] || 0)) l.push(NIV_NOM[f]);
+    if ((b.renov || 0) > (a.renov || 0)) l.push("rénovation"); if (b.b2 && !a.b2) l.push("2e boutique");
+    if ((b.vitrines || 0) > (a.vitrines || 0)) l.push("vitrine du promoteur"); if (b.chef && !a.chef) l.push("chef");
+    if (b.contrats.length > a.contrats.length) l.push("contrat"); if (article.has(i)) l.push("article de journal");
+    return l; };
+  const out = {};
+  for (let moi = 0; moi < n; moi++) {
+    // la jauge prend ton nouveau prix, les rivaux à l'ancien
+    const p0 = { ...prixAvant, [moi]: prixApres[moi] };
+    const J = clone(J0), mods = {}; J.forEach((j) => (mods[j.id] = {}));
+    const etapes = []; let v = demande(J, p0, mods)[moi]; const prevu = v;
+    const pas = (cle, details, apres) => { const w = apres(); const dlt = w - v; if (Math.abs(dlt) >= .5) etapes.push({ cle, delta: Math.round(dlt * 10) / 10, details }); v = w; };
+    // 1. les prix des rivaux
+    pas("prix", J1.filter((j) => j.id !== moi && prixApres[j.id] !== prixAvant[j.id]).map((j) => ({ ref: j.ref, de: prixAvant[j.id], a: prixApres[j.id] })), () => demande(J, prixApres, mods)[moi]);
+    // 2. ce que les rivaux ont acheté
+    const qui = [];
+    for (let i = 0; i < n; i++) if (i !== moi) { for (const f of champs) J[i][f] = clone(J1[i][f]); if (article.has(i)) mods[i].article = true; const l = achats(i); if (l.length) qui.push({ ref: J1[i].ref, quoi: l }); }
+    pas("rivaux", qui, () => demande(J, prixApres, mods)[moi]);
+    // 3. tes achats
+    for (const f of champs) J[moi][f] = clone(J1[moi][f]); if (article.has(moi)) mods[moi].article = true;
+    pas("moi", achats(moi), () => demande(J, prixApres, mods)[moi]);
+    // 4. coups en douce : rumeurs, et réputation perdue par ceux qui se font démasquer
+    const coups = [];
+    for (const c of rapport.coups) {
+      if (c.pris) J[c.de].rep = M4.clamp(J[c.de].rep - .3, 1, 5);
+      if (c.type === "rumeur") mods[c.cible].rumeur = true;
+      if (c.type === "rumeur" || c.pris) coups.push({ type: c.type, cible: J1[c.cible].ref, de: c.pris || c.de === moi ? J1[c.de].ref : null, pris: c.pris });
+    }
+    pas("coups", coups, () => demande(J, prixApres, mods)[moi]);
+    // 5. l'imprévu
+    const im = rapport.imprevu;
+    if (im && !["taxe", "loyers", "penurie", "prime"].includes(im.type)) {
+      if (im.type === "hygiene") J.forEach((j) => { if (!j.niv.salle) j.rep = M4.clamp(j.rep - .3, 1, 5); });
+      if (["critique", "froid", "tournage"].includes(im.type)) J.forEach((j) => (mods[j.id].imprevu = 1 + (im.effets[j.id] || 0) / 100));
+      pas("imprevu", { type: im.type, nom: im.nom, ic: im.ic }, () => demande(J, prixApres, mods)[moi]);
+    }
+    // ce qui reste (arrondis, cas rares) va dans la dernière étape, pour que le compte tombe juste
+    const reel = J1[moi].hist.at(-1).demande, reste = reel - v;
+    if (Math.abs(reste) >= .5) { if (etapes.length) etapes.at(-1).delta = Math.round((etapes.at(-1).delta + reste) * 10) / 10; else etapes.push({ cle: "autre", delta: Math.round(reste * 10) / 10, details: null }); }
+    out[J1[moi].ref] = { prevu: Math.round(prevu * 10) / 10, reel: Math.round(reel * 10) / 10, etapes };
+  }
+  return out;
+}
 function resoudre(etat, decisionsHumains) {
   const e = etat.b4, strat = STRATEGIE[etat.difficulte] || "bon";
   const decs = {};
@@ -220,7 +277,9 @@ function resoudre(etat, decisionsHumains) {
     if (tmp.b2) raisons.push("ta 2e boutique");
     return { p0, p1, raisons };
   } catch (_) { return null; } }) : [];
+  const J0 = JSON.parse(JSON.stringify(e.joueurs));
   const rapport = M4.resoudre(e, decs);
+  let ecart = {}; try { ecart = ecarts(e, J0, decs, rapport); } catch (err) { console.error("écart", err.message); }
   etat.annee += 1;
   const cl = M4.classement(e);
   const batons = (e.batons || []).filter((b) => b.an === e.an), aides = (e.aides || []).filter((a) => a.an === e.an);
@@ -246,6 +305,7 @@ function resoudre(etat, decisionsHumains) {
         detail: { ventes: Math.round(x.ventes), dommagesRecus: Math.round(f.dommagesRecus), march: Math.round(x.march), loyer: Math.round(x.loyer - (x.loyerAvance || 0)), sal: Math.round(x.sal), interets: Math.round(x.interets), impot: Math.round(x.impot),
           frais: Math.round(frais), embauche: Math.round(f.embauche), affaires: Math.round(f.affaires), coups: Math.round(f.coups), dommagesPayes: Math.round(f.dommagesPayes), imprevu: Math.round(f.imprevu), invest: Math.round(f.invest), capital: Math.round(x.capital), associeRecu: Math.round(f.associeRecu), liqGain: Math.round(f.liqGain), associePaye: Math.round(f.associePaye) } };
       const clients = { demande: Math.round(x.demande), servi: Math.round(x.servi), capSalle: Math.round(x.capSalle), capEquipe: Math.round(x.capEquipe), limite: x.limite, debauche: f.debauche, repAvant: Math.round(a.rep * 10) / 10, rep: Math.round(j.rep * 10) / 10 };
+      if (ecart[j.ref]) clients.ecart = ecart[j.ref];
       const pv = prevus[j.id];
       if (pv) {
         clients.prevu = Math.round(pv.p0);
@@ -372,4 +432,4 @@ function vueBilan(etat, id) {
     quartier: vueQuartier(etat, id),
   };
 }
-module.exports = { vueClimat, init, nettoyerOuverture, nettoyerOffre, resoudreOffres, resoudreOuverture, finirOuverture, debuterAnnee, nettoyer, resoudre, synchroniser, vueOuverture, vueAnnee, vueBilan, vueQuartier, vueProfil, PROFILS };
+module.exports = { ecarts, vueClimat, init, nettoyerOuverture, nettoyerOffre, resoudreOffres, resoudreOuverture, finirOuverture, debuterAnnee, nettoyer, resoudre, synchroniser, vueOuverture, vueAnnee, vueBilan, vueQuartier, vueProfil, PROFILS };

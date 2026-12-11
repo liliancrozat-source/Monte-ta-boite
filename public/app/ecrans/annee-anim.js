@@ -1,61 +1,64 @@
-// L'année en direct : juste après la résolution, l'année se joue en 10 secondes dans la rue
-// (3 en « animations courtes »). Les clients choisissent une boutique, ta file grossit quand ton équipe ne suit plus,
-// et ce qui te concerne (coups en douce, imprévu, affaires gagnées) s'anime pendant que l'année continue.
-// Les compteurs affichent les vrais chiffres du bilan ; l'animation n'est qu'une introduction : tout reste écrit ensuite.
+// L'année en direct : la rue raconte l'écart entre ce que la jauge annonçait et ce qui s'est vraiment passé.
+// On part du chiffre de la jauge, puis chaque cause (prix des rivaux, leurs achats, tes achats, coups en douce, imprévu)
+// s'anime dans la rue avec son effet sur tes clients, jusqu'au vrai chiffre. Ensuite le bilan arrive.
+// Une année sans surprise dure 2 secondes ; chaque cause ajoute environ 1,8 seconde (beaucoup moins en « animations courtes »).
 import { useState, useEffect, useRef } from "preact/hooks";
 import { html } from "../composants.js";
-import { euros, couleurJoueur } from "./jeu.js";
+import { couleurJoueur } from "./jeu.js";
 import { jouer } from "../son.js";
 
 const INK = "#1E1B2E", LUM = "#FFD98A", NS = "http://www.w3.org/2000/svg", SOL = 238;
 const CLI = ["#E07A5F", "#3D8BD9", "#7FB069", "#B07FD6"];
-const MOIS = ["JANVIER", "FÉVRIER", "MARS", "AVRIL", "MAI", "JUIN", "JUILLET", "AOÛT", "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DÉCEMBRE"];
 const lireCourt = () => { try { return localStorage.getItem("mtb-anim-courte") === "1"; } catch (e) { return false; } };
 const ecrireCourt = (v) => { try { localStorage.setItem("mtb-anim-courte", v ? "1" : "0"); } catch (e) { /* rien */ } };
+const signe = (d) => (d > 0 ? "+" + d : d < 0 ? "−" + -d : "±0");
+const liste = (l) => (l.length > 1 ? l.slice(0, -1).join(", ") + " et " + l.at(-1) : l[0] || "");
 
-// ---------- les événements qui te concernent, tirés du rapport de l'année ----------
-const IMP_SOUS = (im, v) => im.type === "hygiene" ? (v < 0 ? "Amende de " + euros(-v) + " chez toi" : "Ta salle passe le contrôle")
-  : im.type === "panne" ? "Réparations : " + euros(-v || 0) : im.type === "greve" ? "Marchandises +10 % pour tous"
-  : v > 0 ? "+" + v + " % de clients chez toi" : v < 0 ? "−" + -v + " % de clients chez toi" : "Pas d'effet chez toi";
-function evenements(b, moi, nom) {
-  const r = b.rapport, l = [];
-  for (const c of r.coups) {
-    if (c.cible === moi) l.push({ type: c.type === "rumeur" ? "rumeur" : "debauche", de: c.de, vers: moi, ic: c.type === "rumeur" ? "🤫" : "🧑‍🍳", rouge: true,
-      titre: c.type === "rumeur" ? (c.de ? nom(c.de) + " lance une rumeur" : "Une rumeur court sur toi") : (c.de ? nom(c.de) + " débauche un salarié" : "On débauche un de tes salariés"),
-      sous: (c.type === "rumeur" ? "−10 % de clients chez toi" : "Un salarié de moins") + (c.pris ? " · démasqué, il te paie" : ""), pris: c.pris });
-    else if (c.de === moi) l.push({ type: c.type === "rumeur" ? "rumeur" : "debauche", de: moi, vers: c.cible, ic: c.type === "rumeur" ? "🤫" : "🕵️",
-      titre: c.type === "rumeur" ? "Ta rumeur contre " + nom(c.cible) : "Tu débauches chez " + nom(c.cible), sous: c.pris ? "Démasqué : tu paies " + euros(c.dommages) : "Personne ne sait que c'est toi", rouge: c.pris, pris: c.pris });
+// ---------- les étapes à raconter, avec leurs textes ----------
+function etapesDe(b, moi, nom) {
+  const cl = b.cl || {}, ec = cl.ecart;
+  if (!ec) return null;
+  // arrondis cumulés : les chiffres affichés tombent toujours juste
+  let cum = ec.prevu, avant = Math.round(ec.prevu);
+  const l = ec.etapes.map((x) => { cum += x.delta; const apres = Math.round(cum), d = apres - avant; avant = apres; return { ...x, d, apres }; }).filter((x) => x.d !== 0);
+  const out = [];
+  for (const x of l) {
+    if (x.cle === "prix") out.push({ ...x, ic: "🏷️", titre: "Les rivaux changent leurs prix", sous: x.details.map((p) => nom(p.ref) + " " + p.de + " → " + p.a + " €").join(" · "), ligne: "Prix des rivaux" });
+    if (x.cle === "rivaux") out.push({ ...x, ic: "🏗️", titre: "Tes rivaux investissent", sous: x.details.map((p) => nom(p.ref) + " : " + liste(p.quoi)).join(" · "), ligne: "Achats des rivaux" });
+    if (x.cle === "moi") out.push({ ...x, ic: "✨", titre: "Tes achats attirent du monde", sous: liste(x.details), ligne: "Tes achats (" + liste(x.details) + ")" });
+    if (x.cle === "coups") { const contre = x.details.filter((c) => c.cible === moi && c.type === "rumeur");
+      const txt = x.details.map((c) => (c.type === "rumeur" ? (c.cible === moi ? "rumeur sur toi" + (c.de ? " (" + nom(c.de) + ")" : "") : "rumeur sur " + nom(c.cible)) : "débauchage chez " + nom(c.cible)) + (c.pris && c.de !== moi ? ", " + nom(c.de) + " démasqué" : c.pris ? ", tu es démasqué" : ""));
+      out.push({ ...x, ic: "🤫", titre: contre.length ? "Coups en douce, dont un contre toi" : "Coups en douce dans le quartier", sous: txt.join(" · "), ligne: "Coups en douce" }); }
+    if (x.cle === "imprevu") out.push({ ...x, ic: x.details.ic, titre: x.details.nom, sous: "Pour tout le quartier", ligne: "Imprévu : " + x.details.nom.toLowerCase(), imprevu: x.details.type });
+    if (x.cle === "autre") out.push({ ...x, ic: "🔎", titre: "Autres effets", sous: "", ligne: "Autres effets" });
   }
-  const im = r.imprevu;
-  if (im && im.effets && !["taxe", "loyers", "penurie", "prime"].includes(im.type)) l.push({ type: im.type, ic: im.ic, titre: im.nom, sous: IMP_SOUS(im, im.effets[moi] || 0), effet: im.effets[moi] || 0, froid: im.type === "froid", rouge: (im.effets[moi] || 0) < 0 });
-  const gagnees = r.affaires.filter((a) => a.gagnants.includes(moi) && a.type !== "liquidation" || (a.type === "liquidation" && a.issue === "double" && a.gagnants.includes(moi)));
-  if (gagnees.length) l.push({ type: "affaires", ic: b.affairesTitres[gagnees[0].type].ic, titre: gagnees.length > 1 ? "Tu remportes " + gagnees.length + " affaires" : "Affaire remportée", sous: gagnees.map((a) => b.affairesTitres[a.type].titre).join(" · "), vert: true });
-  if ((r.b2 || []).includes(moi)) l.push({ type: "b2", ic: "🏪", titre: "Ta 2e boutique ouvre", sous: "Plus de place, plus de clients", vert: true });
-  if ((r.renov || []).includes(moi)) l.push({ type: "renov", ic: "🔨", titre: "Grande rénovation", sous: "Ta boutique attire plus", vert: true });
-  return l.slice(0, 5);
+  // la capacité ne change pas la demande, mais elle change les servis : on la raconte aussi
+  if (cl.debauche) { const prod = cl.capEquipe / Math.max(1, b.moi.salaries || 1);
+    out.push({ cle: "capacite", d: 0, ic: "🧑‍🍳", titre: "On débauche " + (cl.debauche > 1 ? cl.debauche + " de tes salariés" : "un de tes salariés"), sous: "Tu sers moins de monde", ligne: "Ta capacité " + Math.round(cl.capEquipe + cl.debauche * prod) + " → " + Math.round(cl.capEquipe), capacite: true }); }
+  return { prevu: Math.round(ec.prevu), reel: Math.round(ec.reel), etapes: out };
 }
 
-// ---------- le moteur de la scène (impératif, dans un <svg>) ----------
-function scene(svg, d, hud, onFin) {
+// ---------- la scène (impératif, dans un <svg>) ----------
+function scene(svg, d, cb) {
   const el = (t, a = {}, p = svg) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
   let alea = 7; const h = () => (alea = (alea * 16807) % 2147483647) / 2147483647;
   const N = d.shops.length, S = 390 / N, Wd = Math.min(112, S - 10), K = Wd / 112;
-  d.shops.forEach((s, i) => { s.x = i * S + (S - Wd) / 2; s.porte = s.x + 90 * K; s.n = 0; });
-  const MOI = d.shops.find((s) => s.moi);
-  let soleil, lune, etoiles, voile, givre, neige, panne, tokens, acteurs, fenetres = [];
-  // décor
+  d.shops.forEach((s, i) => { s.x = i * S + (S - Wd) / 2; s.porte = s.x + 90 * K; s.milieu = s.x + 56 * K; });
+  const MOI = d.shops.find((s) => s.moi), shopDe = (ref) => d.shops.find((s) => s.id === ref);
   svg.innerHTML = "";
   el("defs").innerHTML = `<linearGradient id="aa-gc" x1="0" y1="0" x2="0" y2="1"><stop id="aa-c1" offset="0"/><stop id="aa-c2" offset="1"/></linearGradient>`;
   el("rect", { width: 390, height: 330, fill: "url(#aa-gc)" });
-  etoiles = el("g", { opacity: 0 });
+  const etoiles = el("g", { opacity: 0 });
   for (let k = 0; k < 30; k++) el("circle", { cx: (k * 97 + 13) % 390, cy: 44 + (k * 41) % 70, r: k % 5 ? .9 : 1.5, fill: "#fff" }, etoiles);
-  soleil = el("circle", { r: 16, fill: "#FFD45C", stroke: INK, "stroke-width": 2 });
-  lune = el("g", { opacity: 0 }); el("circle", { r: 12, fill: "#F4EEDC" }, lune); el("circle", { cx: 5, cy: -4, r: 10, fill: "#1F2A55" }, lune);
+  const soleil = el("circle", { r: 16, fill: "#FFD45C", stroke: INK, "stroke-width": 2 });
+  const lune = el("g", { opacity: 0 }); el("circle", { r: 12, fill: "#F4EEDC" }, lune); el("circle", { cx: 5, cy: -4, r: 10, fill: "#1F2A55" }, lune);
   const fond = el("g", { opacity: .55 });
   [[-10, 60, 120], [44, 52, 140], [96, 70, 108], [160, 58, 132], [214, 64, 118], [272, 56, 138], [326, 74, 112]].forEach(([x, w, hg]) => el("rect", { x, y: SOL - hg - 60, width: w, height: hg, fill: "#9DB2C8" }, fond));
-  const groupe = (s) => el("g", { transform: `translate(${s.x} ${SOL}) scale(${K}) translate(0 ${-SOL})` });
+  const groupe = (s, p = svg) => el("g", { transform: `translate(${s.x} ${SOL}) scale(${K}) translate(0 ${-SOL})` }, p);
+  const fenetres = [];
   for (const s of d.shops) {
     const g = groupe(s), haut = SOL - 150;
+    s.facade = g;
     el("rect", { x: 0, y: haut, width: 112, height: 72, fill: "#EBDDC3", stroke: INK, "stroke-width": 2.2 }, g);
     el("rect", { x: -4, y: haut - 7, width: 120, height: 8, fill: "#EBDDC3", stroke: INK, "stroke-width": 2 }, g);
     [20, 66].forEach((fx) => { el("rect", { x: fx, y: haut + 12, width: 26, height: 40, rx: 2, fill: "#B9CCDA", stroke: INK, "stroke-width": 1.6 }, g); fenetres.push([s, fx, haut + 12]); });
@@ -74,26 +77,21 @@ function scene(svg, d, hud, onFin) {
   el("rect", { x: 0, y: SOL, width: 390, height: 34, fill: "#E2D6BF" }); el("path", { d: `M0 ${SOL} H390`, stroke: INK, "stroke-width": 2.4 });
   el("rect", { x: 0, y: SOL + 34, width: 390, height: 60, fill: "#8F877C" }); el("path", { d: `M0 ${SOL + 34} H390`, stroke: INK, "stroke-width": 2.4 });
   for (let k = 0; k < 10; k++) el("rect", { x: k * 44 + 6, y: SOL + 62, width: 24, height: 4, rx: 2, fill: "#FFF8EE" });
-  voile = el("rect", { width: 390, height: 330, fill: "#0E1636", opacity: 0, "pointer-events": "none" });
-  givre = el("rect", { width: 390, height: 330, fill: "#BFE3FF", opacity: 0, "pointer-events": "none" });
-  // par-dessus la nuit : vitrines, enseignes, équipe derrière la vitrine
+  const voile = el("rect", { width: 390, height: 330, fill: "#0E1636", opacity: 0, "pointer-events": "none" });
+  const givre = el("rect", { width: 390, height: 330, fill: "#BFE3FF", opacity: 0, "pointer-events": "none" });
   const fenLum = [];
   for (const s of d.shops) {
     const g = groupe(s);
-    s.vitrine = el("rect", { x: 6, y: SOL - 36, width: 64, height: 32, fill: LUM, stroke: INK, "stroke-width": 2.4 }, g);
+    el("rect", { x: 6, y: SOL - 36, width: 64, height: 32, fill: LUM, stroke: INK, "stroke-width": 2.4 }, g);
     s.equipe = el("g", {}, g);
     el("rect", { x: 10, y: SOL - 76, width: 92, height: 20, fill: INK, stroke: s.moi ? "#F2B134" : INK, "stroke-width": 2 }, g);
     const t = el("text", { x: 56, y: SOL - 61.5, "text-anchor": "middle", "font-family": "Bricolage Grotesque, Inter, sans-serif", "font-weight": 800, "font-size": 12, fill: s.moi ? "#F2B134" : "#FFF8EE", "letter-spacing": 1.2 }, g);
     t.textContent = s.moi ? "TOI" : s.nom.toUpperCase().slice(0, 9);
+    s.eclat = el("g", { opacity: 0 }, g); // les étincelles d'un achat
+    [[8, -150], [104, -130], [56, -168], [-6, -100], [116, -92]].forEach(([x, y]) => el("path", { d: `M${x} ${SOL + y - 7} l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z`, fill: "#FFE27A", stroke: INK, "stroke-width": 1 }, s.eclat));
   }
   for (const [s, fx, fy] of fenetres) { const g = groupe(s); fenLum.push(el("rect", { x: fx, y: fy, width: 26, height: 40, rx: 2, fill: LUM, stroke: INK, "stroke-width": 1.6, opacity: 0 }, g)); }
-  const dessinerEquipe = (s, n) => { s.equipe.innerHTML = ""; for (let k = 0; k < Math.min(4, n); k++) personne(16 + k * 14, SOL - 6, "#FFF8EE", s.equipe, true); };
-  d.shops.forEach((s) => dessinerEquipe(s, s.moi ? d.salariesDebut : 3));
-  panne = el("rect", { width: 390, height: SOL, fill: "#05060F", opacity: 0, "pointer-events": "none" });
-  tokens = el("g"); acteurs = el("g"); neige = el("g", { opacity: 0 });
-  for (let k = 0; k < 46; k++) el("circle", { cx: (k * 53) % 390, cy: (k * 37) % 330, r: k % 3 ? 1.6 : 2.4, fill: "#fff" }, neige);
-
-  function personne(x, y, couleur, parent, tablier, chapeau) {
+  const personne = (x, y, couleur, parent, tablier, chapeau) => {
     const g = el("g", { transform: `translate(${x} ${y})` }, parent);
     el("rect", { x: -4.5, y: -14, width: 9, height: 11, rx: 4, fill: couleur, stroke: INK, "stroke-width": 1.2 }, g);
     if (tablier) el("rect", { x: -3, y: -11, width: 6, height: 8, fill: "#C8553D" }, g);
@@ -101,103 +99,107 @@ function scene(svg, d, hud, onFin) {
     if (chapeau) el("path", { d: chapeau, fill: INK }, g);
     el("path", { d: "M-2 -3 V1 M2 -3 V1", stroke: INK, "stroke-width": 1.8 }, g);
     return g;
-  }
-  function bulle(x, y, texte, couleur, taille = 12) {
+  };
+  const dessinerEquipe = (s, n) => { s.equipe.innerHTML = ""; for (let k = 0; k < Math.min(4, n); k++) personne(16 + k * 14, SOL - 6, "#FFF8EE", s.equipe, true); };
+  d.shops.forEach((s) => dessinerEquipe(s, s.moi ? d.salariesDebut : 3));
+  const panne = el("rect", { width: 390, height: SOL, fill: "#05060F", opacity: 0, "pointer-events": "none" });
+  const tokens = el("g"), acteurs = el("g"), neige = el("g", { opacity: 0 });
+  for (let k = 0; k < 46; k++) el("circle", { cx: (k * 53) % 390, cy: (k * 37) % 330, r: k % 3 ? 1.6 : 2.4, fill: "#fff" }, neige);
+
+  // ---------- la frise : intro, une étape par cause, fin ----------
+  const R = d.court ? .4 : 1, INTRO = 1.1 * R, PAS = 1.8 * R, OUTRO = 1 * R;
+  const T = INTRO + d.etapes.length * PAS + OUTRO;
+  let t = 0, accel = false, fini = false, raf, last = 0, prochain = 0, etapeVue = -1, froid = false, rumeurMoi = 1;
+  let clients = [], anims = [];
+  const bulle = (x, y, texte, couleur, taille = 12) => {
     const g = el("g", { transform: `translate(${x} ${y})` }, tokens);
     const tx = el("text", { "text-anchor": "middle", "font-family": "Bricolage Grotesque, Inter, sans-serif", "font-weight": 800, "font-size": taille, fill: couleur, stroke: "#fff", "stroke-width": 3.5, "stroke-linejoin": "round", "paint-order": "stroke" }, g);
-    tx.textContent = texte; clients.push({ bulle: g, nait: t, x, y });
-  }
-  function piece(s) { // une pièce qui monte au-dessus de ta boutique
-    const g = el("g", { transform: `translate(${s.x + 56 * K} ${SOL - 160})` }, tokens);
-    el("circle", { r: 7, fill: "#F2B134", stroke: INK, "stroke-width": 1.5 }, g);
-    const tx = el("text", { y: 3.5, "text-anchor": "middle", "font-size": 9, "font-weight": 800, fill: INK, "font-family": "Inter, sans-serif" }, g); tx.textContent = "€";
-    clients.push({ bulle: g, nait: t, x: s.x + 56 * K, y: SOL - 160 });
-  }
-
-  // ---------- état ----------
-  let t = 0, accel = false, fini = false, raf, last = 0, prochain = 0, ticSon = 0;
-  let clients = [], anims = [];
-  const evts = d.evts.map((e, i) => ({ ...e, f: .14 + i * (.72 / Math.max(1, d.evts.length - 1 || 1)) }));
-  if (evts.length === 1) evts[0].f = .35;
-  const faits = new Set();
-  let rumeur = false, debauche = false, froid = false;
-  const totalPoids = d.shops.reduce((s, x) => s + x.poids, 0) || 1;
-  const refus = MOI.refus; // part des clients venus chez toi qui repartent
-  const visuel = d.court ? 34 : 64; // groupes dessinés sur l'année (un échantillon : les compteurs, eux, sont exacts)
-
+    tx.textContent = texte; clients.push({ bulle: g, nait: t, x, y, duree: 1.3 * R });
+  };
+  const poids = () => d.shops.map((s) => (s.moi ? Math.max(.5, d.courant) * rumeurMoi : s.poids));
   function nouveauClient() {
-    let u = h() * totalPoids * 1.18, cible = null;
-    for (const s of d.shops) { const p = s.poids * (s.moi && rumeur ? .9 : 1); if (u < p) { cible = s; break; } u -= p; }
+    const p = poids(), tot = p.reduce((a, b) => a + b, 0);
+    let u = h() * tot * 1.18, cible = null;
+    for (let i = 0; i < d.shops.length; i++) { if (u < p[i]) { cible = d.shops[i]; break; } u -= p[i]; }
     const gauche = h() < .5, g = el("g", {}, tokens);
     el("ellipse", { cy: 1, rx: 5, ry: 1.6, fill: "#000", opacity: .18 }, g);
     const corps = el("g", {}, g);
     el("rect", { x: -4.5, y: -14, width: 9, height: 11, rx: 4, fill: CLI[Math.floor(h() * 4)], stroke: INK, "stroke-width": 1.2 }, corps);
     el("circle", { cy: -18, r: 4.2, fill: "#E9B48F", stroke: INK, "stroke-width": 1.2 }, corps);
     el("path", { d: "M-2 -3 V1 M2 -3 V1", stroke: INK, "stroke-width": 1.8 }, corps);
-    const c = { g, corps, x: gauche ? -12 : 402, y: SOL + 8 + h() * 20, v: 50 + h() * 22, cible, etat: cible ? "va" : "passe", phase: h() * 6 };
+    const c = { g, corps, x: gauche ? -12 : 402, y: SOL + 8 + h() * 20, v: 54 + h() * 22, cible, etat: cible ? "va" : "passe", phase: h() * 6 };
     if (!cible) c.dest = gauche ? 430 : -30;
     clients.push(c);
   }
   const avancer = (c, dest, dt) => { const e = dest - c.x, pas = Math.min(Math.abs(e), c.v * dt); c.x += Math.sign(e) * pas; return Math.abs(dest - c.x) < .5; };
-  const shopDe = (id) => d.shops.find((s) => s.id === id);
-
-  function lancer(e) {
-    faits.add(e); hud.evt(e); if (e.rouge) jouer("echec"); else if (e.vert) jouer("succes"); else jouer("tic");
-    const A = { e, t0: t };
-    if (e.type === "rumeur") {
-      const vers = shopDe(e.vers), de = e.de ? shopDe(e.de) : null;
-      A.g = el("g", {}, acteurs);
-      el("rect", { x: -6, y: -20, width: 12, height: 18, rx: 4, fill: "#3A3550", stroke: INK, "stroke-width": 1.3 }, A.g);
-      el("circle", { cy: -24, r: 4.6, fill: "#E9B48F", stroke: INK, "stroke-width": 1.2 }, A.g);
-      el("path", { d: "M-7 -26 h14 l-2 -6 h-10z", fill: "#3A3550", stroke: INK, "stroke-width": 1.1 }, A.g);
-      A.depart = de ? de.porte : -20; A.arrivee = vers.porte - 22 * K; A.vers = vers;
-      if (vers.moi) rumeur = true;
+  // des clients en route changent d'avis : vers toi (gain) ou loin de toi (perte)
+  function detourner(versMoi, autres, n) {
+    let k = 0;
+    for (const c of clients) {
+      if (k >= n || !c.g || c.etat !== "va") continue;
+      if (versMoi && c.cible !== MOI) { c.cible = MOI; k++; bulle(c.x, c.y - 26, "!", "#1E8A5E", 11); }
+      else if (!versMoi && c.cible === MOI && autres.length) { c.cible = autres[Math.floor(h() * autres.length)]; k++; bulle(c.x, c.y - 26, "?!", "#D64545", 11); }
     }
-    if (e.type === "debauche") {
-      const de = shopDe(e.vers), vers = e.de ? shopDe(e.de) : null; // le salarié part de chez la victime
-      A.g = personne(0, 0, "#FFF8EE", acteurs, true); A.depart = de.porte; A.arrivee = vers ? vers.porte : 430;
-      if (de.moi) { debauche = true; dessinerEquipe(MOI, d.salariesFin); }
-      if (vers) { A.billet = el("g", { opacity: 0 }, acteurs); el("rect", { x: -11, y: -7, width: 22, height: 13, rx: 2, fill: "#7FB069", stroke: INK, "stroke-width": 1.4 }, A.billet);
-        const tb = el("text", { y: 3.5, "text-anchor": "middle", "font-size": 9, "font-weight": 800, fill: INK, "font-family": "Inter, sans-serif" }, A.billet); tb.textContent = "€"; }
+  }
+  function lancer(i) {
+    const e = d.etapes[i], gain = e.d > 0;
+    cb.etape(i);
+    jouer(e.capacite || !gain ? "echec" : "succes");
+    d.courant = e.apres ?? d.courant;
+    const autres = d.shops.filter((s) => !s.moi), n = Math.min(6, Math.max(1, Math.round(Math.abs(e.d) / 2)));
+    if (e.cle === "prix") { for (const p of e.details) { const s = shopDe(p.ref); if (s) bulle(s.milieu, SOL - 92, p.de + "€ → " + p.a + "€", p.a < p.de ? "#C8553D" : "#1E8A5E", 12); } detourner(gain, e.details.map((p) => shopDe(p.ref)).filter(Boolean), n); }
+    if (e.cle === "rivaux") { for (const p of e.details) { const s = shopDe(p.ref); if (s) { anims.push({ type: "eclat", s, t0: t }); bulle(s.milieu, SOL - 178, p.quoi[0], "#7B4FC0", 13); } } detourner(gain, e.details.map((p) => shopDe(p.ref)).filter(Boolean), n); }
+    if (e.cle === "moi") { anims.push({ type: "eclat", s: MOI, t0: t }); bulle(MOI.milieu, SOL - 178, e.details[0] || "", "#1E8A5E", 13); detourner(gain, autres, n); }
+    if (e.cle === "coups") {
+      for (const c of e.details) {
+        const cible = shopDe(c.cible), de = c.de ? shopDe(c.de) : null;
+        if (c.type === "rumeur" && cible) {
+          const g = el("g", {}, acteurs);
+          el("rect", { x: -6, y: -20, width: 12, height: 18, rx: 4, fill: "#3A3550", stroke: INK, "stroke-width": 1.3 }, g);
+          el("circle", { cy: -24, r: 4.6, fill: "#E9B48F", stroke: INK, "stroke-width": 1.2 }, g);
+          el("path", { d: "M-7 -26 h14 l-2 -6 h-10z", fill: "#3A3550", stroke: INK, "stroke-width": 1.1 }, g);
+          anims.push({ type: "rumeur", g, t0: t, depart: de ? de.porte : -20, arrivee: cible.porte - 22 * K, cible, pris: c.pris });
+          if (cible.moi) rumeurMoi = .9;
+        }
+        if (c.pris && de) bulle(de.milieu, SOL - 120, "DÉMASQUÉ", "#D64545", 11);
+      }
+      detourner(gain, autres, n);
     }
-    if (e.type === "hygiene" || e.type === "critique") {
-      A.g = personne(0, 0, e.type === "hygiene" ? "#FFFFFF" : "#1E1B2E", acteurs, false, e.type === "critique" ? "M-5 -21 q5 -6 10 0 z" : null);
-      A.depart = -20; A.arrivee = MOI.porte;
+    if (e.cle === "imprevu") {
+      const ty = e.imprevu;
+      if (ty === "froid") froid = true;
+      if (ty === "hygiene" || ty === "critique") anims.push({ type: "visite", g: personne(0, 0, ty === "hygiene" ? "#FFFFFF" : "#1E1B2E", acteurs, false, ty === "critique" ? "M-5 -21 q5 -6 10 0 z" : null), t0: t, ok: e.d >= 0, ty });
+      if (ty === "panne") anims.push({ type: "panne", t0: t });
+      if (ty === "tournage") { const g = el("g", {}, acteurs); el("path", { d: "M0 0 L-8 22 M0 0 L8 22 M0 0 V22", stroke: INK, "stroke-width": 1.6 }, g); el("rect", { x: -9, y: -10, width: 18, height: 11, rx: 2, fill: INK }, g); el("circle", { cx: 11, cy: -5, r: 4, fill: INK }, g);
+        anims.push({ type: "tournage", g, cone: el("path", { d: "M0 -4 L-70 120 L70 120Z", fill: "#FFF6C8", opacity: 0 }, acteurs), t0: t }); }
+      detourner(gain, autres, n);
     }
-    if (e.type === "froid") froid = true;
-    if (e.type === "tournage") { A.g = el("g", {}, acteurs); el("path", { d: "M0 0 L-8 22 M0 0 L8 22 M0 0 V22", stroke: INK, "stroke-width": 1.6 }, A.g); el("rect", { x: -9, y: -10, width: 18, height: 11, rx: 2, fill: INK }, A.g); el("circle", { cx: 11, cy: -5, r: 4, fill: INK }, A.g); A.cone = el("path", { d: "M0 -4 L-70 120 L70 120Z", fill: "#FFF6C8", opacity: 0 }, acteurs); }
-    anims.push(A);
+    if (e.capacite) { const g = personne(0, 0, "#FFF8EE", acteurs, true); dessinerEquipe(MOI, d.salariesFin); anims.push({ type: "debauche", g, t0: t }); d.refus = Math.min(.9, d.refusFin * 1.4); }
   }
   function animer() {
-    const dd = d.court ? .45 : 1;
     for (const A of anims) {
-      const e = A.e, k = Math.min(1, (t - A.t0) / (1.5 * dd));
-      if (e.type === "rumeur") {
+      const k = Math.min(1, (t - A.t0) / (1.5 * R));
+      if (A.type === "eclat") { A.s.eclat.setAttribute("opacity", k < 1 ? Math.abs(Math.sin(k * Math.PI * 3)) : 0); }
+      if (A.type === "rumeur") {
         const x = k < .3 ? A.depart + (A.arrivee - A.depart) * (k / .3) : k < .75 ? A.arrivee : A.arrivee + (A.depart - A.arrivee) * ((k - .75) / .25);
-        A.g.setAttribute("transform", `translate(${x} ${SOL + 12}) scale(${(k > .75 ? -1 : 1) * Math.sign(A.arrivee - A.depart || 1)} 1)`);
-        if (k >= .3 && !A.dit) { A.dit = true; bulle(A.arrivee + 4, SOL - 22, "psst…", "#3A3550", 11);
-          for (const c of clients) if (c.g && c.etat === "va" && c.cible === A.vers && h() < .55) { const autres = d.shops.filter((s) => s !== A.vers); if (!autres.length) break; c.cible = autres[Math.floor(h() * autres.length)]; bulle(c.x, c.y - 26, "?!", "#D64545", 11); }
-          if (e.pris) bulle(A.arrivee, SOL - 40, "DÉMASQUÉ", "#D64545", 11); }
+        A.g.setAttribute("transform", `translate(${x} ${SOL + 12}) scale(${(k > .75 ? -1 : 1) * (Math.sign(A.arrivee - A.depart) || 1)} 1)`);
+        if (k >= .3 && !A.dit) { A.dit = true; bulle(A.arrivee + 4, SOL - 22, "psst…", "#3A3550", 11); }
+        if (k >= 1) A.g.setAttribute("opacity", 0);
       }
-      if (e.type === "debauche") {
-        const x = k < .15 ? A.depart : A.depart + (A.arrivee - A.depart) * Math.min(1, (k - .15) / .7);
-        A.g.setAttribute("transform", `translate(${x} ${SOL + 10 - (k < .15 ? (1 - k / .15) * 8 : 0)})`);
-        A.g.setAttribute("opacity", k > .9 ? Math.max(0, 1 - (k - .9) * 10) : 1);
-        if (A.billet) { A.billet.setAttribute("opacity", k < .85 ? Math.min(1, k * 4) : 0); A.billet.setAttribute("transform", `translate(${A.arrivee} ${SOL - 56 + Math.sin(t * 9) * 2})`); }
-        if (k >= .5 && e.pris && !A.dit) { A.dit = true; bulle(x, SOL - 30, "DÉMASQUÉ", "#D64545", 11); }
-      }
-      if (e.type === "hygiene" || e.type === "critique") {
-        const x = k < .4 ? A.depart + (A.arrivee - A.depart) * (k / .4) : A.arrivee;
+      if (A.type === "visite") {
+        const x = k < .4 ? -20 + (MOI.porte + 20) * (k / .4) : MOI.porte;
         A.g.setAttribute("transform", `translate(${x} ${SOL + 12})`); A.g.setAttribute("opacity", k > .8 ? Math.max(0, 1 - (k - .8) * 5) : 1);
-        if (k >= .45 && !A.dit) { A.dit = true; const ok = e.effet >= 0;
-          bulle(MOI.porte - 20, SOL - 50, e.type === "hygiene" ? (ok ? "✔ CONFORME" : "✘ AMENDE") : (e.effet > 0 ? "★★★★★" : e.effet < 0 ? "★☆☆☆☆" : "★★★☆☆"), ok ? "#2A9D6F" : "#D64545", 12); }
+        if (k >= .45 && !A.dit) { A.dit = true; bulle(MOI.porte - 20, SOL - 50, A.ty === "hygiene" ? (A.ok ? "✔ CONFORME" : "✘ AMENDE") : (A.ok ? "★★★★★" : "★☆☆☆☆"), A.ok ? "#1E8A5E" : "#D64545", 12); }
       }
-      if (e.type === "panne") panne.setAttribute("opacity", k < 1 && Math.sin(k * 40) > 0 ? .55 : 0);
-      if (e.type === "tournage") { A.g.setAttribute("transform", `translate(${d.shops[0].porte + 12} ${SOL + 6})`); A.cone.setAttribute("transform", `translate(${d.shops[0].porte + 12} ${SOL - 4})`); A.cone.setAttribute("opacity", k < 1 ? .25 + .2 * Math.sin(t * 20) : 0); }
-      if (k >= 1 && A.g && e.type !== "tournage") A.g.setAttribute("opacity", 0);
+      if (A.type === "panne") panne.setAttribute("opacity", k < 1 && Math.sin(k * 40) > 0 ? .55 : 0);
+      if (A.type === "tournage") { const x = d.shops[0].porte + 12; A.g.setAttribute("transform", `translate(${x} ${SOL + 6})`); A.cone.setAttribute("transform", `translate(${x} ${SOL - 4})`); A.cone.setAttribute("opacity", k < 1 ? .25 + .2 * Math.sin(t * 20) : 0); }
+      if (A.type === "debauche") {
+        const x = k < .15 ? MOI.porte : MOI.porte + (430 - MOI.porte) * Math.min(1, (k - .15) / .85);
+        A.g.setAttribute("transform", `translate(${x} ${SOL + 10 - (k < .15 ? (1 - k / .15) * 8 : 0)})`);
+      }
     }
     if (froid) { neige.setAttribute("opacity", 1); givre.setAttribute("opacity", .16);
-      [...neige.children].forEach((n, i) => { n.setAttribute("cy", (((i * 37) % 330) + t * 60 * (1 + (i % 3) * .3)) % 330); n.setAttribute("cx", ((i * 53) % 390) + Math.sin(t * 2 + i) * 4); }); }
+      [...neige.children].forEach((n, i) => { n.setAttribute("cy", (((i * 37) % 330) + t * 60 / R * (1 + (i % 3) * .3)) % 330); n.setAttribute("cx", ((i * 53) % 390) + Math.sin(t * 2 + i) * 4); }); }
   }
   function ciel(f) {
     const cles = [[0, "#FCD7A6", "#CFE6F0"], [.25, "#7CC4F0", "#CFE6F0"], [.6, "#F79D6B", "#F6D3A0"], [.78, "#5A4C8C", "#C77D7D"], [1, "#141B3D", "#2A3466"]];
@@ -207,44 +209,43 @@ function scene(svg, d, hud, onFin) {
     svg.querySelector("#aa-c1").setAttribute("stop-color", mix(a0, a1, k)); svg.querySelector("#aa-c2").setAttribute("stop-color", mix(b0, b1, k));
     const nuit = Math.max(0, (f - .7) / .3);
     voile.setAttribute("opacity", nuit * .45); etoiles.setAttribute("opacity", nuit);
-    soleil.setAttribute("cx", 40 + f * 330); soleil.setAttribute("cy", 110 - Math.sin(Math.min(1, f / .85) * Math.PI) * 70 + (f > .7 ? (f - .7) * 300 : 0));
-    lune.setAttribute("opacity", nuit); lune.setAttribute("transform", `translate(330 ${70 - nuit * 20})`);
+    soleil.setAttribute("cx", 40 + f * 330); soleil.setAttribute("cy", 110 - Math.sin(Math.min(1, f / .85) * Math.PI) * 70);
     soleil.setAttribute("opacity", Math.max(0, 1 - nuit * 1.6));
+    lune.setAttribute("opacity", nuit); lune.setAttribute("transform", `translate(330 ${70 - nuit * 20})`);
     fenLum.forEach((w, k) => w.setAttribute("opacity", nuit > (k % 2 ? .5 : .2) ? 1 : 0));
   }
   function boucle(ts) {
     const reel = last ? Math.min(.05, (ts - last) / 1000) : 0; last = ts;
-    const duree = d.court ? 3 : 10, dt = reel * (accel ? 3 : 1) * (10 / duree);
+    const dt = reel * (accel ? 3 : 1);
     if (!fini) {
       t += dt;
-      const f = Math.min(1, t / 10);
-      ciel(f); hud.temps(f);
-      for (const e of evts) if (!faits.has(e) && f >= e.f) lancer(e);
+      const f = Math.min(1, t / T);
+      ciel(f); cb.temps(f);
+      const i = Math.floor((t - INTRO) / PAS);
+      while (etapeVue < Math.min(i, d.etapes.length - 1)) lancer(++etapeVue);
+      if (t >= T - OUTRO && etapeVue >= d.etapes.length - 1 && !boucle.outro) { boucle.outro = true; cb.etape(d.etapes.length); }
       animer();
-      prochain -= dt * (visuel / 10) * (1 + .45 * Math.sin(f * Math.PI)) * (froid ? .85 : 1) / .9;
-      while (prochain <= 0 && f < .96) { nouveauClient(); prochain += 1; }
-      if (f >= 1) for (const c of clients) if (c.g) { c.v = 170; if (c.etat === "attend") c.t0 = -99; }
-      if (f >= 1 && (!clients.some((c) => c.g) || t > 11.5)) { fini = true; hud.fin(); }
+      prochain -= reel * 5.2 * (froid ? .8 : 1);
+      while (prochain <= 0 && f < .97) { nouveauClient(); prochain += 1; }
+      if (t >= T) { fini = true; cb.fin(); }
     }
     for (const c of clients) {
-      if (c.bulle) { const a = (t - c.nait) * (10 / (d.court ? 3 : 10)) / 1.1; c.bulle.setAttribute("transform", `translate(${c.x} ${c.y - a * 28})`); c.bulle.setAttribute("opacity", Math.max(0, 1 - a)); if (a > 1) { c.bulle.remove(); c.fini = true; } continue; }
+      if (c.bulle) { const a = (t - c.nait) / c.duree; c.bulle.setAttribute("transform", `translate(${c.x} ${c.y - a * 30})`); c.bulle.setAttribute("opacity", Math.max(0, 1 - a)); if (a > 1) { c.bulle.remove(); c.fini = true; } continue; }
       if (!c.g) continue;
-      c.phase += dt * 12;
+      c.phase += reel * 12;
       if (c.etat === "va" || c.etat === "passe" || c.etat === "part") {
-        const dest = c.etat === "va" ? c.cible.porte : c.dest, dir = Math.sign(dest - c.x) || 1, arrive = avancer(c, dest, dt);
+        const dest = c.etat === "va" ? c.cible.porte : c.dest, dir = Math.sign(dest - c.x) || 1, arrive = avancer(c, dest, reel);
         if (c.etat === "va" && arrive) {
-          // chez toi, une partie des clients repart : ton équipe ou ta salle ne suit pas (plus encore après un débauchage)
-          const r = c.cible.moi ? Math.min(.9, refus * (debauche ? 1.5 : d.debauche ? .5 : 1)) : 0;
-          if (h() < r) { c.etat = "attend"; c.t0 = t; c.rang = (c.cible.file = (c.cible.file || 0) + 1); }
-          else { c.etat = "entre"; c.t0 = t; }
+          if (c.cible.moi && h() < d.refus) { c.etat = "attend"; c.t0 = t; c.rang = (c.cible.file = (c.cible.file || 0) + 1); }
+          else c.etat = "entre", c.t0 = t;
         }
         if ((c.etat === "passe" || c.etat === "part") && arrive) { c.g.remove(); c.g = null; continue; }
         c.corps.setAttribute("transform", `translate(0 ${Math.abs(Math.sin(c.phase)) * -1.6})`);
         c.g.setAttribute("transform", `translate(${c.x} ${c.y}) scale(${dir < 0 ? -1 : 1} 1)`);
       } else if (c.etat === "attend") {
         const x = c.cible.porte - 14 - (c.rang - 1) * 9;
-        c.x += (x - c.x) * Math.min(1, dt * 6); c.g.setAttribute("transform", `translate(${c.x} ${c.y})`);
-        if (t - c.t0 > 1.1) {
+        c.x += (x - c.x) * Math.min(1, reel * 6); c.g.setAttribute("transform", `translate(${c.x} ${c.y})`);
+        if (t - c.t0 > 1.1 * R) {
           c.cible.file--; clients.forEach((o) => { if (o.etat === "attend" && o.cible === c.cible && o.rang > c.rang) o.rang--; });
           c.etat = "part"; c.dest = c.x < 195 ? -30 : 430; c.v = 72; c.corps.querySelector("rect").setAttribute("fill", "#9A9A9A");
           bulle(c.x, c.y - 26, "💢", "#D64545");
@@ -252,59 +253,62 @@ function scene(svg, d, hud, onFin) {
       } else if (c.etat === "entre") {
         const a = (t - c.t0) / .35;
         c.g.setAttribute("transform", `translate(${c.cible.porte} ${c.y - a * 10}) scale(${Math.max(.1, 1 - a * .5)})`); c.g.setAttribute("opacity", Math.max(0, 1 - a));
-        if (a >= 1) { c.g.remove(); c.g = null; if (c.cible.moi) { piece(c.cible); if (ts - ticSon > 160) { ticSon = ts; jouer("tic"); } } }
+        if (a >= 1) { c.g.remove(); c.g = null; }
       }
     }
     clients = clients.filter((c) => c.g || (c.bulle && !c.fini));
     raf = requestAnimationFrame(boucle);
   }
+  boucle.outro = false;
   raf = requestAnimationFrame(boucle);
   return { accelerer: () => (accel = !accel), arreter: () => cancelAnimationFrame(raf), estAccel: () => accel };
 }
 
-// ---------- la rue, en haut du bilan ----------
+// ---------- la rue et le compte, en haut du bilan ----------
 // ctl.current.passer() : arrête l'animation (bouton « Passer » du bilan) ; onFin() quand l'année est finie ou passée.
 export function RueAnimee({ jeu, b, onFin, ctl }) {
   const moi = jeu.moi.id, svgRef = useRef(null), moteur = useRef(null);
   const [court, setCourt] = useState(lireCourt);
   const [f, setF] = useState(0);
-  const [evt, setEvt] = useState(null);
+  const [vu, setVu] = useState(-1); // nombre d'étapes déjà racontées (-1 : l'intro)
   const [accel, setAccel] = useState(false);
   const [fini, setFini] = useState(false);
-  const cl = b.cl || {}, flux = b.flux;
-  const servi = cl.servi ?? b.moi.clients, demande = cl.demande ?? b.moi.demande;
-  const repartis = Math.max(0, Math.round(demande) - Math.round(servi)); // mêmes chiffres que la jauge du bilan : par jour
-  const debut = flux ? flux.debut : b.moi.debut, finCaisse = flux ? flux.fin : b.moi.fin;
+  const cl = b.cl || {};
+  const nom = (ref) => (ref === moi ? "Toi" : (jeu.joueurs.find((j) => j.id === ref) || {}).nom || "?");
+  const ec = etapesDe(b, moi, nom) || { prevu: Math.round(cl.demande ?? b.moi.demande), reel: Math.round(cl.demande ?? b.moi.demande), etapes: [] };
+  const servi = Math.round(cl.servi ?? b.moi.clients), cap = cl.capSalle ? Math.round(Math.min(cl.capSalle, cl.capEquipe)) : null;
   useEffect(() => {
-    const nom = (id) => (id === moi ? "Toi" : (jeu.joueurs.find((j) => j.id === id) || {}).nom || "?");
-    const liste = b.classement.map((x) => ({ id: x.id, nom: x.nom, moi: x.id === moi, couleur: couleurJoueur(x.id), ic: ((jeu.joueurs.find((j) => j.id === x.id) || {}).commerce || {}).ic,
-      poids: Math.max(.5, x.id === moi ? demande : (x.servi ?? 10)), refus: x.id === moi && demande > 0 ? Math.max(0, (demande - servi) / demande) : 0 }));
-    const i = liste.findIndex((s) => s.moi), m = liste.splice(i, 1)[0]; liste.splice(Math.floor(liste.length / 2), 0, m); // ta boutique au milieu
-    const salFin = b.moi.salaries || 3, deb = cl.debauche || 0;
+    const shops = b.classement.map((x) => ({ id: x.id, nom: x.nom, moi: x.id === moi, couleur: couleurJoueur(x.id), ic: ((jeu.joueurs.find((j) => j.id === x.id) || {}).commerce || {}).ic, poids: Math.max(.5, x.servi ?? 10) }));
+    const i = shops.findIndex((s) => s.moi), m = shops.splice(i, 1)[0]; shops.splice(Math.floor(shops.length / 2), 0, m); // ta boutique au milieu
+    const refusFin = ec.reel > 0 ? Math.max(0, (ec.reel - servi) / ec.reel) : 0, deb = cl.debauche || 0, salFin = b.moi.salaries || 3;
     let termine = false;
-    const terminer = () => { if (termine) return; termine = true; setFini(true); setF(1); onFin(); };
-    setFini(false); setF(0);
-    moteur.current = scene(svgRef.current, { shops: liste, evts: evenements(b, moi, nom), court, salariesDebut: salFin + deb, salariesFin: salFin, debauche: deb },
-      { temps: (x) => setF(x), evt: (e) => { setEvt(e); setTimeout(() => setEvt((y) => (y === e ? null : y)), court ? 900 : 1800); }, fin: () => { jouer("caisse"); terminer(); } });
-    if (ctl) ctl.current = { passer: () => { moteur.current && moteur.current.arreter(); setEvt(null); terminer(); } };
+    const terminer = () => { if (termine) return; termine = true; setFini(true); setF(1); setVu(ec.etapes.length); onFin(); };
+    setFini(false); setF(0); setVu(-1);
+    moteur.current = scene(svgRef.current, { shops, etapes: ec.etapes, court, courant: ec.prevu, refus: deb ? refusFin * .4 : refusFin, refusFin, salariesDebut: salFin + deb, salariesFin: salFin },
+      { temps: setF, etape: (i) => setVu(i), fin: () => { jouer("caisse"); terminer(); } });
+    if (ctl) ctl.current = { passer: () => { moteur.current && moteur.current.arreter(); terminer(); } };
     return () => moteur.current && moteur.current.arreter();
   }, [court]);
   const toucher = () => { if (!moteur.current || fini) return; moteur.current.accelerer(); setAccel(moteur.current.estAccel()); };
-  const mois = Math.min(11, Math.floor(f * 12));
+  const enCours = !fini && vu >= 0 && vu < ec.etapes.length ? ec.etapes[vu] : null;
+  const courant = vu < 0 ? ec.prevu : vu >= ec.etapes.length ? ec.reel : ec.etapes.slice(0, vu + 1).reduce((v, e) => e.apres ?? v, ec.prevu);
+  const surprise = ec.etapes.some((e) => !e.capacite);
   return html`<div class=${"aa" + (fini ? " fini" : "")}>
       <div class="aa-ecran" onClick=${toucher}>
-        <svg ref=${svgRef} viewBox="0 0 390 330" aria-label="Ton année dans la rue : les clients choisissent une boutique"></svg>
-        <div class="aa-mois">${MOIS.map((_, i) => html`<i><b style=${"width:" + Math.max(0, Math.min(1, f * 12 - i)) * 100 + "%"}></b></i>`)}</div>
-        <div class="aa-mois-nom">${MOIS[mois]}</div>
+        <svg ref=${svgRef} viewBox="0 0 390 330" aria-label="Ton année dans la rue"></svg>
+        <div class="aa-compteur"><small>${vu < 0 ? "LA JAUGE PRÉVOYAIT" : vu >= ec.etapes.length ? "EN VRAI" : "CLIENTS PAR JOUR"}</small><b key=${courant}>${courant}</b></div>
         <div class=${"aa-vite" + (accel && !fini ? " on" : "")}>⏩ ×3</div>
-        ${evt && !fini && html`<div class=${"aa-evt" + (evt.rouge ? " rouge" : evt.froid ? " froid" : evt.vert ? " vert" : "")} key=${evt.titre}><span class="aa-evt-ic">${evt.ic}</span><span><b>${evt.titre}</b><small>${evt.sous}</small></span></div>`}
-        ${f < .2 && !accel && !fini && html`<div class="aa-astuce">Touche la rue pour accélérer</div>`}
+        ${enCours && html`<div class=${"aa-evt " + (enCours.capacite || enCours.d < 0 ? "rouge" : "vert")} key=${vu}><span class="aa-evt-ic">${enCours.ic}</span><span><b>${enCours.titre}</b><small>${enCours.sous}</small></span>${!enCours.capacite && html`<em>${signe(enCours.d)}</em>`}</div>`}
+        ${!fini && vu >= ec.etapes.length && html`<div class="aa-evt fin" key="fin"><span><b>${surprise ? "Voilà d'où vient l'écart" : "Pas de surprise cette année"}</b><small>${ec.prevu} prévus → ${ec.reel} en vrai</small></span></div>`}
+        ${f < .25 && !accel && !fini && ec.etapes.length > 1 && html`<div class="aa-astuce">Touche la rue pour accélérer</div>`}
       </div>
-      <div class="aa-hud">
-        <div class="ok"><small>SERVIS PAR JOUR</small><b>${Math.round(Math.round(servi) * f)}</b></div>
-        <div class="ko"><small>REPARTIS PAR JOUR</small><b>${Math.round(repartis * f)}</b></div>
-        <div><small>TA CAISSE</small><b>${euros(debut + (finCaisse - debut) * f)}</b></div>
+      <div class="b3-carte aa-compte">
+        <div class="aa-l prevu"><span>La jauge prévoyait</span><b>${ec.prevu}</b></div>
+        ${ec.etapes.map((e, i) => i <= vu && html`<div class=${"aa-l" + (e.capacite ? " cap" : "")} key=${i}><span>${e.ic} ${e.ligne}</span><b class=${e.capacite ? "" : e.d > 0 ? "pos" : "neg"}>${e.capacite ? "" : signe(e.d)}</b></div>`)}
+        ${!ec.etapes.length && vu >= 0 && html`<div class="aa-l"><span>Rien d'inattendu : les rivaux et le quartier n'ont presque rien changé.</span></div>`}
+        ${vu >= ec.etapes.length && html`<div class="aa-l total"><span>Veulent venir chez toi</span><b>${ec.reel}</b></div>
+          <div class="aa-l servis"><span>Servis${cap != null && servi < ec.reel ? " (tu ne pouvais en servir que " + cap + ")" : ""}</span><b>${servi}${ec.reel > servi ? html` <small class="neg">· ${ec.reel - servi} repartis</small>` : ""}</b></div>`}
       </div>
-      ${!fini && html`<label class="aa-court"><input type="checkbox" checked=${court} onChange=${(e) => { ecrireCourt(e.target.checked); setCourt(e.target.checked); }} /> Animations courtes (3 secondes)</label>`}
+      ${!fini && html`<label class="aa-court"><input type="checkbox" checked=${court} onChange=${(e) => { ecrireCourt(e.target.checked); setCourt(e.target.checked); }} /> Animations courtes</label>`}
     </div>`;
 }
