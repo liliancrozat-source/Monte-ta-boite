@@ -363,8 +363,8 @@ function vueBilan(etat, id) {
   const prec = etat.historique.at(-2), b = h.bilans[id], j = jb(etat, id);
   return {
     an: h.annee, annees: etat.duree,
-    classement: h.classement.map((k, i) => ({ id: k, nom: etat.joueurs[k].nom, valeur: h.bilans[k].valeur, treso: h.bilans[k].treso, surface: h.bilans[k].surface, b2: h.bilans[k].b2, renov: h.bilans[k].renov, mouvement: prec ? prec.classement.indexOf(k) - i : 0 })),
-    moi: { ...b.lignes, fin: b.treso, resultat: b.resultat, clients: b.clients, demande: b.demande, note: b.note, valeur: b.valeur },
+    classement: h.classement.map((k, i) => ({ id: k, nom: etat.joueurs[k].nom, servi: h.bilans[k].clients, valeur: h.bilans[k].valeur, treso: h.bilans[k].treso, surface: h.bilans[k].surface, b2: h.bilans[k].b2, renov: h.bilans[k].renov, mouvement: prec ? prec.classement.indexOf(k) - i : 0 })),
+    jours: P.JOURS, moi: { ...b.lignes, salaries: b.salaries, fin: b.treso, resultat: b.resultat, clients: b.clients, demande: b.demande, note: b.note, valeur: b.valeur },
     valeur: { caisse: b.treso, investi: Math.round(j.investi * P.INVEST_VALEUR), dettes: b.dette, resultat: Math.round(Math.max(0, b.resultat) * P.RESULTAT_VALEUR) },
     flux: b.flux || null, cl: b.cl || null,
     rapport: { ...h.rapport, coups: h.rapport.coups.map((c) => ({ type: c.type, cible: c.cible, de: c.de || (c.auteurSecret === id ? id : null), pris: !!c.de, nom: COUPS[c.type].nom, dommages: c.dommages || 0 })) },

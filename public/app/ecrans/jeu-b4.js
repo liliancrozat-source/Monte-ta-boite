@@ -5,6 +5,7 @@ import { useState, useEffect } from "preact/hooks";
 import { html } from "../composants.js";
 import { useAgir, euros, couleurJoueur, Chrono, MenuPartie, Attente, Pastille } from "./jeu.js";
 import { jouer } from "../son.js";
+import { AnneeAnimee } from "./annee-anim.js";
 
 const K_NOM = { aises: "Aisés", familles: "Familles", etudiants: "Étudiants", touristes: "Touristes" };
 const K_CLAIR = { aises: "#FDF0D2", familles: "#DDF6E8", etudiants: "#E3F0FF", touristes: "#FFE4E0" };
@@ -526,9 +527,12 @@ export function EcranBilan4({ code, jeu }) {
   };
   const rien = !blocs.imprevu && !blocs.coups.length && !blocs.boutiques.length && !blocs.affaires.some((x) => x.candidats.length);
   const cle = "mtb-rev4-" + code + "-" + b.an;
-  const [etape, setEtape] = useState(() => { if (rien) return "bilan"; try { return sessionStorage.getItem(cle) ? "bilan" : "rev"; } catch (e) { return "rev"; } });
+  const cleAnim = "mtb-anim4-" + code + "-" + b.an;
+  const [etape, setEtape] = useState(() => { try { if (!sessionStorage.getItem(cleAnim)) return "anim"; if (rien) return "bilan"; return sessionStorage.getItem(cle) ? "bilan" : "rev"; } catch (e) { return rien ? "bilan" : "rev"; } });
   const [ouvert, setOuvert] = useState(null);
   useEffect(() => { window.scrollTo(0, 0); }, [etape, b.an]);
+  if (etape === "anim") return html`<${AnneeAnimee} jeu=${jeu} b=${b} entete=${html`<${Haut} jeu=${jeu} titre=${"Année " + b.an + " · en direct"} />`}
+    fin=${() => { try { sessionStorage.setItem(cleAnim, "1"); } catch (e) { /* rien */ } setEtape((x) => (x !== "anim" ? x : rien ? "bilan" : (() => { try { return sessionStorage.getItem(cle) ? "bilan" : "rev"; } catch (e) { return "rev"; } })())); }} />`;
   if (etape === "rev") return html`<${Revelation} jeu=${jeu} b=${b} blocs=${blocs} suite=${() => { try { sessionStorage.setItem(cle, "1"); } catch (e) { /* rien */ } setEtape("bilan"); }} />`;
   const f = b.flux, cl = b.cl, m = b.moi;
   const [phrase, delta] = f ? phraseCaisse(f) : ["", 0];
@@ -536,6 +540,7 @@ export function EcranBilan4({ code, jeu }) {
   const det = (cles) => { const x = { ...f.detail, emprunt: f.emprunt }; const somme = PAQUETS[1][3].filter((k) => k !== "divers").reduce((s, k) => s + (x[k] || 0), 0); x.divers = f.tourner - somme; return cles.filter((k) => Math.abs(x[k] || 0) >= 1).map((k) => [k, x[k]]); };
   return html`<div class="b3"><${Haut} jeu=${jeu} titre=${"Bilan · année " + b.an + " sur " + b.annees} />
     <div class="b3-corps">
+      <button type="button" class="aa-revoir" onClick=${() => setEtape("anim")}>▶ Revoir l'année en direct</button>
       ${f ? html`<div class="b3-carte fort b4-phrase">${phrase}${f.investir > 0 || f.emprunt || phrase.startsWith("Tu as perdu") ? html` : ta caisse ${delta >= 0 ? "prend" : "perd"} <b class=${delta >= 0 ? "or" : "neg"}>${delta >= 0 ? "+" : ""}${euros(Math.abs(delta))}</b>.` : html`, tout est resté dans ta caisse.`}</div>
         <div class="b3-carte b4-paquets">
           ${PAQUETS.map(([k, t, coul, cles]) => { const lignes = det(cles); return html`<button type="button" class="b4-paquet" onClick=${() => setOuvert(ouvert === k ? null : k)} aria-expanded=${ouvert === k}>
