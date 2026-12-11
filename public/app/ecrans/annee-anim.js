@@ -209,6 +209,7 @@ function scene(svg, d, hud, onFin) {
     voile.setAttribute("opacity", nuit * .45); etoiles.setAttribute("opacity", nuit);
     soleil.setAttribute("cx", 40 + f * 330); soleil.setAttribute("cy", 110 - Math.sin(Math.min(1, f / .85) * Math.PI) * 70 + (f > .7 ? (f - .7) * 300 : 0));
     lune.setAttribute("opacity", nuit); lune.setAttribute("transform", `translate(330 ${70 - nuit * 20})`);
+    soleil.setAttribute("opacity", Math.max(0, 1 - nuit * 1.6));
     fenLum.forEach((w, k) => w.setAttribute("opacity", nuit > (k % 2 ? .5 : .2) ? 1 : 0));
   }
   function boucle(ts) {
@@ -261,8 +262,9 @@ function scene(svg, d, hud, onFin) {
   return { accelerer: () => (accel = !accel), arreter: () => cancelAnimationFrame(raf), estAccel: () => accel };
 }
 
-// ---------- l'écran ----------
-export function AnneeAnimee({ jeu, b, entete, fin }) {
+// ---------- la rue, en haut du bilan ----------
+// ctl.current.passer() : arrête l'animation (bouton « Passer » du bilan) ; onFin() quand l'année est finie ou passée.
+export function RueAnimee({ jeu, b, onFin, ctl }) {
   const moi = jeu.moi.id, svgRef = useRef(null), moteur = useRef(null);
   const [court, setCourt] = useState(lireCourt);
   const [f, setF] = useState(0);
@@ -277,33 +279,32 @@ export function AnneeAnimee({ jeu, b, entete, fin }) {
     const nom = (id) => (id === moi ? "Toi" : (jeu.joueurs.find((j) => j.id === id) || {}).nom || "?");
     const liste = b.classement.map((x) => ({ id: x.id, nom: x.nom, moi: x.id === moi, couleur: couleurJoueur(x.id), ic: ((jeu.joueurs.find((j) => j.id === x.id) || {}).commerce || {}).ic,
       poids: Math.max(.5, x.id === moi ? demande : (x.servi ?? 10)), refus: x.id === moi && demande > 0 ? Math.max(0, (demande - servi) / demande) : 0 }));
-    // ta boutique au milieu de la rue
-    const i = liste.findIndex((s) => s.moi), m = liste.splice(i, 1)[0]; liste.splice(Math.floor(liste.length / 2), 0, m);
+    const i = liste.findIndex((s) => s.moi), m = liste.splice(i, 1)[0]; liste.splice(Math.floor(liste.length / 2), 0, m); // ta boutique au milieu
     const salFin = b.moi.salaries || 3, deb = cl.debauche || 0;
-    let fini2 = false;
+    let termine = false;
+    const terminer = () => { if (termine) return; termine = true; setFini(true); setF(1); onFin(); };
+    setFini(false); setF(0);
     moteur.current = scene(svgRef.current, { shops: liste, evts: evenements(b, moi, nom), court, salariesDebut: salFin + deb, salariesFin: salFin, debauche: deb },
-      { temps: (x) => setF(x), evt: (e) => { setEvt(e); setTimeout(() => setEvt((y) => (y === e ? null : y)), court ? 900 : 1800); }, fin: () => { if (fini2) return; fini2 = true; setFini(true); jouer("caisse"); setTimeout(fin, 700); } });
+      { temps: (x) => setF(x), evt: (e) => { setEvt(e); setTimeout(() => setEvt((y) => (y === e ? null : y)), court ? 900 : 1800); }, fin: () => { jouer("caisse"); terminer(); } });
+    if (ctl) ctl.current = { passer: () => { moteur.current && moteur.current.arreter(); setEvt(null); terminer(); } };
     return () => moteur.current && moteur.current.arreter();
   }, [court]);
   const toucher = () => { if (!moteur.current || fini) return; moteur.current.accelerer(); setAccel(moteur.current.estAccel()); };
   const mois = Math.min(11, Math.floor(f * 12));
-  return html`<div class="b3 nuit aa">${entete}
-    <div class="b3-corps">
+  return html`<div class=${"aa" + (fini ? " fini" : "")}>
       <div class="aa-ecran" onClick=${toucher}>
         <svg ref=${svgRef} viewBox="0 0 390 330" aria-label="Ton année dans la rue : les clients choisissent une boutique"></svg>
         <div class="aa-mois">${MOIS.map((_, i) => html`<i><b style=${"width:" + Math.max(0, Math.min(1, f * 12 - i)) * 100 + "%"}></b></i>`)}</div>
         <div class="aa-mois-nom">${MOIS[mois]}</div>
-        <div class=${"aa-vite" + (accel ? " on" : "")}>⏩ ×3</div>
-        ${evt && html`<div class=${"aa-evt" + (evt.rouge ? " rouge" : evt.froid ? " froid" : evt.vert ? " vert" : "")} key=${evt.titre}><span class="aa-evt-ic">${evt.ic}</span><span><b>${evt.titre}</b><small>${evt.sous}</small></span></div>`}
-        ${f < .2 && !accel && html`<div class="aa-astuce">Touche la rue pour accélérer</div>`}
+        <div class=${"aa-vite" + (accel && !fini ? " on" : "")}>⏩ ×3</div>
+        ${evt && !fini && html`<div class=${"aa-evt" + (evt.rouge ? " rouge" : evt.froid ? " froid" : evt.vert ? " vert" : "")} key=${evt.titre}><span class="aa-evt-ic">${evt.ic}</span><span><b>${evt.titre}</b><small>${evt.sous}</small></span></div>`}
+        ${f < .2 && !accel && !fini && html`<div class="aa-astuce">Touche la rue pour accélérer</div>`}
       </div>
       <div class="aa-hud">
         <div class="ok"><small>CLIENTS SERVIS</small><b>${Math.round(servisAn * f).toLocaleString("fr-FR")}</b></div>
         <div class="ko"><small>REPARTIS</small><b>${Math.round(repartisAn * f).toLocaleString("fr-FR")}</b></div>
         <div><small>TA CAISSE</small><b>${euros(debut + (finCaisse - debut) * f)}</b></div>
       </div>
-      <label class="aa-court"><input type="checkbox" checked=${court} onChange=${(e) => { ecrireCourt(e.target.checked); setCourt(e.target.checked); }} /> Animations courtes (3 secondes)</label>
-    </div>
-    <div class="b3-barre"><div class="b3-barre-b"><button type="button" class="b3-suite" onClick=${() => { moteur.current && moteur.current.arreter(); fin(); }}>${fini ? "Voir ce qui s'est passé" : "Passer ⏭"}</button></div></div>
-  </div>`;
+      ${!fini && html`<label class="aa-court"><input type="checkbox" checked=${court} onChange=${(e) => { ecrireCourt(e.target.checked); setCourt(e.target.checked); }} /> Animations courtes (3 secondes)</label>`}
+    </div>`;
 }

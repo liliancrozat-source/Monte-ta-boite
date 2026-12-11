@@ -1,11 +1,11 @@
 // Bêta 4 : la trésorerie au cœur. Ouverture (profil, emplacement, surface), puis chaque année
 // « ta boutique » et « le quartier », la révélation et le bilan. Les estimations sont calculées ici
 // à partir de la demande prévue envoyée par le serveur (rivaux comme l'an dernier) : une indication, pas une promesse.
-import { useState, useEffect } from "preact/hooks";
+import { useState, useEffect, useRef } from "preact/hooks";
 import { html } from "../composants.js";
 import { useAgir, euros, couleurJoueur, Chrono, MenuPartie, Attente, Pastille } from "./jeu.js";
 import { jouer } from "../son.js";
-import { AnneeAnimee } from "./annee-anim.js";
+import { RueAnimee } from "./annee-anim.js";
 
 const K_NOM = { aises: "Aisés", familles: "Familles", etudiants: "Étudiants", touristes: "Touristes" };
 const K_CLAIR = { aises: "#FDF0D2", familles: "#DDF6E8", etudiants: "#E3F0FF", touristes: "#FFE4E0" };
@@ -479,15 +479,14 @@ function phraseCaisse(f) {
 }
 const txtImprevu = (im, v) => (["hygiene", "panne", "taxe", "prime"].includes(im.type) ? (v < 0 ? "− " + euros(-v) : v > 0 ? "+ " + euros(v) : "rien") : im.type === "greve" ? "+10 %" : v === 0 ? "tient bon" : (v > 0 ? "+" : "−") + Math.abs(v) + " %");
 
-function Revelation({ jeu, b, blocs, suite }) {
+// ce qui s'est passé dans le quartier : affaires, coups en douce, imprévu, nouvelles boutiques (dans le bilan)
+function RecapAnnee({ jeu, b, blocs }) {
   const moi = jeu.moi.id;
   let n = 0;
   const lab = (t, droite) => { n++; return html`<div class="b4-rev-lab"><small>${n} · ${t}</small>${droite || ""}</div>`; };
   let delai = 0;
   const anim = () => "animation-delay:" + (delai++ * .35) + "s";
-  return html`<div class="b3 nuit"><${Haut} jeu=${jeu} titre=${"Année " + b.an + " · ce qui s'est passé"} />
-    <div class="b3-corps b4-rev">
-      <b class="b3-t" style="font-size:22px">Ce qui s'est passé</b>
+  return html`<div class="b4-rev aa-recap">
       ${blocs.imprevu && (() => { const im = blocs.imprevu; return html`${lab("L'IMPRÉVU")}
         <div class="b4-rev-c vert" style=${anim()}><div class="b4-rev-l"><span class="b4-ic" style="font-size:36px">${im.ic}</span><span><b>${im.nom}</b><em>${im.texte}</em></span></div>
           <div class="b4-rev-pj">${Object.entries(im.effets).map(([id, v]) => html`<span class=${(v < 0 ? "neg" : v > 0 ? "pos" : "zero") + (id === moi ? " moi" : "")}><${AvNom} jeu=${jeu} id=${id} t=${24} /><b>${txtImprevu(im, v)}</b></span>`)}</div></div>`; })()}
@@ -509,10 +508,7 @@ function Revelation({ jeu, b, blocs, suite }) {
           </div>`; })}</div>`}
       ${blocs.boutiques.length > 0 && html`${lab("NOUVELLES BOUTIQUES")}
         <div class="b4-rev-c or" style=${anim()}>${blocs.boutiques.map((x) => html`<div class="b4-rev-af"><${AvNom} jeu=${jeu} id=${x.id} t=${36} /><span class="b4-ic">${x.renov ? "🔨" : "🏪"}</span><span class="b4-rev-af-n"><b>${x.id === moi ? (x.renov ? "Tu rénoves en grand" : "Tu ouvres une 2e boutique") : nomJ(jeu, x.id) + (x.renov ? " rénove en grand" : " ouvre une 2e boutique")}</b>${x.k && html`<small>${deK(x.k).replace(/^d'|^de /, "chez les ")}, ${x.type === "coin" ? "le carrefour" : "rue calme"}</small>`}</span></div>`)}</div>`}
-      <small class="b4-rev-note">Toujours le même ordre. Un bloc sans événement n'apparaît pas.</small>
-    </div>
-    <div class="b3-barre"><div class="b3-barre-b"><button type="button" class="b3-suite" onClick=${suite}>Voir mon bilan ↓</button></div></div>
-  </div>`;
+    </div>`;
 }
 
 export function EcranBilan4({ code, jeu }) {
@@ -526,21 +522,27 @@ export function EcranBilan4({ code, jeu }) {
     boutiques: (r.b2Infos || r.b2.map((id) => ({ id }))).concat(r.renov.map((id) => ({ id, renov: true }))),
   };
   const rien = !blocs.imprevu && !blocs.coups.length && !blocs.boutiques.length && !blocs.affaires.some((x) => x.candidats.length);
-  const cle = "mtb-rev4-" + code + "-" + b.an;
   const cleAnim = "mtb-anim4-" + code + "-" + b.an;
-  const [etape, setEtape] = useState(() => { try { if (!sessionStorage.getItem(cleAnim)) return "anim"; if (rien) return "bilan"; return sessionStorage.getItem(cle) ? "bilan" : "rev"; } catch (e) { return rien ? "bilan" : "rev"; } });
+  // « anim » : la rue joue l'année, le bilan attend · « monte » : l'année vient de finir, le bilan arrive en animant · « bilan » : déjà vu
+  const [vue, setVue] = useState(() => { try { return sessionStorage.getItem(cleAnim) ? "bilan" : "anim"; } catch (e) { return "bilan"; } });
   const [ouvert, setOuvert] = useState(null);
-  useEffect(() => { window.scrollTo(0, 0); }, [etape, b.an]);
-  if (etape === "anim") return html`<${AnneeAnimee} jeu=${jeu} b=${b} entete=${html`<${Haut} jeu=${jeu} titre=${"Année " + b.an + " · en direct"} />`}
-    fin=${() => { try { sessionStorage.setItem(cleAnim, "1"); } catch (e) { /* rien */ } setEtape((x) => (x !== "anim" ? x : rien ? "bilan" : (() => { try { return sessionStorage.getItem(cle) ? "bilan" : "rev"; } catch (e) { return "rev"; } })())); }} />`;
-  if (etape === "rev") return html`<${Revelation} jeu=${jeu} b=${b} blocs=${blocs} suite=${() => { try { sessionStorage.setItem(cle, "1"); } catch (e) { /* rien */ } setEtape("bilan"); }} />`;
+  const ctl = useRef(null), bilanRef = useRef(null);
+  useEffect(() => { window.scrollTo(0, 0); }, [b.an]);
+  const finAnim = () => {
+    try { sessionStorage.setItem(cleAnim, "1"); } catch (e) { /* rien */ }
+    setVue("monte");
+    setTimeout(() => { const el = bilanRef.current; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" }); }, 350);
+  };
   const f = b.flux, cl = b.cl, m = b.moi;
   const [phrase, delta] = f ? phraseCaisse(f) : ["", 0];
   const mx = f ? Math.max(f.rentre, f.tourner, f.investir, 1) : 1;
   const det = (cles) => { const x = { ...f.detail, emprunt: f.emprunt }; const somme = PAQUETS[1][3].filter((k) => k !== "divers").reduce((s, k) => s + (x[k] || 0), 0); x.divers = f.tourner - somme; return cles.filter((k) => Math.abs(x[k] || 0) >= 1).map((k) => [k, x[k]]); };
+  const rue = vue !== "bilan";
   return html`<div class="b3"><${Haut} jeu=${jeu} titre=${"Bilan · année " + b.an + " sur " + b.annees} />
     <div class="b3-corps">
-      <button type="button" class="aa-revoir" onClick=${() => setEtape("anim")}>▶ Revoir l'année en direct</button>
+      ${rue ? html`<${RueAnimee} key=${"rue" + b.an} jeu=${jeu} b=${b} ctl=${ctl} onFin=${finAnim} />`
+        : html`<button type="button" class="aa-revoir" onClick=${() => { setVue("anim"); window.scrollTo(0, 0); }}>▶ Revoir l'année en direct</button>`}
+      ${vue !== "anim" && html`<div class=${"aa-bilan" + (vue === "monte" ? " monte" : "")} ref=${bilanRef}>
       ${f ? html`<div class="b3-carte fort b4-phrase">${phrase}${f.investir > 0 || f.emprunt || phrase.startsWith("Tu as perdu") ? html` : ta caisse ${delta >= 0 ? "prend" : "perd"} <b class=${delta >= 0 ? "or" : "neg"}>${delta >= 0 ? "+" : ""}${euros(Math.abs(delta))}</b>.` : html`, tout est resté dans ta caisse.`}</div>
         <div class="b3-carte b4-paquets">
           ${PAQUETS.map(([k, t, coul, cles]) => { const lignes = det(cles); return html`<button type="button" class="b4-paquet" onClick=${() => setOuvert(ouvert === k ? null : k)} aria-expanded=${ouvert === k}>
@@ -556,10 +558,12 @@ export function EcranBilan4({ code, jeu }) {
       ${cl ? html`<${Jauge} titre="TES CLIENTS, PAR JOUR" dem=${cl.demande} cap=${Math.min(cl.capSalle, cl.capEquipe)} servisTxt="tu pouvais servir" rep=${cl.rep} repAvant=${cl.repAvant}
           cause=${causeClients(cl.demande, Math.min(cl.capSalle, cl.capEquipe), cl.capSalle, cl.capEquipe, cl.debauche, cl.prevu, cl.raisons)} />`
         : html`<div class="b3-carte"><small>${m.clients} clients par jour servis sur ${m.demande}</small></div>`}
+      ${!rien && html`<div class="b3-sec"><span>CE QUI S'EST PASSÉ</span><small>dans le quartier</small></div><${RecapAnnee} jeu=${jeu} b=${b} blocs=${blocs} />`}
       <div class="b3-sec"><span>CLASSEMENT</span><small>valeur de ta boutique</small></div>
       <div class="b3-carte b4-classe">${b.classement.map((x, i) => html`<div class=${"b4-classe-l" + (x.id === moi ? " moi" : "")}><b class="b4-classe-r">${i + 1}</b><${Avatar} jeu=${jeu} id=${x.id} t=${26} /><b class="b4-rang-n">${nomJ(jeu, x.id)}${comJ(jeu, x.id) ? html` <span class="b4-com-ic" aria-hidden="true">${comJ(jeu, x.id)}</span>` : ""}</b><b>${euros(x.valeur)}</b><b class=${"b4-classe-m " + (x.mouvement > 0 ? "pos" : x.mouvement < 0 ? "neg" : "")}>${x.mouvement > 0 ? "↑" : x.mouvement < 0 ? "↓" : "="}</b></div>`)}</div>
       <small class="b4-gris">La valeur de ta boutique : ta caisse moins tes dettes, plus une partie de ce que tu as investi et de ton bénéfice de l'année.</small>
+      </div>`}
     </div>
-    <div class="b3-barre"><div class="b3-barre-b">${!rien && html`<button type="button" class="b3-retour" onClick=${() => setEtape("rev")} aria-label="Revoir ce qui s'est passé">←</button>`}<button type="button" class="b3-suite" disabled=${moiPret || occupe} onClick=${() => agir("pret")}>${moiPret ? "En attente des autres" : b.an >= b.annees ? "Voir le résultat final" : "Année " + (b.an + 1) + " →"}</button></div></div>
+    <div class="b3-barre"><div class="b3-barre-b">${vue === "anim" ? html`<button type="button" class="b3-suite" onClick=${() => ctl.current && ctl.current.passer()}>Passer ⏭</button>` : html`<button type="button" class="b3-suite" disabled=${moiPret || occupe} onClick=${() => agir("pret")}>${moiPret ? "En attente des autres" : b.an >= b.annees ? "Voir le résultat final" : "Année " + (b.an + 1) + " →"}</button>`}</div></div>
   </div>`;
 }
