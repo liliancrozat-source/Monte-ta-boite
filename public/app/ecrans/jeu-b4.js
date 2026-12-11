@@ -511,6 +511,17 @@ function RecapAnnee({ jeu, b, blocs }) {
     </div>`;
 }
 
+// un montant qui défile jusqu'à sa valeur quand le bilan arrive
+function Compte({ v, de = 0, anime }) {
+  const [x, setX] = useState(anime ? de : v);
+  useEffect(() => {
+    if (!anime) { setX(v); return; }
+    let raf, t0; const pas = (t) => { t0 = t0 || t; const k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3); setX(de + (v - de) * e); if (k < 1) raf = requestAnimationFrame(pas); };
+    const tm = setTimeout(() => (raf = requestAnimationFrame(pas)), 250);
+    return () => { clearTimeout(tm); cancelAnimationFrame(raf); };
+  }, [v, anime]);
+  return euros(Math.round(x));
+}
 export function EcranBilan4({ code, jeu }) {
   const b = jeu.bilan4, r = b.rapport, moi = jeu.moi.id;
   const [agir, occupe] = useAgir(code);
@@ -543,17 +554,19 @@ export function EcranBilan4({ code, jeu }) {
       ${rue ? html`<${RueAnimee} key=${"rue" + b.an} jeu=${jeu} b=${b} ctl=${ctl} onFin=${finAnim} />`
         : html`<button type="button" class="aa-revoir" onClick=${() => { setVue("anim"); window.scrollTo(0, 0); }}>▶ Revoir l'année en direct</button>`}
       ${vue !== "anim" && html`<div class=${"aa-bilan" + (vue === "monte" ? " monte" : "")} ref=${bilanRef}>
-      ${f ? html`<div class="b3-carte fort b4-phrase">${phrase}${f.investir > 0 || f.emprunt || phrase.startsWith("Tu as perdu") ? html` : ta caisse ${delta >= 0 ? "prend" : "perd"} <b class=${delta >= 0 ? "or" : "neg"}>${delta >= 0 ? "+" : ""}${euros(Math.abs(delta))}</b>.` : html`, tout est resté dans ta caisse.`}</div>
-        <div class="b3-carte b4-paquets">
-          ${PAQUETS.map(([k, t, coul, cles]) => { const lignes = det(cles); return html`<button type="button" class="b4-paquet" onClick=${() => setOuvert(ouvert === k ? null : k)} aria-expanded=${ouvert === k}>
-            <span class="b4-lig"><b>${t} <small class="b4-chev2">${ouvert === k ? "▴" : "▾"}</small></b><b class=${"b3-t " + coul}>${euros(f[k])}</b></span>
-            <span class="b4-paquet-b"><i class=${coul} style=${"width:" + Math.max(1, f[k] / mx * 100) + "%"}></i></span>
-            ${ouvert === k ? html`<span class="b4-paquet-d">${lignes.map(([x, v]) => html`<span class="b4-lig fin"><span>${LIB[x]}</span><b>${euros(v)}</b></span>`)}</span>`
-              : html`<small class="b4-gris">${lignes.map(([x]) => LIB[x].toLowerCase()).join(", ") || "rien"}</small>`}
+      ${f ? (() => { const gagne = f.rentre - f.emprunt - f.tourner;
+        const plus = [f.emprunt ? "emprunté " + euros(f.emprunt) : "", f.investir > 0 ? "investi et remboursé " + euros(f.investir) : ""].filter(Boolean);
+        return html`<div class="b3-carte fort bl-carte">
+          <small class="bl-sur">${gagne >= 0 ? "TU AS GAGNÉ" : "TU AS PERDU"} · ANNÉE ${b.an}</small>
+          <b class=${"bl-gros " + (gagne >= 0 ? "pos" : "neg")}>${gagne >= 0 ? "+" : "−"}<${Compte} v=${Math.abs(gagne)} anime=${vue === "monte"} /></b>
+          <small class="bl-sous">${plus.length ? "Tu as aussi " + plus.join(" et ") + "." : "Tout est resté dans ta caisse."}</small>
+          ${PAQUETS.map(([k, t, coul, cles]) => { const lignes = det(cles); return html`<button type="button" class=${"bl-l" + (ouvert === k ? " ouvert" : "")} onClick=${() => setOuvert(ouvert === k ? null : k)} aria-expanded=${ouvert === k}>
+            <span class="bl-t">${{ rentre: "Ce qui est rentré", tourner: "Faire tourner", investir: "Investir, rembourser" }[k]} <small>${ouvert === k ? "▴" : "▾"}</small></span><span class="bl-b"><i class=${coul} style=${"width:" + Math.max(1, f[k] / mx * 100) + "%"}></i></span><b class=${coul}>${euros(f[k])}</b>
+            ${ouvert === k && html`<span class="bl-d">${lignes.length ? lignes.map(([x, v]) => html`<span><span>${LIB[x]}</span><b>${euros(v)}</b></span>`) : html`<span><span>Rien cette année</span></span>`}</span>`}
           </button>`; })}
-          <div class="b4-lig total"><b>Ta caisse</b><b class="b3-t" style="font-size:17px">${euros(f.debut)} → <span class=${f.fin >= 0 ? "or" : "neg"}>${euros(f.fin)}</span></b></div>
-        </div>
-        <small class="b4-gris" style="text-align:center;margin-top:-4px">touche une barre pour voir son détail</small>`
+          <div class="bl-caisse"><span>Ta caisse</span><b>${euros(f.debut)} → <span class=${f.fin >= 0 ? "or" : "neg"}><${Compte} v=${f.fin} de=${f.debut} anime=${vue === "monte"} /></span></b></div>
+          <small class="bl-aide">Touche une ligne pour voir son détail.</small>
+        </div>`; })()
         : html`<div class="b3-carte fort"><div class="b4-lig"><b>Ta caisse au 31 décembre</b><b class="b3-t">${euros(m.fin)}</b></div></div>`}
       ${cl ? html`<${Jauge} titre="TES CLIENTS, PAR JOUR" dem=${cl.demande} cap=${Math.min(cl.capSalle, cl.capEquipe)} servisTxt="tu pouvais servir" rep=${cl.rep} repAvant=${cl.repAvant}
           cause=${causeClients(cl.demande, Math.min(cl.capSalle, cl.capEquipe), cl.capSalle, cl.capEquipe, cl.debauche, cl.prevu, cl.raisons)} />`
