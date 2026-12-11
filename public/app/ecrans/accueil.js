@@ -2,9 +2,10 @@
 import { useState, useEffect } from "preact/hooks";
 import { html, Squelette, Avatar, Barre, toast } from "../composants.js";
 import { api, enCache, mettreEnCache } from "../api.js";
-import { RueJouer, Glyphe, murDe } from "./vitrine.js";
+import { Glyphe, murDe } from "./vitrine.js";
 import { surEvenement } from "../temps-reel.js";
 import { jouer } from "../son.js";
+import { RueVivante, ouvertureDuJour, PorteScene, ouvrirEnCercle } from "./accueil-rue.js";
 
 const NOM_DUREE = { rapide: "Partie rapide", normale: "Partie normale", longue: "Partie longue" };
 const DUREES = [["rapide", "Rapide", "3 années"], ["normale", "Normale", "5 années"], ["longue", "Longue", "8 années"]];
@@ -114,6 +115,8 @@ export function Accueil({ joueur }) {
   const [tutoFait, setTutoFait] = useState(() => { const c = enCache("tutoFait"); return c === null || c === undefined ? true : c; });
   const [rappel, setRappel] = useState(null);
   const [camp, setCamp] = useState(() => enCache("campagneSuivant"));
+  const [grande] = useState(ouvertureDuJour); // le rideau de fer et le néon, une fois par jour
+  const [pret, setPret] = useState(() => !grande);
   useEffect(() => { api("/campagne").then((r) => {
     setTutoFait(mettreEnCache("tutoFait", !!(r.progres && r.progres[1] && r.progres[1].etoiles > 0) || !!(r.enCours && r.enCours.campagne === 1)));
     // la carte « Ta campagne » : le premier niveau pas encore réussi, et les étoiles gagnées
@@ -137,13 +140,13 @@ export function Accueil({ joueur }) {
   const actives = (parties || []).filter((p) => p.etat === "en_cours");
   const enCours = actives.filter((p) => p.etat === "en_cours").sort((a, b) => ((b.resume && b.resume.aJouer) ? 1 : 0) - ((a.resume && a.resume.aJouer) ? 1 : 0));
   const cartes = () => html`<div class="modes">
-    <button type="button" class="mode" style="background:#C8553D" onClick=${() => ouvrir("ligne")}><span class="fl" aria-hidden="true">›</span><b>En ligne</b><span>Avec tes potes</span><span class="tags"><em>Privée</em><em>Classée</em></span></button>
-    <button type="button" class="mode" style="background:#2A9D8F" onClick=${() => ouvrir("solo")}><span class="fl" aria-hidden="true">›</span><b>Solo</b><span>Contre des bots</span><span class="tags"><em>3 niveaux</em></span></button></div>`;
+    <button type="button" class="mode porte" style="background:#C8553D" onClick=${(e) => { jouer("choix"); ouvrirEnCercle(e, "#C8553D", () => ouvrir("ligne")); }}><${PorteScene} type="ligne" /><b>En ligne</b><span>Avec tes potes</span><span class="tags"><em>Privée</em><em>Classée</em></span></button>
+    <button type="button" class="mode porte" style="background:#2A9D8F" onClick=${(e) => { jouer("choix"); ouvrirEnCercle(e, "#2A9D8F", () => ouvrir("solo")); }}><${PorteScene} type="solo" /><b>Solo</b><span>Contre des bots</span><span class="tags"><em>3 niveaux</em></span></button></div>`;
 
   return html`<div class="ecran accueil2 jouer2">
-    <div class="scene"><${RueJouer} />
+    <div class="scene av-scene"><${RueVivante} ouverture=${grande} pret=${() => setPret(true)} />
       <a class="hero-avatar" href="#/profil" aria-label="Mon profil"><${Avatar} joueur=${joueur} taille=${40} /></a></div>
-    <main class="panneau">
+    <main class=${"panneau" + (pret ? " av-pret" : " av-attend")}>
       ${invitations.map((inv) => html`<${Invitation} inv=${inv} retirer=${(c) => setInvitations(invitations.filter((x) => x.code !== c))} />`)}
       ${!parties ? html`<${Squelette} n=${2} haut=${70} />`
         : enCours.length ? html`<h2 class="j2-t">Tes parties</h2>${enCours.slice(0, 2).map((p) => html`<${CarteEnCours} p=${p} />`)}

@@ -1984,3 +1984,24 @@ html[data-theme="sombre"] :is(.d4-tags em, .d4-quartier span, .d4-badge.bon, .d4
 html[data-theme="sombre"] :is(.d4-tags em.bas, .d4-quartier span.bas, .d4-badge.mal, .d4-k .neg) { color: #F08A6E; }
 html[data-theme="sombre"] :is(.d4-c, .d4-com, .d4-infos div) { border-color: #3A3557; }
 @media (prefers-reduced-motion: reduce) { .d4-c, .d4-com, .d4-plaque { animation: none; } }
+/* ---------- accueil vivant ---------- */
+.jouer2 .scene.av-scene, html[data-theme="sombre"] .jouer2 .scene.av-scene { background: #141B3D; }
+.rue-vivante { display: block; width: 100%; height: 280px; }
+.jouer2 .panneau > * { transition: opacity .5s, transform .55s cubic-bezier(.2, 1.25, .35, 1); }
+.jouer2 .panneau.av-attend > * { opacity: 0; transform: translateY(18px); }
+.jouer2 .panneau.av-pret > :nth-child(2) { transition-delay: .06s; } .jouer2 .panneau.av-pret > :nth-child(3) { transition-delay: .12s; } .jouer2 .panneau.av-pret > :nth-child(4) { transition-delay: .18s; }
+.jouer2 .panneau.av-pret > :nth-child(5) { transition-delay: .24s; } .jouer2 .panneau.av-pret > :nth-child(n+6) { transition-delay: .3s; }
+.mode.porte { padding-top: 0; justify-content: flex-start; }
+.mode.porte .porte-scene { display: block; width: calc(100% + 28px); margin: 0 -14px 8px; height: auto; border-bottom: 2.5px solid var(--nuit); }
+.jouer2 .pt.toi { border: 2px solid var(--or); box-shadow: 3px 3px 0 #0E0C1A; }
+.jouer2 .pt.toi .go { background: var(--or); color: #1E1B2E; animation: av-pulse 1.6s infinite; }
+@keyframes av-pulse { 0% { box-shadow: 0 0 0 0 rgba(242, 177, 52, .6); } 70% { box-shadow: 0 0 0 7px rgba(242, 177, 52, 0); } 100% { box-shadow: 0 0 0 0 rgba(242, 177, 52, 0); } }
+.jouer2 .pt.pt-tuto { background: #2B3A34; border: 3px solid #8A6A4A; color: #F4EEE4; }
+.jouer2 .pt.pt-tuto .pt-num { background: none; border: 2px dashed #F4EEE4; color: #F4EEE4; }
+.jouer2 .pt.pt-tuto .pt-t > span { color: rgba(244, 238, 228, .8); }
+.cercle-ouvre { position: fixed; inset: 0; z-index: 90; pointer-events: none; background: var(--zc); clip-path: circle(0 at var(--zx) var(--zy)); transition: clip-path .45s cubic-bezier(.6, 0, .3, 1), opacity .3s; }
+.cercle-ouvre.on { clip-path: circle(150% at var(--zx) var(--zy)); }
+.cercle-ouvre.fin { opacity: 0; }
+.barre a[aria-current="page"] svg { animation: av-hop .4s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes av-hop { 40% { transform: translateY(-4px) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .jouer2 .panneau > * { transition: none; } .jouer2 .panneau.av-attend > * { opacity: 1; transform: none; } .jouer2 .pt.toi .go { animation: none; } }
