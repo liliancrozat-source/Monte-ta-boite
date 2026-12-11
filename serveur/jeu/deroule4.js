@@ -171,6 +171,15 @@ function debuterAnnee(etat) {
     const G = P.GAMMES[j.gamme];
     return [0, .125, .25, .375, .5, .625, .75, .875, 1].map((t) => { const prix = Math.round((G.bande[0] + (G.bande[1] - G.bande[0]) * t) * 10) / 10; return { prix, demande: Math.round(B4.prevoir(e, j, { staff: 99, prix }).demande * 10) / 10 }; });
   });
+  // ce que chaque achat certain ajouterait aux clients (en proportion) : un repère sous la jauge, qui ne la change pas
+  e.ratios = e.joueurs.map((j) => { try {
+    const prix = j.prix || P.GAMMES[j.gamme].ref, base = B4.prevoir(e, j, { staff: 99, prix }).demande || 1;
+    const r = (tmp) => Math.round(B4.prevoir(e, j, { staff: 99, prix }, tmp).demande / base * 1000) / 1000;
+    const out = { mkt: r({ niv: { ...j.niv, mkt: j.niv.mkt + 1 } }), carte: r({ niv: { ...j.niv, carte: j.niv.carte + 1 } }) };
+    if (e.an >= P.B2_AN && (j.renov || 0) < 2) out.renov = r({ renov: true });
+    if (e.an >= P.B2_AN && !j.b2) { out.b2 = {}; for (const l of M4.locauxLibres(e)) out.b2[l.id] = r({ b2: { local: l, surface: 30 } }); }
+    return out;
+  } catch (err) { return null; } });
 }
 function nettoyer(etat, id, x = {}) {
   const e = etat.b4, j = jb(etat, id), G = P.GAMMES[j.gamme];
@@ -392,7 +401,7 @@ function vueAnnee(etat, id) {
     staff: j.staff, prix: j.prix, salaire: j.salaire || "normal", gamme: j.gamme, bande: G.bande, prod: G.prod, m2: G.m2,
     surface: j.surface, surfaceTot: j.surface + (j.b2 ? j.b2.surface : 0), capSalle: Math.round(M4.surfTot(j) * G.m2), jours: P.JOURS, march: P.MARCH, impot: P.IMPOT, carte: j.niv.carte,
     interets: Math.round(j.dettes.reduce((s, x) => s + x.reste * P.TAUX, 0)), loyerPaye: Math.round(j.creditLoyer || 0),
-    prev: e.prev[j.id], rep: Math.round(j.rep * 100) / 100,
+    prev: e.prev[j.id], ratios: (e.ratios || [])[j.id] || null, rep: Math.round(j.rep * 100) / 100,
     dernier: der ? { demande: Math.round(der.demande), servi: Math.round(der.servi), cap: Math.round(der.cap), resultat: Math.round(der.resultat), rep: Math.round(der.rep * 100) / 100 } : null,
     voisins: e.joueurs.filter((x) => x.id !== j.id).map((x) => ({ id: x.ref, prix: x.prix, gamme: x.gamme })),
     niv: { ...j.niv }, amelios: Object.entries(FAM).map(([f, nom]) => ({ f, nom, niveau: j.niv[f], cout: P.AMELIO[Math.min(3, j.niv[f])] })),

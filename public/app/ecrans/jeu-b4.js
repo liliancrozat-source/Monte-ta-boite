@@ -352,7 +352,8 @@ export function EcranAnnee4({ code, jeu }) {
   // ----- améliorer : 3 familles, 1 par an -----
   if (vue === "ameliorer") {
     const plein = c.cap <= c.dem * 1.02;
-    const chezToi = (f) => f === "mkt" ? `≈ +${Math.max(1, Math.round(c.dem * .08))} clients par jour qui veulent venir.` : f === "carte" ? `chaque client dépense 5 % de plus, et ≈ +${Math.max(1, Math.round(c.dem * .04))} clients par jour.` : "Ta réputation montera un peu plus chaque année.";
+    const plusDe = (f, def) => Math.max(1, Math.round(c.dem * ((a.ratios && a.ratios[f]) || def) - c.dem));
+    const chezToi = (f) => f === "mkt" ? `≈ +${plusDe("mkt", 1.08)} clients par jour qui veulent venir.` : f === "carte" ? `chaque client dépense 5 % de plus, et ≈ +${plusDe("carte", 1.04)} clients par jour.` : "Ta réputation montera un peu plus chaque année.";
     return html`<div class="b3">${haut}
       <div class="b3-corps">
         <div class="b4-lig"><b class="b3-t" style="font-size:21px">Améliorer</b><button type="button" class="b3-pil clair" onClick=${annuler}>✕ Annuler</button></div>
@@ -404,7 +405,14 @@ export function EcranAnnee4({ code, jeu }) {
         <small class="b4-aide">${eff[0]}<b class=${eff[2]}>${eff[1]}</b></small>
       </div>
       <${Jauge} titre="CLIENTS PAR JOUR" dem=${c.dem} cap=${c.cap} rep=${a.rep} cause=${causeClients(c.dem, c.cap, c.capSalle, c.capEquipe)}
-        sous=${html`<span class="jg-oui">✓ Compté : l'annonce de l'année, les tendances, ton prix, ton équipe et tes agrandissements.</span><span class="jg-non">✗ Pas compté : ce que feront les rivaux, les affaires, et les clients que tes améliorations attirent.</span>`} />
+        sous=${html`<span class="jg-oui">✓ Compté : l'annonce de l'année, les tendances, ton prix, ton équipe et tes agrandissements.</span><span class="jg-non">✗ Pas compté : ce que feront les rivaux, les affaires, et les clients que tes achats attirent.</span>`}
+        note=${(() => { const r = a.ratios; if (!r) return null; const l = [];
+          for (const f of d.amelio || []) if (r[f] && r[f] > 1.005) l.push([f === "mkt" ? "ton marketing" : "ta carte", r[f]]);
+          if (d.renov && r.renov) l.push(["ta rénovation", r.renov]);
+          if (d.ouvrir2 && r.b2 && r.b2[d.ouvrir2.local]) l.push(["ta 2e boutique", r.b2[d.ouvrir2.local]]);
+          if (!l.length) return null;
+          const tot = l.reduce((x, [, v]) => x * v, 1), apres = Math.round(c.dem * tot);
+          return html`<span class="jg-achats">💡 Avec ${l.map(([n, v]) => n + " (≈ +" + Math.max(1, Math.round(c.dem * (v - 1))) + ")").join(", ")} : <b>≈ ${apres} veulent venir</b>${apres > Math.round(c.cap) ? html`, <em>ton équipe ou ta salle n'en sert que ${Math.round(c.cap)}</em>` : ""}.</span>`; })()} />
       <details class="b3-carte b4-details"><summary><b>Ton année estimée</b><small>${c.activite < 0 ? "− " : "+ "}${euros(Math.abs(c.activite))}</small></summary>
         <div class="b4-lig fin"><span>Ventes − marchandises</span><b class="pos">+ ${euros(c.marge)}</b></div>
         <div class="b4-lig fin"><span>Loyer${a.loyerPaye ? " (déjà payé à l'ouverture)" : a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""}</span><b class="neg">${a.loyerPaye ? "0 €" : "− " + euros(c.loyer)}</b></div>
