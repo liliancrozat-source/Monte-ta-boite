@@ -271,9 +271,9 @@ export function RueAnimee({ jeu, b, onFin, ctl }) {
   const [evt, setEvt] = useState(null);
   const [accel, setAccel] = useState(false);
   const [fini, setFini] = useState(false);
-  const cl = b.cl || {}, flux = b.flux, J = b.jours || 70;
+  const cl = b.cl || {}, flux = b.flux;
   const servi = cl.servi ?? b.moi.clients, demande = cl.demande ?? b.moi.demande;
-  const servisAn = servi * J, repartisAn = Math.max(0, demande - servi) * J;
+  const repartis = Math.max(0, Math.round(demande) - Math.round(servi)); // mêmes chiffres que la jauge du bilan : par jour
   const debut = flux ? flux.debut : b.moi.debut, finCaisse = flux ? flux.fin : b.moi.fin;
   useEffect(() => {
     const nom = (id) => (id === moi ? "Toi" : (jeu.joueurs.find((j) => j.id === id) || {}).nom || "?");
@@ -301,8 +301,8 @@ export function RueAnimee({ jeu, b, onFin, ctl }) {
         ${f < .2 && !accel && !fini && html`<div class="aa-astuce">Touche la rue pour accélérer</div>`}
       </div>
       <div class="aa-hud">
-        <div class="ok"><small>CLIENTS SERVIS</small><b>${Math.round(servisAn * f).toLocaleString("fr-FR")}</b></div>
-        <div class="ko"><small>REPARTIS</small><b>${Math.round(repartisAn * f).toLocaleString("fr-FR")}</b></div>
+        <div class="ok"><small>SERVIS PAR JOUR</small><b>${Math.round(Math.round(servi) * f)}</b></div>
+        <div class="ko"><small>REPARTIS PAR JOUR</small><b>${Math.round(repartis * f)}</b></div>
         <div><small>TA CAISSE</small><b>${euros(debut + (finCaisse - debut) * f)}</b></div>
       </div>
       ${!fini && html`<label class="aa-court"><input type="checkbox" checked=${court} onChange=${(e) => { ecrireCourt(e.target.checked); setCourt(e.target.checked); }} /> Animations courtes (3 secondes)</label>`}
