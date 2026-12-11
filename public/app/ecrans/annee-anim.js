@@ -1,7 +1,7 @@
 // L'année en direct : la rue raconte l'écart entre ce que la jauge annonçait et ce qui s'est vraiment passé.
 // On part du chiffre de la jauge, puis chaque cause (prix des rivaux, leurs achats, tes achats, coups en douce, imprévu)
 // s'anime dans la rue avec son effet sur tes clients, jusqu'au vrai chiffre. Ensuite le bilan arrive.
-// Une année sans surprise dure 2 secondes ; chaque cause ajoute environ 1,8 seconde (beaucoup moins en « animations courtes »).
+// Une année sans surprise dure 3 secondes ; chaque cause ajoute environ 3 secondes (moitié moins en « animations courtes »).
 import { useState, useEffect, useRef } from "preact/hooks";
 import { html } from "../composants.js";
 import { couleurJoueur } from "./jeu.js";
@@ -107,14 +107,14 @@ function scene(svg, d, cb) {
   for (let k = 0; k < 46; k++) el("circle", { cx: (k * 53) % 390, cy: (k * 37) % 330, r: k % 3 ? 1.6 : 2.4, fill: "#fff" }, neige);
 
   // ---------- la frise : intro, une étape par cause, fin ----------
-  const R = d.court ? .4 : 1, INTRO = 1.1 * R, PAS = 1.8 * R, OUTRO = 1 * R;
+  const R = d.court ? .45 : 1, INTRO = 1.6 * R, PAS = 3.2 * R, OUTRO = (d.etapes.length ? 2 : 1.4) * R;
   const T = INTRO + d.etapes.length * PAS + OUTRO;
   let t = 0, accel = false, fini = false, raf, last = 0, prochain = 0, etapeVue = -1, froid = false, rumeurMoi = 1;
   let clients = [], anims = [];
   const bulle = (x, y, texte, couleur, taille = 12) => {
     const g = el("g", { transform: `translate(${x} ${y})` }, tokens);
     const tx = el("text", { "text-anchor": "middle", "font-family": "Bricolage Grotesque, Inter, sans-serif", "font-weight": 800, "font-size": taille, fill: couleur, stroke: "#fff", "stroke-width": 3.5, "stroke-linejoin": "round", "paint-order": "stroke" }, g);
-    tx.textContent = texte; clients.push({ bulle: g, nait: t, x, y, duree: 1.3 * R });
+    tx.textContent = texte; clients.push({ bulle: g, nait: t, x, y, duree: 2.2 * R });
   };
   const poids = () => d.shops.map((s) => (s.moi ? Math.max(.5, d.courant) * rumeurMoi : s.poids));
   function nouveauClient() {
@@ -178,7 +178,7 @@ function scene(svg, d, cb) {
   }
   function animer() {
     for (const A of anims) {
-      const k = Math.min(1, (t - A.t0) / (1.5 * R));
+      const k = Math.min(1, (t - A.t0) / (2.4 * R));
       if (A.type === "eclat") { A.s.eclat.setAttribute("opacity", k < 1 ? Math.abs(Math.sin(k * Math.PI * 3)) : 0); }
       if (A.type === "rumeur") {
         const x = k < .3 ? A.depart + (A.arrivee - A.depart) * (k / .3) : k < .75 ? A.arrivee : A.arrivee + (A.depart - A.arrivee) * ((k - .75) / .25);
