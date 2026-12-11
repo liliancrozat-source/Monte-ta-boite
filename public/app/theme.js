@@ -1,8 +1,8 @@
-// Apparence : clair (par défaut), sombre, ou auto (comme le téléphone).
-// Gardée sur l'appareil, pour chaque compte : un nouveau compte (ou l'écran de connexion) est toujours en clair.
+// Apparence : sombre (par défaut), clair, ou auto (comme le téléphone).
+// Gardée sur l'appareil, pour chaque compte : un nouveau compte (ou l'écran de connexion) est en sombre ; un choix fait à la main est conservé.
 let compte = null;
 const cle = () => compte ? "mtb-theme-" + compte : null;
-export const lireTheme = () => { try { return (cle() && localStorage.getItem(cle())) || "clair"; } catch (e) { return "clair"; } };
+export const lireTheme = () => { try { return (cle() && localStorage.getItem(cle())) || "sombre"; } catch (e) { return "sombre"; } };
 export function themeDuCompte(id) { compte = id ? String(id) : null; const avant = document.documentElement.dataset.theme; appliquerTheme(); if (avant !== document.documentElement.dataset.theme) dispatchEvent(new Event("theme")); }
 const sysSombre = () => matchMedia("(prefers-color-scheme: dark)").matches;
 export const estSombre = () => { const t = lireTheme(); return t === "sombre" || (t === "auto" && sysSombre()); };
