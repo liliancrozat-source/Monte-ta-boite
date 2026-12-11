@@ -247,7 +247,7 @@ function Jauge({ titre, dem, cap, servisTxt = "tu peux servir", rep, repAvant, c
   return html`<div class="b3-carte b4-jauge">
     <div class="b4-jauge-h"><span>${titre}</span><span class="b4-jauge-rep"><${Etoiles} v=${rep} /> ${repAvant != null && Math.abs(rep - repAvant) >= .05 ? fmt1(repAvant) + " → " : ""}${fmt1(rep)}${fl && html` <b class=${fl === "↑" ? "pos" : "neg"}>${fl}</b>`}</span></div>
     ${sous && html`<small class="b4-jauge-sous">${sous}</small>`}
-    <div class="b4-jauge-b"><i class="dem" style=${"width:" + w(dem)}></i><i class="servi" style=${"width:" + w(Math.min(dem, cap))}></i><i class="cap" style=${"left:" + w(cap)}></i></div>
+    <div class="b4-jauge-b"><i class="dem" style=${"width:" + w(dem)}></i><i class=${"servi" + (dem > cap ? " coupe" : "")} style=${"width:" + w(Math.min(dem, cap))}></i><i class="cap" style=${"left:" + w(cap)}></i></div>
     <div class="b4-jauge-l"><span><i></i>veulent venir : ${Math.round(dem)}</span><span><b>|</b> ${servisTxt} : ${Math.round(cap)}</span></div>
     ${cause && html`<div class=${"b4-cause " + cause[0]}><b>${cause[1]}</b>${cause[2] ? " " + cause[2] : ""}</div>`}
     ${note && html`<small class="b4-jauge-note">${note}</small>`}

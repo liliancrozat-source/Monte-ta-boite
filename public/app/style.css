@@ -1926,3 +1926,4 @@ html[data-theme="sombre"] .aa-l b.pos { color: #6FD3A2; } html[data-theme="sombr
 .jg-achats { display: block; margin-top: 6px; padding: 7px 9px; border-radius: 10px; background: #FFF4D6; color: #6B4E00; font-size: 12.5px; line-height: 1.35; }
 .jg-achats b { color: #1E1B2E; } .jg-achats em { font-style: normal; font-weight: 700; color: #B0351F; }
 html[data-theme="sombre"] .jg-achats { background: #3A3320; color: #F2D49B; } html[data-theme="sombre"] .jg-achats b { color: #FFF8EE; }
+.b4-jauge-b i.servi.coupe { border-radius: 8px 0 0 8px; } /* la partie servie s’arrête net sur le trait noir, sans bout jaune avant */
