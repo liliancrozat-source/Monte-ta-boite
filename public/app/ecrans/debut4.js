@@ -356,15 +356,23 @@ const PLAQUES = { paris: "#1D3E7A", marseille: "#0E6E8C", nice: "#1F6FB2", lyon:
 const K_NOM = { aises: "aisés", etudiants: "étudiants", familles: "familles", touristes: "touristes" };
 const ICONES = { regle: "🏙️", climat: "🌤️" };
 // ce que le quartier favorise (+) ou défavorise (−), par clientèle
+// ce que la règle du quartier et le climat favorisent (+) ou défavorisent (−), par clientèle, chacun de son côté
 function tendances(c) {
-  const t = {};
-  for (const x of [c.climat, c.regle]) for (const g of (x && x.tags) || []) { const k = K_NOM[g.k] || g.k; t[k] = (t[k] || 0) + (/baisse|moins/.test(g.fleche || "") ? -1 : 1); }
+  const t = { quartier: {}, climat: {} };
+  for (const [src, x] of [["quartier", c.regle], ["climat", c.climat]]) for (const g of (x && x.tags) || []) { const k = K_NOM[g.k] || g.k; t[src][k] = (t[src][k] || 0) + (/baisse|moins/.test(g.fleche || "") ? -1 : 1); }
   return t;
 }
+// le badge dit d'où vient l'effet : le quartier (toute la partie) ou le climat (souvent quelques années seulement)
 function badge(cl, t) {
   if (!cl) return null;
-  const sc = Math.sign(t[cl.plus] || 0) - Math.sign(t[cl.moins] || 0), touche = t[cl.plus] || t[cl.moins];
-  return sc > 0 ? ["bon", "✓ Profite du quartier"] : sc < 0 ? ["mal", "⚠ Perd des clients ici"] : touche ? ["mix", "Gagne et perd ici"] : ["mix", "Neutre ici"];
+  const effet = (src) => Math.sign(t[src][cl.plus] || 0) - Math.sign(t[src][cl.moins] || 0);
+  const plus = ["quartier", "climat"].filter((x) => effet(x) > 0), moins = ["quartier", "climat"].filter((x) => effet(x) < 0);
+  const de = (l) => l.map((x) => (x === "quartier" ? "du quartier" : "du climat")).join(" et "), avec = (l) => l.map((x) => (x === "quartier" ? "le quartier" : "le climat")).join(" et ");
+  if (plus.length && !moins.length) return ["bon", "✓ Profite " + de(plus)];
+  if (moins.length && !plus.length) return ["mal", "⚠ Perd des clients avec " + avec(moins)];
+  if (plus.length && moins.length) return ["mix", "Profite " + de(plus) + ", perd avec " + avec(moins)];
+  const touche = ["quartier", "climat"].some((x) => t[x][cl.plus] || t[x][cl.moins]);
+  return ["mix", touche ? "Gagne et perd ici" : "Neutre ici"];
 }
 const tagTxt = (g) => { const bas = /baisse|moins/.test(g.fleche || ""); return [(bas ? "↓ " : "↑ ") + (K_NOM[g.k] || g.k) + " · " + g.quand, bas]; };
 
@@ -399,7 +407,7 @@ export function DebutPartie4({ code, jeu }) {
     </div>` : html`<div class="b3-corps d4-corps">
       <b class="d4-titre">${impose ? html`Tu ouvres : ${jeu.secteurs[0].nom.toLowerCase()}` : "Qu'est-ce que tu ouvres ?"}</b>
       <p class="d4-sous">${impose ? "Dans ce niveau, ton commerce est fixé. " : ""}Chaque commerce attire un peu plus une clientèle, et un peu moins une autre.</p>
-      ${tags.length > 0 && html`<div class="d4-quartier">Dans ce quartier : ${tags.map((g) => { const [txt, bas] = tagTxt(g); return html`<span class=${bas ? "bas" : ""}>${txt}</span>`; })}</div>`}
+      ${tags.length > 0 && html`<div class="d4-quartier">Dans cette partie : ${tags.map((g) => { const [txt, bas] = tagTxt(g); return html`<span class=${bas ? "bas" : ""}>${txt}</span>`; })}</div>`}
       <div class="d4-grille">${jeu.secteurs.map((s, i) => { const bd = badge(s.clientele, t); return html`<button type="button" key=${s.id} class=${"d4-com" + (choix === s.id ? " sel" : "")} style=${"animation-delay:" + i * 45 + "ms"} aria-pressed=${choix === s.id} onClick=${() => { jouer("choix"); setChoix(s.id); }}>
         <${Devanture} id=${s.id} /><span class="d4-coche" aria-hidden="true">✓</span>
         <span class="d4-n">${s.nom}</span>
