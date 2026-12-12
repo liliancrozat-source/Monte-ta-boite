@@ -2173,7 +2173,6 @@ html[data-theme="sombre"] .medaille .m-pal circle { fill: #1C1A33; } html[data-t
 html:has(.profil2.pro) { --fond-haut: #141B3D; }
 @media (prefers-reduced-motion: reduce) { .pro-neon, .pro-moi, .pro-courbe .trait, .pro-courbe .pt, .partie-profil, .succes-case .medaille { animation: none; } }
 /* ---------- transitions ---------- */
-.barre { position: relative; }
 .barre-curseur { position: absolute; left: 0; top: 6px; width: 25%; height: 30px; display: flex; justify-content: center; pointer-events: none; transition: transform .32s cubic-bezier(.3, 1.3, .5, 1); }
 .barre-curseur i { width: 52px; height: 30px; border-radius: 999px; background: #FFE7B8; }
 html[data-theme="sombre"] .barre-curseur i { background: #4A3A12; }
