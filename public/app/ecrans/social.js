@@ -1,6 +1,6 @@
 // Amis, ligues et classements : l'onglet Classement, la gestion des amis, et la liste d'amis à inviter.
 import { ApercuJoueur } from "./joueur.js";
-import { useState, useEffect } from "preact/hooks";
+import { useState, useEffect, useRef } from "preact/hooks";
 import { html, Squelette, Barre, toast, COULEURS } from "../composants.js";
 import { api, enCache, mettreEnCache } from "../api.js";
 
@@ -121,20 +121,72 @@ function FeuilleLigues({ elo, fermer }) {
 }
 
 // ---------- L'onglet Classement ----------
+// Ta ligue, en rue : cinq bâtiments qui grandissent, allumés jusqu'au tien, et ton bonhomme sur le chemin.
+// Si ton elo a monté depuis ta dernière visite, le bonhomme avance et le chiffre défile.
+const NS = "http://www.w3.org/2000/svg", INK = "#1E1B2E", LUM = "#FFD98A";
+const sel = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
+const XS = [40, 115, 195, 275, 350], SOL = 142;
+const xDe = (elo) => { const i = indexLigue(elo); if (i >= 4) return XS[4]; const part = (elo - LIGUES[i][1]) / (LIGUES[i + 1][1] - LIGUES[i][1]); return XS[i] + (XS[i + 1] - XS[i]) * Math.max(0, Math.min(1, part)); };
+function dessinerLigues(s, elo) {
+  s.innerHTML = "";
+  for (let k = 0; k < 26; k++) sel("circle", { cx: (k * 97 + 11) % 390, cy: 6 + (k * 23) % 60, r: k % 5 ? .8 : 1.3, fill: "#fff", opacity: .6 }, s);
+  const idx = indexLigue(elo), x = xDe(elo);
+  sel("path", { d: `M${XS[0]} ${SOL + 12} H${XS[4]}`, stroke: "#3A3557", "stroke-width": 6, "stroke-linecap": "round" }, s);
+  const fait = sel("path", { d: `M${XS[0]} ${SOL + 12} H${x}`, stroke: "#F2B134", "stroke-width": 6, "stroke-linecap": "round" }, s);
+  const H = [32, 48, 68, 86, 108], W = [48, 54, 58, 66, 42];
+  LIGUES.forEach(([nom, , c, f], i) => {
+    const bx = XS[i] - W[i] / 2, by = SOL - H[i], on = i <= idx, g = sel("g", { opacity: on ? 1 : .45 }, s);
+    sel("rect", { x: bx, y: by, width: W[i], height: H[i], fill: on ? f : "#3A3557", stroke: INK, "stroke-width": 1.8 }, g);
+    if (i === 4) { sel("path", { d: `M${bx - 2} ${by} L${XS[i]} ${by - 16} L${bx + W[i] + 2} ${by}Z`, fill: on ? c : "#2C2846", stroke: INK, "stroke-width": 1.6 }, g); sel("rect", { x: bx - 16, y: SOL - 40, width: 14, height: 40, fill: on ? c : "#2C2846", stroke: INK, "stroke-width": 1.4 }, g); sel("rect", { x: bx + W[i] + 2, y: SOL - 52, width: 14, height: 52, fill: on ? c : "#2C2846", stroke: INK, "stroke-width": 1.4 }, g); }
+    sel("path", { d: `M${bx - 3} ${SOL - 18} h${W[i] + 6} l-3 6 h-${W[i]}z`, fill: on ? c : "#2C2846", stroke: INK, "stroke-width": 1.4 }, g);
+    for (let r = 0; r < Math.floor((H[i] - 22) / 13); r++) for (let k = 0; k < Math.floor((W[i] - 8) / 11); k++) sel("rect", { x: bx + 5 + k * 11, y: by + 5 + r * 13, width: 6, height: 8, fill: on && (r + k + i) % 3 ? LUM : "#5E587C", stroke: INK, "stroke-width": .7 }, g);
+    sel("rect", { x: bx + 4, y: SOL - 10, width: W[i] - 18, height: 10, fill: on ? LUM : "#4A4566", stroke: INK, "stroke-width": 1.2 }, g);
+    const t = sel("text", { x: XS[i], y: SOL + 28, "text-anchor": "middle", "font-family": "Inter, sans-serif", "font-weight": 800, "font-size": 10.5, fill: i === idx ? "#F2B134" : on ? "#F4EEE4" : "#8E889A" }, s); t.textContent = nom;
+  });
+  const pion = sel("g", { transform: `translate(${x} ${SOL + 8})` }, s), b = sel("g", {}, pion);
+  sel("ellipse", { cy: 4, rx: 7, ry: 2, fill: "#000", opacity: .3 }, b);
+  sel("rect", { x: -6, y: -16, width: 12, height: 14, rx: 5, fill: "#7B4FC0", stroke: INK, "stroke-width": 1.4 }, b); sel("circle", { cy: -21, r: 5.5, fill: "#E9B48F", stroke: INK, "stroke-width": 1.4 }, b);
+  sel("path", { d: "M-2.5 -2 V3 M2.5 -2 V3", stroke: INK, "stroke-width": 2 }, b);
+  const bu = sel("g", { transform: "translate(0 -40)" }, pion); sel("rect", { x: -14, y: -9, width: 28, height: 15, rx: 7, fill: "#F2B134", stroke: INK, "stroke-width": 1.4 }, bu);
+  const tt = sel("text", { y: 2.5, "text-anchor": "middle", "font-family": "Inter, sans-serif", "font-weight": 800, "font-size": 9, fill: INK }, bu); tt.textContent = "TOI";
+  try { if (!matchMedia("(prefers-reduced-motion: reduce)").matches) b.animate([{ transform: "translateY(0)" }, { transform: "translateY(-3px)" }], { duration: 600, iterations: Infinity, direction: "alternate", easing: "ease-in-out" }); } catch (e) { /* rien */ }
+  return { pion, fait };
+}
 function CarteMoi({ m, voirLigues }) {
-  const l = ligueDe(m.elo), idx = indexLigue(m.elo), pos = (idx + l.part) / (LIGUES.length - 1) * 100;
-  return html`<button type="button" class="carte-moi2" onClick=${voirLigues} aria-label="Voir les ligues">
-    <div class="h"><${Blason} elo=${m.elo} taille=${54} /><div style="flex:1;min-width:0"><small>LIGUE ${l.nom.toUpperCase()}</small><div class="elo">${m.elo} <span>elo</span></div></div>
+  const l = ligueDe(m.elo), ref = useRef(null);
+  const [affiche, setAffiche] = useState(m.elo);
+  useEffect(() => {
+    const s = ref.current; if (!s) return;
+    let avant = null; try { avant = +localStorage.getItem("mtb-elo-vu") || null; localStorage.setItem("mtb-elo-vu", String(m.elo)); } catch (e) { /* rien */ }
+    const doux = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!avant || avant === m.elo || !doux) { dessinerLigues(s, m.elo); setAffiche(m.elo); return; }
+    // ton elo a bougé depuis ta dernière visite : le bonhomme avance (ou recule), le chiffre défile
+    const { pion, fait } = dessinerLigues(s, avant), x1 = xDe(avant), x2 = xDe(m.elo);
+    let raf, t0; const pas = (t) => { t0 = t0 || t; const k = Math.min(1, (t - t0) / 1300), e = 1 - Math.pow(1 - k, 3), x = x1 + (x2 - x1) * e;
+      pion.setAttribute("transform", `translate(${x} ${SOL + 8})`); fait.setAttribute("d", `M${XS[0]} ${SOL + 12} H${x}`); setAffiche(Math.round(avant + (m.elo - avant) * e));
+      if (k < 1) raf = requestAnimationFrame(pas); else if (indexLigue(avant) !== indexLigue(m.elo)) dessinerLigues(s, m.elo); };
+    const tm = setTimeout(() => (raf = requestAnimationFrame(pas)), 500);
+    return () => { clearTimeout(tm); cancelAnimationFrame(raf); };
+  }, [m.elo]);
+  return html`<button type="button" class="carte-ligues" onClick=${voirLigues} aria-label="Voir les ligues">
+    <svg ref=${ref} viewBox="0 0 390 170" aria-hidden="true"></svg>
+    <div class="cl-info"><div><small style=${"color:" + l.c}>LIGUE ${l.nom.toUpperCase()}</small><div class="elo">${affiche.toLocaleString("fr-FR")} <span>elo</span></div></div>
       <div class="rangs">Mondial <b>${m.rangMondial ? "#" + m.rangMondial : "–"}</b><br />Amis <b>${m.rangAmis === 1 ? "1er" : m.rangAmis + "e"}</b></div></div>
-    <div class="frise-l"><div class="rail"><i style=${`width:${pos}%`}></i></div><span class="toi" style=${`left:calc(20px + (100% - 40px) * ${pos / 100})`}></span>
-      <div class="crans">${LIGUES.map(([n], i) => html`<div class=${i === idx ? "ici" : ""}><${BatLigue} i=${i} taille=${34} eteint=${i > idx} />${n}</div>`)}</div></div>
-    <span class="aide">${l.suivante ? `Encore ${l.manque} points pour la ligue ${l.suivante}` : "Tu es au sommet !"}</span></button>`;
+    <div class="cl-bas"><span>${l.suivante ? html`Encore <b>${l.manque} points</b> pour la ligue ${l.suivante}` : "Tu es au sommet !"}</span><span>Les ligues ›</span></div></button>`;
+}
+// Les trois premiers sur un podium
+function Podium({ liste, moiId, ouvrir, valeur, cache = () => false }) {
+  if (liste.length < 3) return null;
+  const M = [["#9AA3AE", liste[1], 2], ["#E0A526", liste[0], 1], ["#C98B5A", liste[2], 3]];
+  return html`<div class="podium-cl">${M.map(([c, j, r]) => html`<button type="button" class="pd-cl" style=${"--m:" + c} onClick=${() => ouvrir(j)} aria-label=${r + "e : " + j.pseudo}>
+    <span class="pd-av">${r === 1 && html`<span class="pd-cour" aria-hidden="true">👑</span>`}<${Pastille} j=${j} taille=${r === 1 ? 60 : 50} sansPhoto=${cache(j)} /></span>
+    <b>${j.id === moiId ? "Toi" : j.pseudo}</b><small>${valeur ? valeur(j) : j.elo}</small><span class="pd-marche">${r}</span></button>`)}</div>`;
 }
 function Ligne({ rang, j, moi, valeur, sous, delta, sansPhoto, ouvrir, bord }) {
   const top = typeof rang === "number" && rang <= 3 && !moi ? " top" + rang : "";
   return html`<button type="button" class=${"ligne-cl" + (moi ? " moi" : "") + top} style=${bord ? "border-left:6px solid " + bord : ""} onClick=${() => ouvrir && ouvrir(j)} aria-label=${"Voir " + j.pseudo}>
     <span class=${"rang" + (typeof rang === "number" && rang <= 3 ? " fort" : "")}>${rang}</span>
-    <${Pastille} j=${j} sansPhoto=${sansPhoto} /><div style="flex:1;min-width:0"><b>${j.pseudo}${moi ? " (toi)" : ""}</b>${delta != null ? html`<span><span class=${delta >= 0 ? "pos" : "neg"}>${delta > 0 ? "+" : ""}${delta}</span> dernière partie</span>` : sous && html`<span>${sous}</span>`}</div>
+    <${Pastille} j=${j} sansPhoto=${sansPhoto} /><div style="flex:1;min-width:0"><b>${j.pseudo}${moi ? " (toi)" : ""}</b>${delta != null ? html`<span><span class=${delta >= 0 ? "pos" : "neg"}>${delta > 0 ? "▲ +" + delta : delta < 0 ? "▼ " + delta : "="}</span> dernière partie</span>` : sous && html`<span>${sous}</span>`}</div>
     <div class="val"><b>${valeur !== undefined ? valeur : j.elo}</b></div></button>`;
 }
 // Une liste classée par elo, découpée par ligue avec un intercalaire à chaque changement
@@ -142,6 +194,18 @@ function ParLigue({ liste, rangDe, ligne }) {
   let prec = null;
   return liste.map((j, i) => { const l = ligueDe(j.elo), nouv = l.nom !== prec; prec = l.nom;
     return html`${nouv && html`<div class="inter-ligue" style=${"color:" + l.c}><${Blason} elo=${j.elo} taille=${24} />LIGUE ${l.nom.toUpperCase()}</div>`}${ligne(j, rangDe(i), l.c)}`; });
+}
+// Ta ligne reste affichée en bas tant qu'elle n'est pas visible dans la liste
+function ToiEnBas({ m }) {
+  const [cache, setCache] = useState(true);
+  useEffect(() => {
+    const maj = () => { const r = document.querySelector(".liste-cl .ligne-cl.moi"); if (!r) { setCache(false); return; } const b = r.getBoundingClientRect(); setCache(b.top < innerHeight - 140 && b.bottom > 0); };
+    maj(); addEventListener("scroll", maj, { passive: true }); const t = setInterval(maj, 700);
+    return () => { removeEventListener("scroll", maj); clearInterval(t); };
+  }, []);
+  const l = ligueDe(m.elo);
+  return html`<div class=${"toi-en-bas" + (cache ? " cache" : "")} aria-hidden=${cache}><a class="ligne-cl moi" href="#/profil" style=${"border-left:6px solid " + l.c}>
+    <span class="rang">${m.rangMondial || "–"}</span><${Pastille} j=${m} /><div style="flex:1;min-width:0"><b>Toi</b><span>Ligue ${l.nom}</span></div><div class="val"><b>${m.elo}</b></div></a></div>`;
 }
 export function Classement({ joueur }) {
   const [d, setD] = useState(() => enCache("classement"));
@@ -163,10 +227,12 @@ export function Classement({ joueur }) {
   if (d) {
     if (vue === "mondial") {
       const dedans = d.mondial.some((j) => j.id === moiId);
-      liste = html`${d.mondial.length ? html`<${ParLigue} liste=${d.mondial} rangDe=${(i) => i + 1} ligne=${(j, r, c) => html`<${Ligne} rang=${r} j=${j} moi=${j.id === moiId} sansPhoto=${!amisIds.has(j.id)} bord=${c} ouvrir=${ouvrir} />`} />` : html`<div class="carte vide">Personne n'a encore joué de partie classée. Lance la première !</div>`}
+      const pod = d.mondial.length >= 3;
+      liste = html`${pod && html`<${Podium} liste=${d.mondial} moiId=${moiId} ouvrir=${ouvrir} cache=${(j) => !amisIds.has(j.id)} />`}${d.mondial.length ? html`<${ParLigue} liste=${pod ? d.mondial.slice(3) : d.mondial} rangDe=${(i) => i + (pod ? 4 : 1)} ligne=${(j, r, c) => html`<${Ligne} rang=${r} j=${j} moi=${j.id === moiId} sansPhoto=${!amisIds.has(j.id)} bord=${c} ouvrir=${ouvrir} />`} />` : html`<div class="carte vide">Personne n'a encore joué de partie classée. Lance la première !</div>`}
         ${!dedans && html`<div class="points-suite" aria-hidden="true">• • •</div><${Ligne} rang=${d.moi.rangMondial || "–"} j=${d.moi} moi=${true} ouvrir=${ouvrir} bord=${ligueDe(d.moi.elo).c} sous=${d.moi.rangMondial ? "Ligue " + ligueDe(d.moi.elo).nom : "Joue une partie classée pour entrer au classement"} />`}`;
     } else if (vue === "amis") {
-      liste = html`<${ParLigue} liste=${d.amis} rangDe=${(i) => i + 1} ligne=${(j, r, c) => html`<${Ligne} rang=${r} j=${j} moi=${j.id === moiId} delta=${j.classees ? j.delta : null} sous=${j.classees ? "" : "Pas encore de partie classée"} bord=${c} ouvrir=${ouvrir} />`} />
+      const podA = d.amis.length >= 3;
+      liste = html`${podA && html`<${Podium} liste=${d.amis} moiId=${moiId} ouvrir=${ouvrir} />`}<${ParLigue} liste=${podA ? d.amis.slice(3) : d.amis} rangDe=${(i) => i + (podA ? 4 : 1)} ligne=${(j, r, c) => html`<${Ligne} rang=${r} j=${j} moi=${j.id === moiId} delta=${j.classees ? j.delta : null} sous=${j.classees ? "" : "Pas encore de partie classée"} bord=${c} ouvrir=${ouvrir} />`} />
         ${d.amis.length === 1 && html`<div class="carte vide">Ajoute des amis pour te comparer à eux.</div>`}`;
     } else {
       liste = html`${d.campagne.map((j, i) => html`<${Ligne} rang=${i + 1} j=${j} moi=${j.id === moiId} ouvrir=${ouvrir} valeur=${j.etoiles + " ★"} sous=${"Chapitre " + (Math.floor((j.niveau - 1) / 10) + 1) + " · niveau " + j.niveau} />`)}
@@ -178,9 +244,10 @@ export function Classement({ joueur }) {
       <div class="cl-haut"><h1>Classement</h1>
         <button type="button" class="btn-amis" onClick=${() => setFeuille(true)}>👥 Mes amis${nbAmis ? " · " + nbAmis.n : ""}${nbAmis && nbAmis.d ? html`<span class="pastille-notif">${nbAmis.d}</span>` : ""}</button></div>
       ${d ? html`<${CarteMoi} m=${d.moi} voirLigues=${() => setLigues(true)} />` : html`<${Squelette} n=${4} haut=${56} />`}
-      <div class="segments" role="tablist">${[["mondial", "Mondial"], ["amis", "Amis"], ["campagne", "Campagne"]].map(([k, n]) => html`<button type="button" role="tab" aria-selected=${vue === k} onClick=${() => setVue(k)}>${n}</button>`)}</div>
-      <div class="liste-cl">${liste}</div>
+      <div class="segments seg-glisse" role="tablist"><i class="seg-curseur" style=${"transform:translateX(" + ["mondial", "amis", "campagne"].indexOf(vue) * 100 + "%)"} aria-hidden="true"></i>${[["mondial", "Mondial"], ["amis", "Amis"], ["campagne", "Campagne"]].map(([k, n]) => html`<button type="button" role="tab" aria-selected=${vue === k} onClick=${() => setVue(k)}>${n}</button>`)}</div>
+      <div class="liste-cl" key=${vue}>${liste}</div>
     </main>
+    ${d && vue !== "campagne" && html`<${ToiEnBas} m=${d.moi} />`}
     ${apercu && html`<${ApercuJoueur} id=${apercu} fermer=${() => setApercu(null)} />`}
     ${ligues && d && html`<${FeuilleLigues} elo=${d.moi.elo} fermer=${() => setLigues(false)} />`}
     ${feuille && html`<${FeuilleAmis} moi=${joueur} fermer=${() => { setFeuille(false); charger(); }} change=${charger} />`}
