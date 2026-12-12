@@ -36,9 +36,13 @@ async function statsDe(id) {
   for (const x of resumes) if (x.resume.secteur) parSecteur[x.resume.secteur] = (parSecteur[x.resume.secteur] || 0) + 1;
   const fetiche = Object.entries(parSecteur).sort((a, b) => b[1] - a[1])[0];
   const meilleure = resumes.map((x) => x.resume).filter((x) => x.tresoNette != null).sort((a, b) => b.tresoNette - a.tresoNette)[0];
+  // la courbe d'elo : en partant de l'elo actuel, on remonte les gains et pertes des dernières parties classées
+  const deltas = resumes.map((x) => x.resume).filter((x) => x.classe && typeof x.elo === "number").slice(0, 12);
+  const courbe = [j.elo]; for (const x of deltas) courbe.unshift(courbe[0] - x.elo);
   const etoiles = Number((await q("select coalesce(sum(etoiles), 0) n from campagne where joueur_id = $1", [id])).rows[0].n);
   return {
     elo: j.elo, classees: j.classees, victoiresClassees: j.victoires_classees, rangMondial, parties, etoiles,
+    courbe: courbe.length > 1 ? courbe : null,
     fetiche: fetiche ? { secteur: fetiche[0], n: fetiche[1] } : null,
     meilleure: meilleure ? { tresoNette: meilleure.tresoNette, enseigne: meilleure.enseigne, lieu: meilleure.lieu } : null,
     dernieres: resumes.slice(0, 3).map((x) => ({ code: x.code, finiLe: x.maj_le, ...x.resume })),

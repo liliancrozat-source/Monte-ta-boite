@@ -24,10 +24,10 @@ export function Medaille({ s, taille = 52 }) {
   const on = s.obtenu;
   return html`<svg class=${"medaille" + (on ? "" : " eteinte")} width=${taille} height=${taille} viewBox="0 0 52 52" aria-hidden="true">
     <circle cx="27" cy="28" r="22" fill=${INK} />
-    <circle cx="25" cy="25" r="22" fill=${on ? c : "#E2D8C6"} stroke=${INK} stroke-width="2.5" />
-    <circle cx="25" cy="25" r="15.5" fill=${on ? clair : "#F3EBDD"} stroke=${INK} stroke-width="2" />
-    <g transform="translate(13 13)" opacity=${on ? 1 : .35}>${PICTO[s.famille]}</g>
-    ${s.palier && html`<g transform="translate(39 39)"><circle r="8" fill=${on ? "#FFF8EE" : "#F3EBDD"} stroke=${INK} stroke-width="2" /><text y="3.6" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="10.5" fill=${INK}>${s.palier}</text></g>`}
+    <circle class="m-out" cx="25" cy="25" r="22" fill=${on ? c : "#E2D8C6"} stroke=${INK} stroke-width="2.5" />
+    <circle class="m-in" cx="25" cy="25" r="15.5" fill=${on ? clair : "#F3EBDD"} stroke=${INK} stroke-width="2" style=${on ? "--m-sombre:" + c + "33" : ""} />
+    <g class="m-pic" transform="translate(13 13)" opacity=${on ? 1 : .35}>${PICTO[s.famille]}</g>
+    ${s.palier && html`<g class="m-pal" transform="translate(39 39)"><circle r="8" fill=${on ? "#FFF8EE" : "#F3EBDD"} stroke=${INK} stroke-width="2" /><text y="3.6" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="10.5" fill=${INK}>${s.palier}</text></g>`}
   </svg>`;
 }
 const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
@@ -57,8 +57,8 @@ export function SectionSucces() {
   const vitrine = l.filter((s) => s.obtenu).sort((a, b) => new Date(b.le) - new Date(a.le)).slice(0, 4)
     .concat(l.filter((s) => !s.obtenu).sort((a, b) => b.progres - a.progres)).slice(0, 4);
   return html`<div class="titre-section"><span class="etiq">SUCCÈS · ${n} / ${l.length}</span><button type="button" class="lien-mod" onClick=${() => setTout(true)}>Tout voir</button></div>
-    <div class="succes-vitrine">${vitrine.map((s) => html`<button type="button" class=${"succes-case" + (s.obtenu ? " on" : "")} onClick=${() => setTout(true)} aria-label=${s.nom + (s.obtenu ? ", obtenu" : ", pas encore obtenu")}>
-      <${Medaille} s=${s} taille=${50} /><b>${s.nom}</b>${!s.obtenu && s.cible > 1 ? html`<div class="succes-prog"><i style=${"width:" + Math.round(s.progres * 100) + "%"}></i></div>` : null}</button>`)}</div>
+    <div class="succes-etagere"><div class="succes-vitrine">${vitrine.map((s) => html`<button type="button" class=${"succes-case" + (s.obtenu ? " on" : "")} onClick=${() => setTout(true)} aria-label=${s.nom + (s.obtenu ? ", obtenu" : ", pas encore obtenu")}>
+      <${Medaille} s=${s} taille=${50} /><b>${s.nom}</b>${!s.obtenu && s.cible > 1 ? html`<div class="succes-prog"><i style=${"width:" + Math.round(s.progres * 100) + "%"}></i></div>` : null}</button>`)}</div><div class="succes-planche"></div></div>
     ${tout && html`<${FeuilleSucces} liste=${l} fermer=${() => setTout(false)} />`}`;
 }
 
