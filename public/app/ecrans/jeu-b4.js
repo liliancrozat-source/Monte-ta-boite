@@ -417,13 +417,7 @@ export function EcranAnnee4({ code, jeu }) {
       </div>
       <${Jauge} titre="CLIENTS PAR JOUR" dem=${c.dem} cap=${c.cap} rep=${a.rep} cause=${causeClients(c.dem, c.cap, c.capSalle, c.capEquipe)}
         sous=${html`<span class="jg-oui">✓ Compté : l'annonce de l'année, les tendances, ton prix, ton équipe et tes agrandissements.</span><span class="jg-non">✗ Pas compté : ce que feront les rivaux, les affaires, et les clients que tes achats attirent.</span>`}
-        note=${(() => { const r = a.ratios; if (!r) return null; const l = [];
-          for (const f of d.amelio || []) if (r[f] && r[f] > 1.005) l.push([f === "mkt" ? "ton marketing" : "ta carte", r[f]]);
-          if (d.renov && r.renov) l.push(["ta rénovation", r.renov]);
-          if (d.ouvrir2 && r.b2 && r.b2[d.ouvrir2.local]) l.push(["ta 2e boutique", r.b2[d.ouvrir2.local]]);
-          if (!l.length) return null;
-          const tot = l.reduce((x, [, v]) => x * v, 1), apres = Math.round(c.dem * tot);
-          return html`<span class="jg-achats">💡 Avec ${l.map(([n, v]) => n + " (≈ +" + Math.max(1, Math.round(c.dem * (v - 1))) + ")").join(", ")} : <b>≈ ${apres} veulent venir</b>${apres > Math.round(c.cap) ? html`, <em>ton équipe ou ta salle n'en sert que ${Math.round(c.cap)}</em>` : ""}.</span>`; })()} />
+      />
       <details class="b3-carte b4-details"><summary><b>Ton année estimée</b><small><${Roule} v=${c.activite} f=${(x) => (x < 0 ? "− " : "+ ") + euros(Math.abs(x))} /></small></summary>
         <div class="b4-lig fin"><span>Ventes − marchandises</span><b class="pos">+ ${euros(c.marge)}</b></div>
         <div class="b4-lig fin"><span>Loyer${a.loyerPaye ? " (déjà payé à l'ouverture)" : a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""}</span><b class="neg">${a.loyerPaye ? "0 €" : "− " + euros(c.loyer)}</b></div>
