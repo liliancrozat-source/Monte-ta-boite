@@ -1,5 +1,5 @@
 // Une année de jeu, son bilan, et la fin de partie.
-import { useState, useEffect } from "preact/hooks";
+import { useState, useEffect, useRef } from "preact/hooks";
 import { html, toast } from "../composants.js";
 import { api } from "../api.js";
 import { Entete, Attente, Pastille, useAgir, euros, icSecteur, estimer, Jauge, Scene, ambianceSalle, objectif, nomLieu, NOMS_SECTEURS, couleurJoueur, resultatEstime, ResultatEstime } from "./jeu.js";
@@ -352,27 +352,103 @@ export function EcranFin({ jeu }) {
     <div class="pied"><div class="j-deux"><a class="btn btn-contour" href="#/accueil" style="text-decoration:none">Menu principal</a><a class="btn btn-plein" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div></div>`;
   if (f.campagne) return html`<${FinCampagne} jeu=${jeu} />`;
   const v = bi.victoire;
-  const podium = bi.classement;
-  const max = Math.max(1, ...f.courbes.flatMap((c) => c.points.filter((x) => x !== null)));
-  const min = Math.min(0, ...f.courbes.flatMap((c) => c.points.filter((x) => x !== null)));
-  const W = 320, H = 150, n = Math.max(2, f.courbes[0].points.length);
-  const x = (i) => 10 + i * (W - 20) / (n - 1), y = (s) => H - 10 - (s - min) / (max - min || 1) * (H - 20);
-  return html`<div class="ecran">
-    <${Scene} jeu=${jeu} chrono=${false} nuit=${jeu.nuit} pilules=${html`<span class="pil">Partie terminée</span>`}>
-      <${RueJoueurs} joueurs=${podium.map((p) => { const j = jr(jeu, p.id); return { nom: p.nom, secteur: p.secteur, enseigne: p.enseigne || p.nom, m2: j.local ? j.local.m2 : 60, moi: p.id === jeu.moi.id }; })} nuit=${jeu.nuit} hauteur=${260} /></${Scene}>
-    <main class="panneau"><h2 class="gros">${podium[0].id === jeu.moi.id ? "Tu l'emportes !" : podium[0].nom + " l'emporte !"}</h2>
-      <${BandeauSucces} liste=${f.succes} />
-      ${f.elo && html`<div class=${"elo-fin " + (f.elo.delta >= 0 ? "pos" : "neg")}><span>Partie classée</span><b>${f.elo.delta > 0 ? "+" : ""}${f.elo.delta} elo</b><span>${f.elo.avant} → ${f.elo.apres}</span></div>`}
+  const podium = bi.classement, moiR = podium.findIndex((p) => p.id === jeu.moi.id) + 1, moiP = podium[moiR - 1];
+  const nomP = (p) => (p.id === jeu.moi.id ? "Toi" : p.nom);
+  return html`<div class="ecran fin2">
+    <div class="fin2-scene"><${RueFin} jeu=${jeu} podium=${podium} /><span class="fin2-pil">Partie terminée · ${jeu.duree} années</span></div>
+    <main class="panneau">
+      <h2 class="gros fin2-t">${moiR === 1 ? "Tu l'emportes !" : html`<span>${podium[0].nom}</span> l'emporte !`}</h2>
+      ${moiP && html`<div class="fin2-sous">${moiR === 1 ? "Personne n'a fait mieux que toi dans le quartier." : "Tu finis " + moiR + "e sur " + podium.length + " : " + formatScore(v, moiP.score) + "."}</div>`}
       ${arret}
-      <section class="j-bloc"><h2>Le podium</h2>${podium.map((p, k) => html`<div class=${"j-rang" + (p.id === jeu.moi.id ? " moi" : "")} style=${"animation-delay:" + (podium.length - k) * .5 + "s"}>
-        <span class="n">${k + 1}</span><${Pastille} j=${jr(jeu, p.id)} /><span class="nom"><b>${p.id === jeu.moi.id ? "Toi" : p.nom}</b><small>${p.forfait ? "a déclaré forfait" : f.titres[p.id] || ""}${p.faillites ? (jeu.beta2 ? " · redressement judiciaire" : " · a fait faillite") : ""}</small></span><span class="val">${formatScore(v, p.score)}</span></div>`)}</section>
-      <section class="j-bloc"><h2>La partie, année par année</h2>
-        <div class="carte"><svg viewBox=${"0 0 " + W + " " + H} style="width:100%;height:auto" role="img" aria-label="Évolution du score de chaque joueur">
-          ${f.courbes.map((c) => html`<polyline fill="none" stroke=${couleurJoueur(c.id)} stroke-width=${c.id === jeu.moi.id ? 3 : 2} points=${c.points.map((s, i) => s === null ? "" : x(i) + "," + y(s)).join(" ")} />`)}
-        </svg><div class="j-legende">${f.courbes.map((c) => html`<span><i style=${"background:" + couleurJoueur(c.id)}></i>${c.id === jeu.moi.id ? "Toi" : c.nom}</span>`)}</div></div></section>
+      <section class="fin2-rangs">${podium.map((p, k) => html`<div class=${"j-rang fin2-r" + (p.id === jeu.moi.id ? " moi" : "") + (k < 3 ? " r" + (k + 1) : "")} style=${"animation-delay:" + (.3 + (podium.length - 1 - k) * .35) + "s"}>
+        <span class="n">${k + 1}</span><${Pastille} j=${jr(jeu, p.id)} /><span class="nom"><b>${k === 0 ? "👑 " : ""}${nomP(p)}</b><small>${p.forfait ? "a déclaré forfait" : f.titres[p.id] || ""}${p.faillites ? (jeu.beta2 ? " · redressement judiciaire" : " · a fait faillite") : ""}</small></span><span class="val">${formatScore(v, p.score)}</span></div>`)}</section>
+      ${f.elo && html`<${CarteEloFin} e=${f.elo} />`}
+      <${BandeauSucces} liste=${f.succes} />
+      <${Course} jeu=${jeu} courbes=${f.courbes} podium=${podium} etoiles=${v === "reputation"} />
     </main>
     <div class="pied"><div class="j-deux"><a class="btn btn-contour" href="#/accueil" style="text-decoration:none">Menu principal</a><a class="btn btn-plein" href="#/creer" style="text-decoration:none">Nouvelle partie</a></div></div>
   </div>`;
+}
+
+// ---------- la rue de fin : le gagnant au centre, sous le projecteur ; le rang de chacun au-dessus de sa boutique ----------
+const SVGNS = "http://www.w3.org/2000/svg", INK = "#0E0C1A", LUM = "#FFD98A";
+const sv = (t, a, p) => { const e = document.createElementNS(SVGNS, t); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
+const sansAnim = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MEDAILLES = ["#E0A526", "#9AA3AE", "#C98B5A"];
+function RueFin({ jeu, podium }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const s = ref.current; if (!s) return; s.innerHTML = "";
+    const SOL = 200, n = podium.length, W = 390 / n, doux = !sansAnim();
+    sv("rect", { width: 390, height: 230, fill: "#141B3D" }, s);
+    for (let k = 0; k < 26; k++) sv("circle", { cx: (k * 97 + 11) % 390, cy: 30 + (k * 23) % 60, r: k % 5 ? .8 : 1.3, fill: "#fff", opacity: .55 }, s);
+    // places dans la rue : le 1er au milieu, puis on alterne à gauche et à droite
+    const centre = Math.floor((n - 1) / 2), places = []; podium.forEach((_, i) => { places[i] = i === 0 ? centre : centre + (i % 2 ? -1 : 1) * Math.ceil(i / 2); });
+    const pris = new Set(); places.forEach((x, i) => { let y = Math.max(0, Math.min(n - 1, x)); while (pris.has(y)) y = (y + 1) % n; pris.add(y); places[i] = y; });
+    podium.forEach((p, i) => {
+      const x = places[i] * W, h = i === 0 ? 120 : Math.max(64, 92 - i * 6), fx = x + 6, fw = W - 12, top = SOL - h, cx = x + W / 2, c = couleurJoueur(p.id), g = sv("g", {}, s);
+      if (i === 0) sv("path", { d: `M${cx - 40} 0 L${cx + 40} 0 L${cx + fw / 2 + 8} ${SOL} L${cx - fw / 2 - 8} ${SOL}z`, fill: LUM, opacity: .08 }, s);
+      sv("rect", { x: fx, y: top, width: fw, height: h, fill: i === 0 ? "#4A3A6C" : "#2F2B4A", stroke: INK, "stroke-width": 2 }, g);
+      for (let k = 0; k < 2; k++) sv("rect", { x: fx + 10 + k * (fw - 32), y: top + 10, width: 12, height: 14, fill: LUM, stroke: INK, "stroke-width": .8, opacity: i === 0 ? 1 : .6 }, g);
+      sv("rect", { x: fx + 5, y: top + 30, width: fw - 10, height: 18, rx: 4, fill: INK, stroke: c, "stroke-width": 2 }, g);
+      const ens = (p.enseigne || p.nom || ""), t = sv("text", { x: cx, y: top + 43, "text-anchor": "middle", "font-family": "Inter, sans-serif", "font-weight": 800, "font-size": n > 4 ? 8.5 : 10, fill: "#F4EEE4" }, g);
+      t.textContent = ens.length > (n > 4 ? 9 : 12) ? ens.slice(0, n > 4 ? 8 : 11) + "…" : ens;
+      for (let k = 0; k < 6; k++) sv("path", { d: `M${fx + k * fw / 6} ${top + 54} h${fw / 6} v9 q-${fw / 12} 5 -${fw / 6} 0z`, fill: k % 2 ? "#F4EEE4" : c, stroke: INK, "stroke-width": .9 }, g);
+      sv("rect", { x: fx + 7, y: top + 70, width: fw - 14, height: Math.max(4, h - 70), fill: LUM, stroke: INK, "stroke-width": 1.4, opacity: i === 0 ? 1 : Math.max(.4, .75 - i * .1) }, g);
+      sv("circle", { cx, cy: SOL - 16, r: 9, fill: c, stroke: INK, "stroke-width": 1.5 }, g);
+      const ti = sv("text", { x: cx, y: SOL - 12.5, "text-anchor": "middle", "font-family": "Inter, sans-serif", "font-weight": 800, "font-size": 10, fill: "#fff" }, g); ti.textContent = (p.nom || "?").charAt(0).toUpperCase();
+      const r = sv("g", {}, g); sv("circle", { cx, cy: top - 16, r: 12, fill: MEDAILLES[i] || "#4A4566", stroke: INK, "stroke-width": 2 }, r);
+      const rt = sv("text", { x: cx, y: top - 11.5, "text-anchor": "middle", "font-family": "Bricolage Grotesque, sans-serif", "font-weight": 800, "font-size": 13, fill: i < 3 ? INK : "#F4EEE4" }, r); rt.textContent = i + 1;
+      if (doux) { r.style.transformOrigin = `${cx}px ${top - 16}px`; r.style.transformBox = "view-box"; r.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 400, delay: 300 + (n - 1 - i) * 250, easing: "cubic-bezier(.3,1.6,.5,1)", fill: "both" }); }
+      if (p.id === jeu.moi.id) { const fl = sv("path", { d: `M${cx} ${top - 34} l-5 -7 h10z`, fill: "#F2B134", stroke: INK, "stroke-width": 1 }, g); if (doux) fl.animate([{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }], { duration: 600, iterations: Infinity, direction: "alternate" }); }
+      if (i === 0 && doux) for (let f = 0; f < 3; f++) { const x0 = [70, 200, 320][f], y0 = [40, 26, 46][f], col = ["#F2B134", c, "#6FD3A2"][f];
+        for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, d = sv("circle", { cx: x0, cy: y0, r: 2, fill: col, opacity: 0 }, s);
+          d.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * 30}px,${Math.sin(a) * 30 + 8}px)`, opacity: 0 }], { duration: 1100, delay: 1500 + f * 500, iterations: 3, easing: "ease-out" }); } }
+    });
+    sv("rect", { x: 0, y: SOL, width: 390, height: 30, fill: "#24203A" }, s); sv("rect", { x: 0, y: SOL, width: 390, height: 3, fill: "#3A3557" }, s);
+  }, [podium.map((p) => p.id).join()]);
+  return html`<svg ref=${ref} viewBox="0 0 390 230" role="img" aria-label=${"Classement final : " + podium.map((p, k) => k + 1 + ". " + p.nom).join(", ")}></svg>`;
+}
+// l'elo de la partie classée, avec la ligue
+const LIGUES_FIN = [["Bronze", 0], ["Argent", 1100], ["Or", 1250], ["Platine", 1400], ["Diamant", 1550]];
+function CarteEloFin({ e }) {
+  const i = LIGUES_FIN.filter((l) => e.apres >= l[1]).length - 1, suiv = LIGUES_FIN[i + 1];
+  return html`<div class="fin2-elo"><div><small>PARTIE CLASSÉE</small><b class=${e.delta >= 0 ? "pos" : "neg"}>${e.delta > 0 ? "+" : e.delta < 0 ? "−" : ""}${Math.abs(e.delta)}</b></div>
+    <div class="t">Ton elo<br /><b>${e.avant.toLocaleString("fr-FR")}</b> → <b>${e.apres.toLocaleString("fr-FR")}</b></div>
+    <div class="l">Ligue<b>${LIGUES_FIN[i][0]}</b>${suiv ? suiv[0] + " dans " + (suiv[1] - e.apres) + " pts" : "au sommet"}</div></div>`;
+}
+// la course année par année : chacun avance au bout de sa ligne
+function Course({ jeu, courbes, podium, etoiles }) {
+  const ref = useRef(null), [tour, setTour] = useState(0);
+  const ordre = podium.map((p) => courbes.find((c) => c.id === p.id)).filter(Boolean);
+  useEffect(() => {
+    const s = ref.current; if (!s || !ordre.length) return; s.innerHTML = "";
+    const n = Math.max(2, ordre[0].points.length), vals = ordre.flatMap((c) => c.points.filter((x) => x !== null));
+    const pas = (() => { const e = (Math.max(...vals, 1) - Math.min(...vals, 0)) / 4, m = Math.pow(10, Math.floor(Math.log10(Math.max(1, e)))); return [1, 2, 5, 10].map((k) => k * m).find((k) => k >= e) || m * 10; })();
+    const lo = Math.floor(Math.min(0, ...vals) / pas) * pas, hi = Math.ceil(Math.max(...vals, 1) / pas) * pas;
+    const X = (i) => 40 + i * (276 / (n - 1)), Y = (v) => 150 - (v - lo) / Math.max(1, hi - lo) * 132;
+    const kE = (v) => etoiles ? String(Math.round(v * 10) / 10).replace(".", ",") + " ★" : Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " M€" : Math.round(v / 1000) + " k€";
+    for (let v = lo; v <= hi + 1e-9; v += pas) { sv("path", { d: `M40 ${Y(v)} H316`, stroke: "#3A3557", "stroke-width": 1 }, s); const t = sv("text", { x: 34, y: Y(v) + 3.5, "text-anchor": "end", "font-size": 9.5, fill: "#8E889A", "font-family": "Inter, sans-serif" }, s); t.textContent = kE(v); }
+    for (let i = 0; i < n; i++) { const t = sv("text", { x: X(i), y: 166, "text-anchor": "middle", "font-size": 10, fill: "#8E889A", "font-family": "Inter, sans-serif", "font-weight": 700 }, s); t.textContent = "An " + (i + 1); }
+    const doux = !sansAnim(), raf = [];
+    ordre.slice().reverse().forEach((c) => {
+      const pts = c.points.map((v, i) => (v === null ? null : [X(i), Y(v)])).filter(Boolean); if (!pts.length) return;
+      const moi = c.id === jeu.moi.id, coul = couleurJoueur(c.id);
+      const p = sv("path", { d: "M" + pts.map((q) => q.join(" ")).join(" L"), fill: "none", stroke: coul, "stroke-width": moi ? 3.5 : 2.2, "stroke-linejoin": "round", "stroke-linecap": "round", opacity: moi ? 1 : .85 }, s);
+      const tete = sv("g", {}, s); sv("circle", { r: 9, fill: coul, stroke: INK, "stroke-width": 1.5 }, tete);
+      const t = sv("text", { y: 3.5, "text-anchor": "middle", "font-size": 10, "font-weight": 800, fill: "#fff", "font-family": "Inter, sans-serif" }, tete); t.textContent = (c.nom || "?").charAt(0).toUpperCase();
+      const L = p.getTotalLength ? p.getTotalLength() : 0;
+      if (!doux || !L) { tete.setAttribute("transform", `translate(${pts.at(-1)[0]} ${pts.at(-1)[1]})`); return; }
+      p.style.strokeDasharray = L; const t0 = performance.now() + 300;
+      const f = (now) => { const k = Math.max(0, Math.min(1, (now - t0) / 2600)); p.style.strokeDashoffset = L * (1 - k); const q = p.getPointAtLength(L * k); tete.setAttribute("transform", `translate(${q.x} ${q.y})`); if (k < 1) raf.push(requestAnimationFrame(f)); };
+      raf.push(requestAnimationFrame(f));
+    });
+    return () => raf.forEach(cancelAnimationFrame);
+  }, [tour]);
+  if (!ordre.length) return null;
+  return html`<section class="fin2-course"><div class="fin2-h"><span>LA COURSE, ANNÉE PAR ANNÉE</span><button type="button" onClick=${() => setTour(tour + 1)}>▶ Revoir</button></div>
+    <div class="carte"><svg ref=${ref} viewBox="0 0 330 170" role="img" aria-label="Évolution du score de chaque joueur, année par année"></svg>
+      <div class="j-legende">${ordre.map((c) => html`<span><i style=${"background:" + couleurJoueur(c.id)}></i>${c.id === jeu.moi.id ? "Toi" : c.nom}</span>`)}</div></div></section>`;
 }
 
 // ---------------- Fin d'un niveau de campagne : les étoiles au-dessus de la vitrine allumée ----------------

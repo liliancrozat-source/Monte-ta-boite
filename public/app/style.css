@@ -2184,3 +2184,27 @@ body.pousse #appli > * { animation: pousse .28s cubic-bezier(.2, .9, .3, 1) both
 body.revient .ecran > :not(.barre) { animation: revient .25s ease-out both; }
 @keyframes fondu-etape { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 body.fondu-etape :is(.b3-corps, .b3 > :first-child) { animation: fondu-etape .3s ease-out both; }
+/* ---------- fin de partie ---------- */
+.fin2-scene { position: relative; background: #141B3D; padding-top: var(--haut, 0px); }
+.fin2-scene svg { display: block; width: 100%; height: auto; }
+.fin2-pil { position: absolute; top: calc(10px + var(--haut, 0px)); left: 12px; font: 800 12px var(--texte, Inter, sans-serif); padding: 6px 11px; border-radius: 999px; background: rgba(14,12,26,.7); border: 1.5px solid #3A3557; color: #F4EEE4; }
+.fin2 .panneau { gap: 14px; }
+.fin2-t { text-align: center; margin: 0; } .fin2-t span { color: var(--or); }
+.fin2-sous { text-align: center; font-size: 13.5px; color: var(--encre-2); margin-top: -8px; }
+.fin2-rangs { display: flex; flex-direction: column; gap: 8px; }
+.fin2-r { animation: fin2-glisse .45s cubic-bezier(.2, 1.2, .35, 1) both; }
+.fin2-r .n { font-size: 20px; }
+.fin2-r.r1 .n { color: #E0A526; } .fin2-r.r2 .n { color: #9AA3AE; } .fin2-r.r3 .n { color: #C98B5A; }
+.fin2-r.r1 { border-width: 2px; border-color: #6B5320; } .fin2-r.r1 .val { color: var(--or); font-weight: 800; }
+html[data-theme="sombre"] .fin2-r.moi { background: #2E2A1A; border-color: var(--or); }
+@keyframes fin2-glisse { from { transform: translateX(26px); opacity: 0; } }
+.fin2-elo { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; background: #141B3D; color: #F4EEE4; border: 2.5px solid #0E0C1A; border-radius: 18px; padding: 12px 14px; box-shadow: 3px 3px 0 var(--brique); animation: fin2-glisse .45s 1.6s both; }
+.fin2-elo small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .07em; color: #B7AFC6; }
+.fin2-elo > div > b { font: 800 30px/1 var(--titre); } .fin2-elo b.pos { color: #6FD3A2; } .fin2-elo b.neg { color: #F08A6E; }
+.fin2-elo .t { font-size: 13px; color: #B7AFC6; } .fin2-elo .t b { color: #F4EEE4; font-variant-numeric: tabular-nums; }
+.fin2-elo .l { text-align: right; font-size: 12px; color: #B7AFC6; } .fin2-elo .l b { display: block; font: 800 14px var(--titre); color: #C0C7D2; }
+.fin2-course .fin2-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.fin2-course .fin2-h span { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--encre-2); }
+.fin2-course .fin2-h button { background: none; border: 0; color: var(--or); font-weight: 800; font-size: 12.5px; padding: 0; }
+.fin2-course svg { display: block; width: 100%; height: auto; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .fin2-r, .fin2-elo { animation: none; } }
