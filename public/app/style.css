@@ -2230,3 +2230,8 @@ html[data-theme="sombre"] .b4-coup { background: #1A1426; border: 2px dashed #5A
 html[data-theme="sombre"] .b4-coup-t b { color: var(--encre); }
 html[data-theme="sombre"] .b4-coup-x { background: var(--carte); border-color: #4A4466; color: var(--encre); }
 html[data-theme="sombre"] .b4-coup-ligne { background: #1A1426; color: var(--encre); border: 2px dashed #5A3D6E; }
+/* fin d'un niveau de campagne, en sombre */
+html[data-theme="sombre"] .etoile-fin:not(.on) path { fill: #2C2846; stroke: #4A4566; }
+html[data-theme="sombre"] .etoile-fin { filter: drop-shadow(3px 3px 0 rgba(0,0,0,.6)); }
+html[data-theme="sombre"] .conditions-fin .cond { border-color: #3A3557; }
+html[data-theme="sombre"] .conditions-fin .cond:not(.ok):not(.avant) .coche { color: #4A4566; }

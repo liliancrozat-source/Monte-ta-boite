@@ -469,13 +469,13 @@ function FinCampagne({ jeu }) {
   const nb = c.faites.filter(Boolean).length;
   return html`<div class="ecran fin-niveau">
     <${Scene} jeu=${jeu} chrono=${false} nuit=${true} pilules=${html`<span class="pil">Niveau ${c.niveau} · ${c.titre}</span>`}>
-      <${Vitrine} secteur=${m.secteur} gamme=${m.gamme} enseigne=${m.enseigne} salaries=${m.salaries} m2=${m.local ? m.local.m2 : 60} nuit=${true} remplissage=${reussi ? .9 : .2} file=${reussi ? 3 : 0} innovations=${m.innovations} renov=${m.renov} humeur=${reussi ? "bien" : "mal"} hauteur=${270} /></${Scene}>
+      <${Vitrine} secteur=${m.secteur} gamme=${m.gamme} enseigne=${m.enseigne || (m.commerce && m.commerce.nom) || ((jeu.joueurs.find((j) => j.id === m.id) || {}).commerce || {}).nom || ""} salaries=${m.salaries} m2=${m.local ? m.local.m2 : 60} nuit=${true} remplissage=${reussi ? .9 : .2} file=${reussi ? 3 : 0} innovations=${m.innovations} renov=${m.renov} humeur=${reussi ? "bien" : "mal"} hauteur=${270} /></${Scene}>
     <main class="panneau">
       <div class="etoiles-fin" role="img" aria-label=${nb + " étoile" + (nb > 1 ? "s" : "") + " sur 3 dans cette partie"}>${[0, 1, 2].map((k) => html`<${Etoile} on=${c.faites[k]} k=${k} taille=${k === 1 ? 74 : 58} />`)}</div>
       <div class="etiq" style=${"text-align:center;color:" + (reussi ? "var(--vert)" : "#C8553D")}>${reussi ? "NIVEAU " + c.niveau + " RÉUSSI" : "NIVEAU " + c.niveau + " RATÉ"}</div>
       <h2 class="gros" style="margin:2px 0 4px;text-align:center">${reussi ? (nb === 3 ? "Sans faute !" : nb + " étoile" + (nb > 1 ? "s" : "") + " sur 3") : (c.faillite ? "Faillite…" : "Pas encore…")}</h2>
       <p class="sous" style="margin:0 0 12px;text-align:center">${reussi ? "Tu finis " + rang + (rang === 1 ? "er" : "e") + " sur " + bi.classement.length + "." : c.faites[0] === false && c.faillite ? "Ton commerce n'a pas tenu. Le niveau suivant reste fermé : retente ta chance." : "Mission ratée : le niveau suivant reste fermé. Retente ta chance."}
-        ${c.nouvelles > 0 ? html` <b style="color:#B07A00">+${c.nouvelles} étoile${c.nouvelles > 1 ? "s" : ""} gagnée${c.nouvelles > 1 ? "s" : ""}.</b>` : ""}</p>
+        ${c.nouvelles > 0 ? html` <b style="color:var(--or)">+${c.nouvelles} étoile${c.nouvelles > 1 ? "s" : ""} gagnée${c.nouvelles > 1 ? "s" : ""}.</b>` : ""}</p>
       <${BandeauSucces} liste=${jeu.fin.succes} />
       <div class="conditions-fin">${c.textes.map((t, k) => { const fait = c.faites[k], avant = c.avant && c.avant[k];
         return html`<div class=${"cond" + (fait ? " ok" : avant ? " avant" : "")}><span class="coche" aria-hidden="true">${fait || avant ? "★" : "☆"}</span>
