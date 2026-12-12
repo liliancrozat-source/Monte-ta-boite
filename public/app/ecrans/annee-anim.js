@@ -23,13 +23,13 @@ function etapesDe(b, moi, nom) {
   const l = ec.etapes.map((x) => { cum += x.delta; const apres = Math.round(cum), d = apres - avant; avant = apres; return { ...x, d, apres }; }).filter((x) => x.d !== 0);
   const out = [];
   for (const x of l) {
-    if (x.cle === "prix") out.push({ ...x, ic: "🏷️", titre: "Les rivaux changent leurs prix", sous: x.details.map((p) => nom(p.ref) + " " + p.de + " → " + p.a + " €").join(" · "), ligne: "Prix des rivaux" });
-    if (x.cle === "rivaux") out.push({ ...x, ic: "🏗️", titre: "Tes rivaux investissent", sous: x.details.map((p) => nom(p.ref) + " : " + liste(p.quoi)).join(" · "), ligne: "Achats des rivaux" });
+    if (x.cle === "prix") out.push({ ...x, ic: "🏷️", titre: "Les rivaux changent leurs prix", sous: x.details.map((p) => nom(p.ref) + " " + p.de + " → " + p.a + " €").join(" · "), ligne: "Prix des rivaux", detail: x.details.map((p) => [nom(p.ref), p.de + " € → " + p.a + " €", p.a < p.de ? "neg" : "pos"]) });
+    if (x.cle === "rivaux") out.push({ ...x, ic: "🏗️", titre: "Tes rivaux investissent", sous: x.details.map((p) => nom(p.ref) + " : " + liste(p.quoi)).join(" · "), ligne: "Achats des rivaux", detail: x.details.map((p) => [nom(p.ref), liste(p.quoi)]) });
     if (x.cle === "moi") out.push({ ...x, ic: "✨", titre: "Tes achats attirent du monde", sous: liste(x.details), ligne: "Tes achats (" + liste(x.details) + ")" });
     if (x.cle === "coups") { const contre = x.details.filter((c) => c.cible === moi && c.type === "rumeur");
       const txt = x.details.map((c) => (c.type === "rumeur" ? (c.cible === moi ? "rumeur sur toi" + (c.de ? " (" + nom(c.de) + ")" : "") : "rumeur sur " + nom(c.cible)) : "débauchage chez " + nom(c.cible)) + (c.pris && c.de !== moi ? ", " + nom(c.de) + " démasqué" : c.pris ? ", tu es démasqué" : ""));
-      out.push({ ...x, ic: "🤫", titre: contre.length ? "Coups en douce, dont un contre toi" : "Coups en douce dans le quartier", sous: txt.join(" · "), ligne: "Coups en douce" }); }
-    if (x.cle === "imprevu") out.push({ ...x, ic: x.details.ic, titre: x.details.nom, sous: "Pour tout le quartier", ligne: "Imprévu : " + x.details.nom.toLowerCase(), imprevu: x.details.type });
+      out.push({ ...x, ic: "🤫", titre: contre.length ? "Coups en douce, dont un contre toi" : "Coups en douce dans le quartier", sous: txt.join(" · "), ligne: "Coups en douce", detail: txt.map((t) => [t, ""]) }); }
+    if (x.cle === "imprevu") out.push({ ...x, ic: x.details.ic, titre: x.details.nom, sous: "Pour tout le quartier", ligne: "Imprévu : " + x.details.nom.toLowerCase(), imprevu: x.details.type, detail: [[x.details.nom, "pour tout le quartier"]] });
     if (x.cle === "autre") out.push({ ...x, ic: "🔎", titre: "Autres effets", sous: "", ligne: "Autres effets" });
   }
   // la capacité ne change pas la demande, mais elle change les servis : on la raconte aussi
@@ -272,6 +272,7 @@ export function RueAnimee({ jeu, b, onFin, ctl }) {
   const [f, setF] = useState(0);
   const [vu, setVu] = useState(-1); // nombre d'étapes déjà racontées (-1 : l'intro)
   const [accel, setAccel] = useState(false);
+  const [ouvert, setOuvert] = useState(null); // ligne du détail ouverte (qui a changé son prix, qui a acheté quoi)
   const [fini, setFini] = useState(false);
   const cl = b.cl || {};
   const nom = (ref) => (ref === moi ? "Toi" : (jeu.joueurs.find((j) => j.id === ref) || {}).nom || "?");
@@ -304,7 +305,10 @@ export function RueAnimee({ jeu, b, onFin, ctl }) {
       </div>
       <div class="b3-carte aa-compte">
         <div class="aa-l prevu"><span>La jauge prévoyait</span><b>${ec.prevu}</b></div>
-        ${ec.etapes.map((e, i) => i <= vu && html`<div class=${"aa-l" + (e.capacite ? " cap" : "")} key=${i}><span>${e.ic} ${e.ligne}</span><b class=${e.capacite ? "" : e.d > 0 ? "pos" : "neg"}>${e.capacite ? "" : signe(e.d)}</b></div>`)}
+        ${ec.etapes.map((e, i) => i <= vu && (e.detail && e.detail.length ? html`<button type="button" class=${"aa-l aa-ouv" + (ouvert === i ? " ouvert" : "")} key=${i} onClick=${(ev) => { ev.stopPropagation(); setOuvert(ouvert === i ? null : i); }} aria-expanded=${ouvert === i}>
+            <span>${e.ic} ${e.ligne} <small>${ouvert === i ? "▴" : "▾"}</small></span><b class=${e.d > 0 ? "pos" : "neg"}>${signe(e.d)}</b>
+            ${ouvert === i && html`<span class="aa-det">${e.detail.map(([n, v, c]) => html`<span><span>${n}</span>${v && html`<b class=${c || ""}>${v}</b>`}</span>`)}</span>`}</button>`
+          : html`<div class=${"aa-l" + (e.capacite ? " cap" : "")} key=${i}><span>${e.ic} ${e.ligne}</span><b class=${e.capacite ? "" : e.d > 0 ? "pos" : "neg"}>${e.capacite ? "" : signe(e.d)}</b></div>`))}
         ${!ec.etapes.length && vu >= 0 && html`<div class="aa-l"><span>Rien d'inattendu : les rivaux et le quartier n'ont presque rien changé.</span></div>`}
         ${vu >= ec.etapes.length && html`<div class="aa-l total"><span>Veulent venir chez toi</span><b>${ec.reel}</b></div>
           <div class="aa-l servis"><span>Servis${cap != null && servi < ec.reel ? " (tu ne pouvais en servir que " + cap + ")" : ""}</span><b>${servi}${ec.reel > servi ? html` <small class="neg">· ${ec.reel - servi} repartis</small>` : ""}</b></div>`}
