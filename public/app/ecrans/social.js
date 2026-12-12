@@ -126,13 +126,15 @@ function FeuilleLigues({ elo, fermer }) {
 const NS = "http://www.w3.org/2000/svg", INK = "#1E1B2E", LUM = "#FFD98A";
 const sel = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
 const XS = [40, 115, 195, 275, 350], SOL = 142;
-const xDe = (elo) => { const i = indexLigue(elo); if (i >= 4) return XS[4]; const part = (elo - LIGUES[i][1]) / (LIGUES[i + 1][1] - LIGUES[i][1]); return XS[i] + (XS[i + 1] - XS[i]) * Math.max(0, Math.min(1, part)); };
+// Tout le monde démarre à 1000 : 1000 = devant le bâtiment Bronze. En dessous, le bonhomme recule un peu à gauche (jusqu'à 850).
+const xDe = (elo) => { const i = indexLigue(elo); if (i >= 4) return XS[4]; if (elo < 1000) return XS[0] - (XS[0] - 12) * Math.min(1, (1000 - elo) / 150);
+  const bas = i === 0 ? 1000 : LIGUES[i][1], part = (elo - bas) / (LIGUES[i + 1][1] - bas); return XS[i] + (XS[i + 1] - XS[i]) * Math.max(0, Math.min(1, part)); };
 function dessinerLigues(s, elo) {
   s.innerHTML = "";
   for (let k = 0; k < 26; k++) sel("circle", { cx: (k * 97 + 11) % 390, cy: 6 + (k * 23) % 60, r: k % 5 ? .8 : 1.3, fill: "#fff", opacity: .6 }, s);
   const idx = indexLigue(elo), x = xDe(elo);
-  sel("path", { d: `M${XS[0]} ${SOL + 12} H${XS[4]}`, stroke: "#3A3557", "stroke-width": 6, "stroke-linecap": "round" }, s);
-  const fait = sel("path", { d: `M${XS[0]} ${SOL + 12} H${x}`, stroke: "#F2B134", "stroke-width": 6, "stroke-linecap": "round" }, s);
+  sel("path", { d: `M12 ${SOL + 12} H${XS[4]}`, stroke: "#3A3557", "stroke-width": 6, "stroke-linecap": "round" }, s);
+  const fait = sel("path", { d: `M${XS[0]} ${SOL + 12} H${Math.max(XS[0], x)}`, stroke: "#F2B134", "stroke-width": 6, "stroke-linecap": "round" }, s);
   const H = [32, 48, 68, 86, 108], W = [48, 54, 58, 66, 42];
   LIGUES.forEach(([nom, , c, f], i) => {
     const bx = XS[i] - W[i] / 2, by = SOL - H[i], on = i <= idx, g = sel("g", { opacity: on ? 1 : .45 }, s);
@@ -163,7 +165,7 @@ function CarteMoi({ m, voirLigues }) {
     // ton elo a bougé depuis ta dernière visite : le bonhomme avance (ou recule), le chiffre défile
     const { pion, fait } = dessinerLigues(s, avant), x1 = xDe(avant), x2 = xDe(m.elo);
     let raf, t0; const pas = (t) => { t0 = t0 || t; const k = Math.min(1, (t - t0) / 1300), e = 1 - Math.pow(1 - k, 3), x = x1 + (x2 - x1) * e;
-      pion.setAttribute("transform", `translate(${x} ${SOL + 8})`); fait.setAttribute("d", `M${XS[0]} ${SOL + 12} H${x}`); setAffiche(Math.round(avant + (m.elo - avant) * e));
+      pion.setAttribute("transform", `translate(${x} ${SOL + 8})`); fait.setAttribute("d", `M${XS[0]} ${SOL + 12} H${Math.max(XS[0], x)}`); setAffiche(Math.round(avant + (m.elo - avant) * e));
       if (k < 1) raf = requestAnimationFrame(pas); else if (indexLigue(avant) !== indexLigue(m.elo)) dessinerLigues(s, m.elo); };
     const tm = setTimeout(() => (raf = requestAnimationFrame(pas)), 500);
     return () => { clearTimeout(tm); cancelAnimationFrame(raf); };
