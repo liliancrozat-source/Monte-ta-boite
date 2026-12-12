@@ -116,6 +116,16 @@ export function Jeu({ code, partie, joueur }) {
     const s = { attribution: "notification", revelation: "revelation", annee: "notification", fin: "fanfare" }[phase];
     if (s) jouer(s);
   }, [phase]);
+  // changement d'étape de la partie : le nouvel écran apparaît en fondu, sans à-coup
+  const etapeVue = useRef(null), cleEtape = phase + "-" + ((jeu && (jeu.annee4 ? jeu.annee4.an : jeu.annee)) || "");
+  useEffect(() => {
+    if (!phase) return;
+    if (etapeVue.current && etapeVue.current !== cleEtape && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const b = document.body; b.classList.remove("fondu-etape"); void b.offsetWidth; b.classList.add("fondu-etape");
+      clearTimeout(Jeu.m); Jeu.m = setTimeout(() => b.classList.remove("fondu-etape"), 400);
+    }
+    etapeVue.current = cleEtape;
+  }, [cleEtape]);
   if (!jeu) return html`<div class="ecran"><main class="contenu"><div class="carte vide">Chargement de la partie…</div></main></div>`;
   codeCourant = code;
   const p = { code, jeu, joueur };

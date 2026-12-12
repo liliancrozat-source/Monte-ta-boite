@@ -105,7 +105,7 @@ function FeuilleReglages({ joueur, majJoueur, deconnecter, fermer, avis }) {
         <a class="ligne-reglage lien" href="#/avis"><b style="flex:1">Avis reçus (admin)</b><span aria-hidden="true">›</span></a>`}
       <a class="ligne-reglage lien" href="#/regles"><b style="flex:1">Les règles du jeu</b><span aria-hidden="true">›</span></a>
       <button type="button" class="btn btn-contour btn-large deco" onClick=${deconnecter}>Se déconnecter</button>
-      <p class="aide-petite version">Version 146 · bêta 4 · écran ${innerWidth} × ${innerHeight}${getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() !== "0px" ? " · corrigé de " + getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() : ""}</p>
+      <p class="aide-petite version">Version 147 · bêta 4 · écran ${innerWidth} × ${innerHeight}${getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() !== "0px" ? " · corrigé de " + getComputedStyle(document.documentElement).getPropertyValue("--manque").trim() : ""}</p>
     </div>`;
 }
 
@@ -168,7 +168,7 @@ function Courbe({ pts }) {
 function CarteLigue({ d }) {
   const l = ligueDe(d.elo), pts = d.courbe;
   return html`<a class="pro-ligue" href="#/classement">
-    <div class="g"><${Blason} elo=${d.elo} taille=${40} /><div><small style=${"color:" + l.c}>LIGUE ${l.nom.toUpperCase()}</small><b class="elo"><${Defile} n=${d.elo} /> <span>elo</span></b></div></div>
+    <div class="g"><${Blason} elo=${d.elo} taille=${40} /><div><small style=${"color:" + l.c}>LIGUE ${l.nom.toUpperCase()}</small><b class="elo">${d.elo.toLocaleString("fr-FR")} <span>elo</span></b></div></div>
     <div class="dr">${d.classees} partie${d.classees > 1 ? "s" : ""} classée${d.classees > 1 ? "s" : ""}<b>${d.rangMondial ? "#" + d.rangMondial + " mondial" : "pas encore classé"}</b></div>
     ${pts && pts.length > 2 ? html`<${Courbe} pts=${pts} />`
       : pts && pts.length === 2 ? html`<div class="pro-une">Ta première partie classée : ${pts[0].toLocaleString("fr-FR")} → <b>${pts[1].toLocaleString("fr-FR")}</b> <span class=${pts[1] >= pts[0] ? "pos" : "neg"}>${pts[1] >= pts[0] ? "+" : "−"}${Math.abs(pts[1] - pts[0])}</span></div>`

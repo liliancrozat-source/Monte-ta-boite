@@ -1,7 +1,7 @@
 // Morceaux d'interface réutilisés sur tous les écrans.
 import { h } from "preact";
 import htm from "htm";
-import { useState as useStateLocal } from "preact/hooks";
+import { useState as useStateLocal, useEffect as useEffetLocal, useRef as useRefLocal } from "preact/hooks";
 export const html = htm.bind(h);
 
 export const COULEURS = ["#D64550", "#2E86AB", "#E3B04B", "#1F8A57", "#7B4FBF", "#E07A2E", "#3A506B", "#C2185B"];
@@ -72,8 +72,21 @@ const ONGLETS = [
   ["classement", "Classement", (c) => html`<rect x="3" y="12" width="5" height="8" rx="1" fill=${c} /><rect x="9.5" y="6" width="5" height="14" rx="1" fill=${c} /><rect x="16" y="9" width="5" height="11" rx="1" fill=${c} />`],
   ["profil", "Profil", (c) => html`<circle cx="12" cy="8" r="4" fill="none" stroke=${c} stroke-width="2.2" /><path d="M4 21 q8 -10 16 0" fill="none" stroke=${c} stroke-width="2.2" />`],
 ];
+// la pastille de l'onglet actif glisse depuis l'onglet qu'on vient de quitter
+let ongletAvant = -1;
+function Curseur({ i }) {
+  const ref = useRefLocal(null);
+  useEffetLocal(() => {
+    const el = ref.current, de = ongletAvant; ongletAvant = i;
+    if (!el || de < 0 || de === i || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.style.transition = "none"; el.style.transform = `translateX(${de * 100}%)`; void el.offsetWidth;
+    el.style.transition = ""; el.style.transform = `translateX(${i * 100}%)`;
+  }, [i]);
+  return i < 0 ? null : html`<span class="barre-curseur" ref=${ref} style=${`transform:translateX(${i * 100}%)`} aria-hidden="true"><i></i></span>`;
+}
 export function Barre({ actif }) {
-  return html`<nav class="barre" aria-label="Navigation">${ONGLETS.map(([cle, texte, ic]) => html`<a href=${"#/" + cle} aria-current=${actif === cle ? "page" : undefined}>
+  const i = ONGLETS.findIndex((o) => o[0] === actif);
+  return html`<nav class="barre" aria-label="Navigation"><${Curseur} i=${i} />${ONGLETS.map(([cle, texte, ic]) => html`<a href=${"#/" + cle} aria-current=${actif === cle ? "page" : undefined}>
     <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${ic(actif === cle ? "#C8553D" : "#8E889A")}</svg></span>${texte}</a>`)}</nav>`;
 }
 

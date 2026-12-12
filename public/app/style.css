@@ -2172,3 +2172,16 @@ html[data-theme="sombre"] .medaille .m-pic [stroke] { stroke: #F4EEE4; } html[da
 html[data-theme="sombre"] .medaille .m-pal circle { fill: #1C1A33; } html[data-theme="sombre"] .medaille .m-pal text { fill: #F4EEE4; }
 html:has(.profil2.pro) { --fond-haut: #141B3D; }
 @media (prefers-reduced-motion: reduce) { .pro-neon, .pro-moi, .pro-courbe .trait, .pro-courbe .pt, .partie-profil, .succes-case .medaille { animation: none; } }
+/* ---------- transitions ---------- */
+.barre { position: relative; }
+.barre-curseur { position: absolute; left: 0; top: 6px; width: 25%; height: 30px; display: flex; justify-content: center; pointer-events: none; transition: transform .32s cubic-bezier(.3, 1.3, .5, 1); }
+.barre-curseur i { width: 52px; height: 30px; border-radius: 999px; background: #FFE7B8; }
+html[data-theme="sombre"] .barre-curseur i { background: #4A3A12; }
+.barre a[aria-current="page"] .ic, html[data-theme="sombre"] .barre a[aria-current="page"] .ic { background: none; }
+.barre a { position: relative; z-index: 1; }
+@keyframes pousse { from { transform: translateY(22px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes revient { from { opacity: .3; } to { opacity: 1; } }
+body.pousse #appli > * { animation: pousse .28s cubic-bezier(.2, .9, .3, 1) both; }
+body.revient .ecran > :not(.barre) { animation: revient .25s ease-out both; }
+@keyframes fondu-etape { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+body.fondu-etape :is(.b3-corps, .b3 > :first-child) { animation: fondu-etape .3s ease-out both; }

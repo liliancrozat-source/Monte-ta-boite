@@ -77,7 +77,13 @@ function activerSwipe() {
 // petite entrée glissée quand on passe d'un onglet du menu à un autre (swipe ou barre du bas)
 function glisser(avant, apres) {
   const i = indexOnglet(avant), j = indexOnglet(apres);
-  if (i < 0 || j < 0 || i === j || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // d'un onglet vers un écran à part (une partie, la fiche d'un joueur…) : il monte un peu ; au retour, l'onglet revient en fondu
+  if ((i < 0) !== (j < 0) && avant.nom + avant.arg !== apres.nom + apres.arg) {
+    const b = document.body; b.classList.remove("pousse", "revient"); void b.offsetWidth; b.classList.add(j < 0 ? "pousse" : "revient");
+    clearTimeout(glisser.p); glisser.p = setTimeout(() => b.classList.remove("pousse", "revient"), 400); return;
+  }
+  if (i < 0 || j < 0 || i === j) return;
   const b = document.body, plein = glisser.plein; glisser.plein = false; b.classList.remove("glisse-g", "glisse-d", "plein"); void b.offsetWidth;
   b.classList.add(j > i ? "glisse-d" : "glisse-g"); if (plein) b.classList.add("plein"); clearTimeout(glisser.m); glisser.m = setTimeout(() => b.classList.remove("glisse-g", "glisse-d", "plein"), 420);
 }
