@@ -515,6 +515,7 @@ export function EcranAnnee4({ code, jeu }) {
           : "Ton prix : " + euros(af.prix) + (af.normal ? " (au lieu de " + euros(af.normal) + ")" : "") + (af.gagnants > 1 ? " · " + af.gagnants + " gagnants" : " · 1 seul gagnant");
         if (af.indispo) return html`<div class="b4-affaire indispo"><div class="b4-affaire-h"><span class="b4-ic">${af.ic}</span><span><b>${af.titre}</b><small>${effet}</small><small class="b4-gris">${af.indispo}</small></span></div></div>`;
         return html`<div class=${"b4-affaire" + (pris ? " sel" : "")}>
+          ${pris && html`<${Sceau} key=${"s" + af.i} txt=${sansCout ? "OUI" : "+" + Math.round(r * 100) + "%"} />`}
           <div class="b4-affaire-h"><span class="b4-ic">${af.ic}</span><span><b>${af.titre}</b><small>${effet}</small><small class="b4-gris">${prixTxt}</small></span></div>
           ${sansCout ? html`<${Puces} val=${pris ? 0 : null} onChoix=${(v) => setR(v)} options=${[[null, "Je passe"], [0, "J'accepte"]]} />`
             : html`<${Puces} val=${pris ? r : null} onChoix=${(v) => setR(v)} options=${[[null, "Passer"], [0, "+0 %"], [.1, "+10 %"], [.2, "+20 %"], [.3, "+30 %"], [.5, "+50 %"]]} />`}
@@ -523,15 +524,20 @@ export function EcranAnnee4({ code, jeu }) {
       ${a.coups.length > 0 && (!coupVisible ? html`<button type="button" class="b4-coup-ligne" onClick=${() => setCoupOuvert(true)}><span class="b4-ic">🤫</span><b>Coup en douce</b><small>facultatif</small><b>›</b></button>`
         : html`<div class="b4-coup">
           <div class="b4-lig"><span class="b4-coup-t"><span class="b4-ic">🤫</span><b class="b3-t">Coup en douce</b></span><button type="button" class="b4-coup-x" onClick=${() => { maj({ coup: null }); setCoupOuvert(false); }}>${d.coup ? "Annuler" : "Fermer"}</button></div>
-          <div class="b4-coup-risque">🎲 1 chance sur 3 de te faire prendre : tu verses alors le double à ta victime, et tout le monde le sait.</div>
+          <div class="b4-coup-risque"><span class="b4-des" aria-hidden="true"><i class="r"></i><i></i><i></i></span><span>1 chance sur 3 de te faire prendre : tu verses alors le double à ta victime, et tout le monde le sait.</span></div>
           ${a.coups.map((x) => html`<button type="button" class=${"b4-coup-o" + (d.coup && d.coup.type === x.type ? " sel" : "")} onClick=${() => maj({ coup: d.coup && d.coup.type === x.type ? null : { type: x.type, cible: (d.coup && d.coup.cible) || (a.cibles.find((y) => y.rang === 1) || a.cibles[0]).id } })}>
             <span class="b4-lig"><b>${COUP_IC[x.type]} ${x.nom}</b><b>${euros(x.cout)}</b></span><small>${COUP_DESC[x.type]}</small></button>`)}
-          ${d.coup && html`<b style="font-size:13px">Contre qui ?</b><${Puces} val=${d.coup.cible} onChoix=${(v) => maj({ coup: { ...d.coup, cible: v } })} options=${a.cibles.map((x) => [x.id, nomJ(jeu, x.id) + " (" + x.rang + "e)"])} />`}
+          ${d.coup && html`<b style="font-size:13px">Contre qui ?</b><div class="b4-cibles" role="radiogroup" aria-label="Contre qui ?">${a.cibles.map((x) => html`<button type="button" role="radio" aria-checked=${d.coup.cible === x.id} class=${"b4-cible" + (d.coup.cible === x.id ? " sel" : "")} onClick=${() => maj({ coup: { ...d.coup, cible: x.id } })}>
+            <span class="av"><${Avatar} jeu=${jeu} id=${x.id} t=${44} /><span class="rg">${x.rang}e</span></span>${nomJ(jeu, x.id)}</button>`)}</div>`}
         </div>`)}
     </div>
     <${Barre} fin=${true} reste=${c.fin - c.totalEnjeux} base=${Math.max(1, Math.abs(c.base) + c.activite)} sous=${c.enjeux.length ? finSous + " · si tu gagnes tout" : finSous} retour=${() => aller(1)} occupe=${occupe} texte="Valider l'année" suite=${valider} />
   </div>`;
 }
+
+// l'enveloppe scellée posée sur une affaire, avec la mise sur le sceau
+const Sceau = ({ txt }) => html`<svg class="b4-sceau" viewBox="0 0 64 46" aria-hidden="true"><rect x="2" y="4" width="60" height="40" rx="4" fill="#F4E6C8" stroke="#0E0C1A" stroke-width="2" /><path d="M2 8 L32 28 L62 8" fill="none" stroke="#0E0C1A" stroke-width="2" />
+  <circle cx="32" cy="28" r="12" fill="#C8553D" stroke="#0E0C1A" stroke-width="2" /><text x="32" y="32" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size=${txt.length > 3 ? 8.5 : 10} fill="#fff">${txt}</text></svg>`;
 
 // ---------- révélation et bilan ----------
 const LIB = { ventes: "Ventes", emprunt: "Emprunt", dommagesRecus: "Dommages reçus", march: "Marchandises", loyer: "Loyer", sal: "Salaires", impot: "Impôt", interets: "Intérêts d'emprunt",
