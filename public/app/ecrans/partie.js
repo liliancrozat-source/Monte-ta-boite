@@ -1,6 +1,6 @@
 // Une partie : invitation (si on n'en fait pas encore partie), salle d'attente en direct, puis la partie.
-import { useState, useEffect } from "preact/hooks";
-import { html, EnteteSimple, Icone, Avatar, toast } from "../composants.js";
+import { useState, useEffect, useRef } from "preact/hooks";
+import { html, EnteteSimple, Icone, Avatar, toast, COULEURS } from "../composants.js";
 import { api } from "../api.js";
 import { suivrePartie, estConnecte, surConnexion } from "../temps-reel.js";
 import { Jeu } from "./jeu.js";
@@ -21,6 +21,93 @@ function FeuilleInviter({ code, fermer }) {
       <${ChoixAmis} choisis=${choisis} setChoisis=${setChoisis} />
       <button type="button" class="btn btn-plein btn-large" disabled=${!choisis.length || envoi} onClick=${envoyer}>Envoyer ${choisis.length > 1 ? "les invitations" : "l'invitation"}</button>
     </div>`;
+}
+
+
+// ---------- La salle d'attente en rue : chaque joueur ouvre sa boutique ----------
+const NS = "http://www.w3.org/2000/svg", INK = "#0E0C1A", LUM = "#FFD98A";
+const sel = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
+const FACADES = ["#3B2F5C", "#2F4A5C", "#5C3B2F", "#2F5C48", "#4A2F5C", "#5C4E2F"];
+const W = 130, H = 200;
+const couleurDe = (p) => (p.bot ? "#5B6B8C" : COULEURS[(p.couleur || 0) % COULEURS.length]);
+const douce = () => { try { return !matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return true; } };
+function dessinerRue(s, liste, max, hote, nouveaux) {
+  s.innerHTML = "";
+  const rangs = Math.ceil(max / 3); s.setAttribute("viewBox", `0 0 390 ${rangs * H}`);
+  for (let r = 0; r < rangs; r++) {
+    const y0 = r * H;
+    sel("rect", { x: 0, y: y0, width: 390, height: H, fill: "#141B3D" }, s);
+    for (let k = 0; k < 14; k++) sel("circle", { cx: (k * 61 + 17 + r * 23) % 390, cy: y0 + 6 + (k * 17) % 34, r: k % 4 ? .8 : 1.3, fill: "#fff", opacity: .55 }, s);
+    sel("rect", { x: 0, y: y0 + H - 26, width: 390, height: 26, fill: "#24203A" }, s);
+    sel("rect", { x: 0, y: y0 + H - 26, width: 390, height: 3, fill: "#3A3557" }, s);
+  }
+  const texte = (x, y, t, a, p) => { const e = sel("text", { x, y, "text-anchor": "middle", "font-family": "Inter, sans-serif", "font-weight": 800, ...a }, p); e.textContent = t; return e; };
+  for (let i = 0; i < max; i++) {
+    const x = (i % 3) * W, y = Math.floor(i / 3) * H, j = liste[i], g = sel("g", {}, s), fx = x + 10, fw = W - 20, top = y + 50, sol = y + H - 26, cx = x + W / 2;
+    sel("rect", { x: fx, y: top, width: fw, height: sol - top, fill: j ? FACADES[i % 6] : "#26233D", stroke: INK, "stroke-width": 2 }, g);
+    sel("rect", { x: fx - 3, y: top - 6, width: fw + 6, height: 8, fill: "#1B1830", stroke: INK, "stroke-width": 1.6 }, g);
+    for (let k = 0; k < 3; k++) sel("rect", { x: fx + 10 + k * 34, y: top + 8, width: 18, height: 18, rx: 2, fill: j && (k + i) % 2 ? LUM : "#4A4566", stroke: INK, "stroke-width": 1 }, g);
+    const ens = sel("g", {}, g), c = j ? couleurDe(j) : "#3A3557";
+    sel("rect", { x: fx + 6, y: top + 34, width: fw - 12, height: 20, rx: 4, fill: j ? INK : "#1E1B33", stroke: c, "stroke-width": 2 }, ens);
+    const nom = j ? (j.moi ? "Toi" : j.pseudo) : "À LOUER";
+    texte(cx, top + 48.5, nom.length > 13 ? nom.slice(0, 12) + "…" : nom, { "font-size": 11.5, fill: j ? "#F4EEE4" : "#6E6890" }, ens);
+    if (!j) {
+      sel("rect", { x: fx + 2, y: top + 60, width: fw - 4, height: sol - top - 60, fill: "#34304E", stroke: INK, "stroke-width": 1.4 }, g);
+      for (let k = 1; k < 9; k++) sel("path", { d: `M${fx + 2} ${top + 60 + k * (sol - top - 60) / 9} h${fw - 4}`, stroke: INK, "stroke-width": .8, opacity: .5 }, g);
+      texte(cx, sol + 17, "Place libre", { "font-weight": 700, "font-size": 10.5, fill: "#6E6890" }, g);
+      continue;
+    }
+    for (let k = 0; k < 7; k++) sel("path", { d: `M${fx + k * fw / 7} ${top + 60} h${fw / 7} v10 q-${fw / 14} 6 -${fw / 7} 0z`, fill: k % 2 ? "#F4EEE4" : c, stroke: INK, "stroke-width": 1 }, g);
+    sel("rect", { x: fx + 6, y: top + 74, width: fw - 12, height: sol - top - 74, fill: "#2A2440", stroke: INK, "stroke-width": 1.6 }, g);
+    const vit = sel("rect", { x: fx + 10, y: top + 78, width: fw - 20, height: sol - top - 82, fill: LUM, opacity: .9 }, g);
+    const py = sol - 22;
+    if (j.bot) {
+      sel("rect", { x: cx - 12, y: py - 12, width: 24, height: 20, rx: 5, fill: "#8E9AB8", stroke: INK, "stroke-width": 1.6 }, g);
+      sel("circle", { cx: cx - 5, cy: py - 3, r: 2.2, fill: INK }, g); sel("circle", { cx: cx + 5, cy: py - 3, r: 2.2, fill: INK }, g);
+      sel("path", { d: `M${cx} ${py - 12} v-5`, stroke: INK, "stroke-width": 1.6 }, g); sel("circle", { cx, cy: py - 18, r: 2.2, fill: "#F2B134", stroke: INK }, g);
+      sel("rect", { x: cx - 13, y: py + 8, width: 26, height: 14, rx: 4, fill: "#5B6B8C", stroke: INK, "stroke-width": 1.4 }, g);
+    } else {
+      sel("rect", { x: cx - 13, y: py + 4, width: 26, height: 18, rx: 7, fill: c, stroke: INK, "stroke-width": 1.6 }, g);
+      sel("circle", { cx, cy: py - 6, r: 11, fill: c, stroke: INK, "stroke-width": 1.6 }, g);
+      texte(cx, py - 2, j.pseudo.charAt(0).toUpperCase(), { "font-size": 12, fill: "#fff" }, g);
+    }
+    if (!j.bot && j.joueurId === hote) texte(cx, top - 10, "👑", { "font-size": 16 }, g);
+    texte(cx, sol + 17, j.bot ? "Bot" : j.joueurId === hote ? "Hôte" : "Joueur", { "font-weight": 700, "font-size": 10.5, fill: "#B7AFC6" }, g);
+    if (nouveaux.has(j.place + ":" + j.pseudo) && douce()) {
+      // il vient d'arriver : le rideau remonte, la vitrine et l'enseigne s'allument, une petite gerbe part
+      const rh = sol - top - 60, clip = sel("clipPath", { id: "sa-c" + i }, s); sel("rect", { x: fx, y: top + 60, width: fw, height: rh }, clip);
+      const cadre = sel("g", { "clip-path": `url(#sa-c${i})` }, g), rid = sel("g", {}, cadre);
+      sel("rect", { x: fx + 2, y: top + 60, width: fw - 4, height: rh, fill: "#5E587C", stroke: INK, "stroke-width": 1.4 }, rid);
+      for (let k = 1; k < 9; k++) sel("path", { d: `M${fx + 2} ${top + 60 + k * rh / 9} h${fw - 4}`, stroke: INK, "stroke-width": .8, opacity: .5 }, rid);
+      rid.animate([{ transform: "translateY(0)" }, { transform: `translateY(-${rh}px)` }], { duration: 900, delay: 250, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" });
+      vit.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: .25 }, { opacity: .9 }], { duration: 1300, easing: "steps(6, end)" });
+      ens.animate([{ opacity: .2 }, { opacity: 1 }, { opacity: .3 }, { opacity: 1 }], { duration: 700, delay: 1000 });
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, d = sel("circle", { cx, cy: top + 44, r: 2.5, fill: ["#F2B134", c, "#6FD3A2"][k % 3] }, s);
+        d.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * 46}px,${Math.sin(a) * 40}px)`, opacity: 0 }], { duration: 900, delay: 1150, easing: "ease-out", fill: "both" }); }
+    }
+  }
+}
+function RueSalle({ v, estHote, occupe, agir }) {
+  const ref = useRef(null), vus = useRef(null), [fil, setFil] = useState({ t: "", k: 0 });
+  const max = v.reglages.maxJoueurs, liste = v.participants, rangs = Math.ceil(max / 3);
+  useEffect(() => {
+    const cle = (p) => p.place + ":" + p.pseudo, maintenant = new Set(liste.map(cle)), nouveaux = new Set();
+    if (vus.current) {
+      const arrives = liste.filter((p) => !vus.current.has(cle(p))), partis = [...vus.current].filter((k) => !maintenant.has(k));
+      arrives.forEach((p) => nouveaux.add(cle(p)));
+      if (arrives.length) setFil((f) => ({ t: arrives.map((p) => p.pseudo).join(", ") + (arrives[0].bot ? " (bot) ouvre sa boutique." : arrives.length > 1 ? " viennent d'ouvrir leur boutique !" : " vient d'ouvrir sa boutique !"), k: f.k + 1 }));
+      else if (partis.length) setFil((f) => ({ t: partis.map((k) => k.split(":").slice(1).join(":")).join(", ") + (partis.length > 1 ? " ont quitté la partie." : " a quitté la partie : sa place est libre."), k: f.k + 1 }));
+    }
+    vus.current = maintenant;
+    if (ref.current) dessinerRue(ref.current, liste, max, v.hote, nouveaux);
+  }, [liste.map((p) => p.place + ":" + p.pseudo).join("|"), max]);
+  const px = (vx) => (vx / 390 * 100) + "%", py = (vy) => (vy / (rangs * H) * 100) + "%";
+  const premiereLibre = liste.length < max ? liste.length : -1;
+  return html`<div class="sa-rue"><svg ref=${ref} viewBox=${"0 0 390 " + rangs * H} role="img" aria-label=${"La rue de la partie : " + liste.map((p) => p.pseudo + (p.bot ? " (bot)" : p.joueurId === v.hote ? " (hôte)" : "")).join(", ") + ", " + (max - liste.length) + " places libres"}></svg>
+      ${estHote && liste.map((p, i) => p.bot && html`<button type="button" class="sa-retirer" style=${"left:" + px((i % 3) * W + W - 14) + ";top:" + py(Math.floor(i / 3) * H + 54)} aria-label=${"Retirer " + p.pseudo} disabled=${occupe} onClick=${() => agir("/bots/retirer", { place: p.place })}><${Icone} nom="croix" taille=${14} /></button>`)}
+      ${estHote && premiereLibre >= 0 && !v.reglages.classe && html`<button type="button" class="sa-ajout" style=${"left:" + px((premiereLibre % 3) * W + W / 2) + ";top:" + py(Math.floor(premiereLibre / 3) * H + 145)} disabled=${occupe} onClick=${() => agir("/bots")}>+ Ajouter un bot</button>`}
+    </div>
+    <div class="sa-fil" key=${fil.k} role="status">${fil.t || (liste.length < max ? "Les places vides attendent leurs commerçants." : "La rue est pleine.")}</div>`;
 }
 
 const NOM_DUREE = { rapide: "Partie rapide", normale: "Partie normale", longue: "Partie longue" };
@@ -113,40 +200,29 @@ export function Partie({ code, joueur }) {
     </div>`;
   }
 
-  // ---------- Salle d'attente ----------
-  
-  const libres = Array.from({ length: Math.max(0, max - n) });
-  return html`<div class="ecran">
+  // ---------- Salle d'attente : la rue de la partie ----------
+  return html`<div class="ecran sa">
     ${bandeauReseau}
-    <header class="entete simple" style="padding-bottom:24px">
-      <div class="haut">
-        <a class="icone-btn" href="#/accueil" aria-label="Retour"><${Icone} nom="retour" taille=${20} /></a>
-        <div style="flex:1;min-width:0"><div class="surtitre">Salle d'attente</div>
-          <h1 class="titre-ecran">${NOM_DUREE[v.reglages.duree]} · ${v.reglages.exercices} exercices</h1></div>
-      </div>
-      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:18px">
-        <div style="font-size:13px;color:var(--sur-nuit-2)">Code de la partie</div>
-        <div class="code-lettres" aria-label=${"Code " + code.split("").join(" ")}>${code.split("").map((l) => html`<span aria-hidden="true">${l}</span>`)}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn btn-or" style="padding:0 16px" onClick=${() => setInviter(true)}>Inviter mes amis</button>
-          <button type="button" class="btn btn-contour" style="padding:0 16px" onClick=${partager}><${Icone} nom="partager" taille=${18} />Partager le code</button></div>
-        ${v.reglages.classe && html`<span class="badge-classe">Partie classée</span>`}
-      </div>
+    <header class="sa-haut">
+      <a class="icone-btn" href="#/accueil" aria-label="Retour"><${Icone} nom="retour" taille=${20} /></a>
+      <div style="flex:1;min-width:0"><div class="surtitre">Salle d'attente</div><h1 class="titre-ecran">${NOM_DUREE[v.reglages.duree]} · ${v.reglages.exercices} années</h1></div>
     </header>
-    <main class="contenu">
-      <section class="rubrique" aria-label="Joueurs">
-        <h2 class="surtitre" style="color:var(--encre-2);margin:0">Joueurs · ${n} sur ${max}</h2>
-        ${v.participants.map((p) => html`<${LigneJoueur} p=${p} hote=${v.hote} peutRetirer=${estHote && p.bot} retirer=${(place) => agir("/bots/retirer", { place })} />`)}
-        ${libres.map((_, i) => estHote && i === 0 && !v.reglages.classe
-          ? html`<button type="button" class="place-libre ajout" disabled=${occupe} onClick=${() => agir("/bots")}><${Icone} nom="bot" taille=${20} />Ajouter un bot</button>`
-          : html`<div class="place-libre">Place libre</div>`)}
+    <main class="contenu sa-contenu">
+      <section class="sa-code">
+        <small>Code de la partie</small>
+        <div class="sa-lettres" aria-label=${"Code " + code.split("").join(" ")}>${code.split("").map((l) => html`<span aria-hidden="true">${l}</span>`)}</div>
+        <div class="sa-btns"><button type="button" class="sa-btn or" onClick=${() => setInviter(true)}>Inviter mes amis</button>
+          <button type="button" class="sa-btn" onClick=${partager}><${Icone} nom="partager" taille=${17} />Partager le code</button></div>
+        ${(v.reglages.classe || v.reglages.coups || v.reglages.victoireSurprise) && html`<div class="sa-puces">${v.reglages.classe && html`<span class="or">Partie classée</span>`}${v.reglages.coups && html`<span>Coups en douce</span>`}${v.reglages.victoireSurprise && html`<span>Victoire surprise</span>`}</div>`}
       </section>
-      ${v.reglages.coups || v.reglages.victoireSurprise ? html`<p class="aide-petite" style="text-align:center">Options : ${[v.reglages.coups && "coups en douce", v.reglages.victoireSurprise && "victoire surprise"].filter(Boolean).join(", ")}</p>` : null}
+      <div class="sa-t"><b>JOUEURS · ${n} SUR ${max}</b><span>Chaque joueur ouvre une boutique</span></div>
+      <${RueSalle} v=${v} estHote=${estHote} occupe=${occupe} agir=${agir} />
     </main>
     <div class="pied" style="display:flex;flex-direction:column;gap:8px">
       ${estHote
         ? html`<button class="btn btn-plein btn-large" type="button" disabled=${occupe || n < 2} onClick=${() => agir("/lancer")}>Lancer la partie</button>
-               <div class="aide-petite" style="text-align:center">${n < 2 ? (v.reglages.classe ? "Une partie classée se joue à au moins 2 vrais joueurs : invite un ami." : "Il faut au moins 2 joueurs : invite un ami ou ajoute un bot.") : "Tout le monde est là ? C'est toi qui lances."}</div>`
-        : html`<div class="carte" style="text-align:center;font-size:14px">En attente du lancement par <b>${hotePseudo}</b>…</div>`}
+               <div class="aide-petite" style="text-align:center">${n < 2 ? (v.reglages.classe ? "Une partie classée se joue à au moins 2 vrais joueurs : invite un ami." : "Il faut au moins 2 joueurs : invite un ami ou ajoute un bot.") : n >= max ? "La rue est pleine : c'est parti quand tu veux." : "Tout le monde est là ? C'est toi qui lances."}</div>`
+        : html`<div class="carte sa-attente">En attente du lancement par <b>${hotePseudo}</b><i></i><i></i><i></i></div>`}
       <button type="button" class="lien-discret" disabled=${occupe} onClick=${() => agir("/quitter", {}, () => { location.hash = "#/accueil"; })}>Quitter la partie</button>
     </div>
     ${inviter && html`<${FeuilleInviter} code=${code} fermer=${() => setInviter(false)} />`}

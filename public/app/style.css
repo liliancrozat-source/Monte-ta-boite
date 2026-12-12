@@ -2109,3 +2109,28 @@ html[data-theme="sombre"] .b4-bandeau.rouge b { color: var(--rouge-vif); }
 .aa-det { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; margin: 4px 0 2px; padding: 8px 10px; border-radius: 10px; background: var(--trait-2, #F3EBDD); font-size: 12.5px; animation: aa-monte .25s ease-out; }
 html[data-theme="sombre"] .aa-det { background: #1C1A33; }
 .aa-det > span { display: flex; justify-content: space-between; gap: 10px; } .aa-det > span > span { color: var(--encre-2); } .aa-det b { font-size: 12.5px; white-space: nowrap; }
+/* ---------- salle d'attente en rue ---------- */
+.sa-haut { display: flex; align-items: center; gap: 12px; padding: calc(14px + var(--haut, 0px)) 16px 4px; }
+.sa-haut .titre-ecran { font-size: 22px; line-height: 1.1; }
+.sa-contenu { gap: 12px; }
+.sa-code { background: #141B3D; border: 2.5px solid #0E0C1A; border-radius: 20px; padding: 14px 14px 12px; box-shadow: 4px 4px 0 var(--brique); display: flex; flex-direction: column; align-items: center; gap: 10px; color: #F4EEE4; }
+.sa-code > small { font-size: 12px; color: #B7AFC6; }
+.sa-lettres { display: flex; gap: 8px; }
+.sa-lettres span { width: 50px; height: 58px; border-radius: 12px; background: #0E0C1A; border: 2px solid #2C3466; display: grid; place-items: center; font: 800 34px var(--titre); color: #F2B134; text-shadow: 0 0 12px rgba(242,177,52,.55); animation: sa-neon 4s infinite; }
+.sa-lettres span:nth-child(2) { animation-delay: .7s; } .sa-lettres span:nth-child(3) { animation-delay: 1.9s; } .sa-lettres span:nth-child(4) { animation-delay: 2.6s; }
+@keyframes sa-neon { 0%, 92%, 100% { opacity: 1; } 94% { opacity: .55; } 96% { opacity: 1; } 97% { opacity: .7; } }
+.sa-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.sa-btn { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 11px 4px; border-radius: 14px; border: 2px solid #3A3557; background: #2C2846; color: #F4EEE4; font: 800 13.5px var(--titre); white-space: nowrap; }
+.sa-btn.or { background: #F2B134; color: #0E0C1A; border: 2.5px solid #0E0C1A; box-shadow: 2px 2px 0 #0E0C1A; }
+.sa-btn:active { transform: translate(1px, 1px); }
+.sa-puces { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.sa-puces span { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #232039; border: 1.5px solid #3A3557; color: #B7AFC6; } .sa-puces span.or { color: #F2B134; border-color: #6B5320; }
+.sa-t { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .sa-t b { font-size: 12px; letter-spacing: .08em; color: var(--encre-2); } .sa-t span { font-size: 12.5px; color: var(--encre-2); text-align: right; }
+.sa-rue { position: relative; border: 2.5px solid #0E0C1A; border-radius: 20px; overflow: hidden; background: #141B3D; }
+.sa-rue svg { display: block; width: 100%; height: auto; }
+.sa-retirer { position: absolute; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #0E0C1A; background: #2C2846; color: #F4EEE4; display: grid; place-items: center; padding: 0; transform: translate(-50%, -50%); }
+.sa-ajout { position: absolute; transform: translate(-50%, -50%); padding: 7px 10px; border-radius: 12px; border: 2px solid #0E0C1A; background: #F2B134; color: #0E0C1A; font: 800 12.5px var(--texte, Inter, sans-serif); box-shadow: 2px 2px 0 #0E0C1A; white-space: nowrap; }
+.sa-fil { font-size: 13px; color: var(--encre-2); text-align: center; min-height: 20px; animation: sa-flash .9s; } @keyframes sa-flash { 0% { color: #F2B134; } }
+.sa-attente { text-align: center; font-size: 14px; } .sa-attente i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #F2B134; margin-left: 3px; animation: sa-pt 1.2s infinite; } .sa-attente i:nth-of-type(2) { animation-delay: .2s; } .sa-attente i:nth-of-type(3) { animation-delay: .4s; }
+@keyframes sa-pt { 0%, 60%, 100% { transform: none; opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sa-lettres span, .sa-attente i, .sa-fil { animation: none; } }
