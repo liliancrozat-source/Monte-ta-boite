@@ -2103,3 +2103,4 @@ html[data-theme="sombre"] .b4-bandeau.rouge { background: #2D1F2A; color: var(--
 html[data-theme="sombre"] .b4-bandeau.rouge b { color: var(--rouge-vif); }
 #appli { overflow-anchor: none; } /* la jauge qui se resserre ne doit pas faire sauter la page */
 .b4-feuille > * { flex-shrink: 0; }
+.aa-revoirs { display: flex; flex-wrap: wrap; gap: 4px 18px; }

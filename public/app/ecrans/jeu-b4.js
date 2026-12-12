@@ -607,7 +607,10 @@ export function EcranBilan4({ code, jeu }) {
   const rien = !blocs.imprevu && !blocs.coups.length && !blocs.boutiques.length && !blocs.affaires.some((x) => x.candidats.length);
   const cleAnim = "mtb-anim4-" + code + "-" + b.an;
   // « anim » : la rue joue l'année, le bilan attend · « monte » : l'année vient de finir, le bilan arrive en animant · « bilan » : déjà vu
-  const [vue, setVue] = useState(() => { try { return sessionStorage.getItem(cleAnim) ? "bilan" : "anim"; } catch (e) { return "bilan"; } });
+  // « recap » : ce qui s'est passé dans le quartier, sur sa propre page, avant l'année en direct
+  const cleRecap = "mtb-recap4-" + code + "-" + b.an;
+  const [vue, setVue] = useState(() => { try { return sessionStorage.getItem(cleAnim) ? "bilan" : !rien && !sessionStorage.getItem(cleRecap) ? "recap" : "anim"; } catch (e) { return "bilan"; } });
+  const voirBilan = () => { try { sessionStorage.setItem(cleRecap, "1"); } catch (e) { /* rien */ } window.scrollTo(0, 0); let vu = false; try { vu = !!sessionStorage.getItem(cleAnim); } catch (e) { /* rien */ } setVue(vu ? "bilan" : "anim"); };
   const [ouvert, setOuvert] = useState(null);
   const ctl = useRef(null), bilanRef = useRef(null);
   useEffect(() => { window.scrollTo(0, 0); }, [b.an]);
@@ -621,10 +624,18 @@ export function EcranBilan4({ code, jeu }) {
   const mx = f ? Math.max(f.rentre, f.tourner, f.investir, 1) : 1;
   const det = (cles) => { const x = { ...f.detail, emprunt: f.emprunt }; const somme = PAQUETS[1][3].filter((k) => k !== "divers").reduce((s, k) => s + (x[k] || 0), 0); x.divers = f.tourner - somme; return cles.filter((k) => Math.abs(x[k] || 0) >= 1).map((k) => [k, x[k]]); };
   const rue = vue !== "bilan";
+  if (vue === "recap") return html`<div class="b3"><${Haut} jeu=${jeu} titre=${"Année " + b.an + " sur " + b.annees} />
+    <div class="b3-corps">
+      <b class="b3-t" style="font-size:22px">Ce qui s'est passé</b>
+      <small class="b4-aide" style="margin-top:-6px">Dans le quartier, cette année.</small>
+      <${RecapAnnee} jeu=${jeu} b=${b} blocs=${blocs} />
+    </div>
+    <div class="b3-barre"><div class="b3-barre-b"><button type="button" class="b3-suite" onClick=${voirBilan}>Voir mon bilan →</button></div></div>
+  </div>`;
   return html`<div class="b3"><${Haut} jeu=${jeu} titre=${"Bilan · année " + b.an + " sur " + b.annees} />
     <div class="b3-corps">
       ${rue ? html`<${RueAnimee} key=${"rue" + b.an} jeu=${jeu} b=${b} ctl=${ctl} onFin=${finAnim} />`
-        : html`<button type="button" class="aa-revoir" onClick=${() => { setVue("anim"); window.scrollTo(0, 0); }}>▶ Revoir l'année en direct</button>`}
+        : html`<div class="aa-revoirs"><button type="button" class="aa-revoir" onClick=${() => { setVue("anim"); window.scrollTo(0, 0); }}>▶ Revoir l'année en direct</button>${!rien && html`<button type="button" class="aa-revoir" onClick=${() => { setVue("recap"); window.scrollTo(0, 0); }}>Ce qui s'est passé</button>`}</div>`}
       ${vue !== "anim" && html`<div class=${"aa-bilan" + (vue === "monte" ? " monte" : "")} ref=${bilanRef}>
       ${f ? (() => { const gagne = f.rentre - f.emprunt - f.tourner;
         const plus = [f.emprunt ? "emprunté " + euros(f.emprunt) : "", f.investir > 0 ? "investi et remboursé " + euros(f.investir) : ""].filter(Boolean);
@@ -643,7 +654,6 @@ export function EcranBilan4({ code, jeu }) {
       ${cl ? html`<${Jauge} titre="TES CLIENTS, PAR JOUR" dem=${cl.demande} cap=${Math.min(cl.capSalle, cl.capEquipe)} servisTxt="tu pouvais servir" rep=${cl.rep} repAvant=${cl.repAvant}
           cause=${causeClients(cl.demande, Math.min(cl.capSalle, cl.capEquipe), cl.capSalle, cl.capEquipe, cl.debauche, cl.prevu, cl.raisons)} />`
         : html`<div class="b3-carte"><small>${m.clients} clients par jour servis sur ${m.demande}</small></div>`}
-      ${!rien && html`<div class="b3-sec"><span>CE QUI S'EST PASSÉ</span><small>dans le quartier</small></div><${RecapAnnee} jeu=${jeu} b=${b} blocs=${blocs} />`}
       <div class="b3-sec"><span>CLASSEMENT</span><small>valeur de ta boutique</small></div>
       <div class="b3-carte b4-classe">${b.classement.map((x, i) => html`<div class=${"b4-classe-l" + (x.id === moi ? " moi" : "")}><b class="b4-classe-r">${i + 1}</b><${Avatar} jeu=${jeu} id=${x.id} t=${26} /><b class="b4-rang-n">${nomJ(jeu, x.id)}${comJ(jeu, x.id) ? html` <span class="b4-com-ic" aria-hidden="true">${comJ(jeu, x.id)}</span>` : ""}</b><b>${euros(x.valeur)}</b><b class=${"b4-classe-m " + (x.mouvement > 0 ? "pos" : x.mouvement < 0 ? "neg" : "")}>${x.mouvement > 0 ? "↑" : x.mouvement < 0 ? "↓" : "="}</b></div>`)}</div>
       <small class="b4-gris">La valeur de ta boutique : ta caisse moins tes dettes, plus une partie de ce que tu as investi et de ton bénéfice de l'année.</small>
