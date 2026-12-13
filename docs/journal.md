@@ -2,6 +2,7 @@
 
 Une ligne par version, pour savoir ce qui est en ligne sans relire l'historique.
 
+- v153 (13/12) : « Créer une partie », avec la rue de nuit qui suit le nombre de joueurs (ta boutique allumée, les autres à louer), le repli des options en classée, un interrupteur pour les coups en douce et un récap au-dessus du bouton. En prod.
 - v152 (13/12) : écran de connexion, la rue de nuit où le local « À LOUER » devient ta boutique quand tu tapes ton pseudo. En prod.
 - v151 (12/12) : fin de niveau de campagne en sombre (étoiles ratées sombres, enseigne = nom du commerce, « +N étoiles » en or). En prod.
 - v150 (12/12) : les affaires, avec une enveloppe scellée sur une affaire prise, le coup en douce en sombre et les cibles en portraits. En prod.

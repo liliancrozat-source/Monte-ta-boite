@@ -2247,3 +2247,27 @@ html[data-theme="sombre"] .conditions-fin .cond:not(.ok):not(.avant) .coche { co
 .cx-bascule { text-align: center; font-size: 14px; color: #B7AFC6; margin: 2px 0 0; }
 .cx-bascule button { background: none; border: 0; color: #F2B134; font: inherit; font-weight: 800; padding: 4px; cursor: pointer; }
 .cx-form .erreur:empty { display: none; } .cx-form .champ { display: flex; flex-direction: column; gap: 4px; }
+
+/* Créer une partie (v153) : la rue suit le nombre de joueurs */
+.creer-rue { height: 150px; margin-top: 14px; }
+.creer-rue svg { width: 100%; height: 100%; display: block; }
+.creer-rue text { font-family: var(--texte); }
+.creer-boutique { transition: opacity .25s, transform .25s; }
+.creer-boutique.entre { opacity: 0; transform: translateY(8px); }
+.creer-compte { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px 0; }
+.creer-compte b { display: block; font: 800 20px var(--titre); }
+.creer-compte small { display: block; color: var(--sur-nuit-2); font-size: 13px; margin-top: 2px; }
+.creer-pm { display: flex; gap: 8px; flex-shrink: 0; }
+.creer-pm button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--nuit-3); background: var(--nuit-2); color: var(--sur-nuit); font-size: 22px; font-weight: 700; }
+.creer-pm button:disabled { opacity: .35; }
+.creer-pliable { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .25s; }
+.creer-pliable > div { overflow: hidden; display: flex; flex-direction: column; gap: 18px; }
+.creer-pliable.ferme { grid-template-rows: 0fr; }
+.interrupteur { appearance: none; -webkit-appearance: none; width: 52px !important; height: 30px !important; border-radius: 30px; background: var(--trait); position: relative; flex-shrink: 0; margin: 0; cursor: pointer; transition: background .15s; }
+.interrupteur::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--encre); transition: transform .15s; }
+.interrupteur:checked { background: var(--or); }
+.interrupteur:checked::after { transform: translateX(22px); background: #1E1B2E; }
+.creer-recap { margin: 0 0 10px; text-align: center; font-size: 14px; color: var(--encre-2); }
+.creer-recap b { color: var(--encre); }
+@media (prefers-reduced-motion: reduce) { .creer-boutique, .creer-pliable, .interrupteur, .interrupteur::after { transition: none; } }
+.pied.creer-pied { background: var(--papier); border-top: 1px solid var(--trait); padding-top: 12px; }

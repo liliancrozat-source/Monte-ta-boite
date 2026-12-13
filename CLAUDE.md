@@ -13,13 +13,14 @@ Le journal des versions est dans `docs/journal.md`. Lire le code seulement là o
 
 ## Où on en est (à mettre à jour à la fin de chaque session)
 - **Chantier en cours** : le visuel, la fluidité et la finition (pas le gameplay). Le but de Lilian est de passer de « 10/20 » à une appli qui le « choque » avant de la partager plus largement.
-- **Fait et en ligne (v152)** :
+- **Fait et en ligne (v153)** :
   - accueil, connexion, début de partie ;
   - écran de décision, affaires, « Ce qui s'est passé », année en direct + bilan, fin de partie, fin de niveau de campagne ;
   - classement, profil, salle d'attente ;
+  - créer une partie (rue qui suit le nombre de joueurs) ;
   - transitions. Détail dans `docs/journal.md`.
-- **Prochaine amélioration proposée** : l'écran « Créer une partie » (durée, nombre de joueurs, options). Toujours une maquette d'abord.
-- **Ensuite, possibles** : des détails sur la carte de campagne. Puis demander à Lilian ce qui le gêne le plus en jouant.
+- **Prochaine amélioration proposée** : des détails sur la carte de campagne. Toujours une maquette d'abord.
+- **Ensuite** : demander à Lilian ce qui le gêne le plus en jouant.
 - **Retours des testeurs** : les noter ici quand Lilian en rapporte.
 
 ## Comment travailler avec Lilian (règles fixes)
