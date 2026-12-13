@@ -2252,8 +2252,8 @@ html[data-theme="sombre"] .conditions-fin .cond:not(.ok):not(.avant) .coche { co
 .creer-rue { height: 150px; margin-top: 14px; }
 .creer-rue svg { width: 100%; height: 100%; display: block; }
 .creer-rue text { font-family: var(--texte); }
-.creer-boutique { transition: opacity .25s, transform .25s; }
-.creer-boutique.entre { opacity: 0; transform: translateY(8px); }
+.creer-boutique { animation: creer-boutique-entre .25s ease-out; }
+@keyframes creer-boutique-entre { from { opacity: 0; transform: translateY(8px); } }
 .creer-compte { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px 0; }
 .creer-compte b { display: block; font: 800 20px var(--titre); }
 .creer-compte small { display: block; color: var(--sur-nuit-2); font-size: 13px; margin-top: 2px; }
@@ -2269,7 +2269,7 @@ html[data-theme="sombre"] .conditions-fin .cond:not(.ok):not(.avant) .coche { co
 .interrupteur:checked::after { transform: translateX(22px); background: #1E1B2E; }
 .creer-recap { margin: 0 0 10px; text-align: center; font-size: 14px; color: var(--encre-2); }
 .creer-recap b { color: var(--encre); }
-@media (prefers-reduced-motion: reduce) { .creer-boutique, .creer-pliable, .interrupteur, .interrupteur::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .creer-boutique { animation: none; } .creer-pliable, .interrupteur, .interrupteur::after { transition: none; } }
 .pied.creer-pied { background: var(--papier); border-top: 1px solid var(--trait); padding-top: 12px; }
 
 /* Carte de campagne (v154) : en-tête sans titre coupé */

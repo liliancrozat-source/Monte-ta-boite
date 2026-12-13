@@ -11,13 +11,11 @@ const MURS = ["#3a2f4f", "#33405a", "#4a3346", "#2f4a45", "#4a4030", "#3b3560"];
 function RueCreer({ n }) {
   const ref = useRef(null);
   const [W, setW] = useState(358);
-  const avant = useRef(n);
   useEffect(() => {
     const el = ref.current; if (!el) return;
     const ro = new ResizeObserver(() => setW(el.clientWidth || 358)); ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => { avant.current = n; }, [n]);
   const g = 10, m = 16, w = Math.min(78, (W - 2 * m - g * (n - 1)) / n), x0 = (W - (n * w + (n - 1) * g)) / 2;
   let r = 7; const etoiles = [];
   for (let i = 0; i < 22; i++) { r = r * 16807 % 2147483647; const ex = r % W; r = r * 16807 % 2147483647; etoiles.push(html`<circle cx=${ex} cy=${6 + r % 40} r="1" fill="#CFC8D8" opacity=".5" />`); }
@@ -26,7 +24,7 @@ function RueCreer({ n }) {
     <rect x="0" y="128" width=${W} height="22" fill="#1E1B2E" /><rect x="0" y="128" width=${W} height="3" fill="#2D2940" />
     ${Array.from({ length: n }, (_, i) => {
       const x = x0 + i * (w + g), h = 78 + (i * 13 % 3) * 10, y = 128 - h, toi = i === 0;
-      return html`<g key=${i} class=${"creer-boutique" + (i >= avant.current ? " entre" : "")}>
+      return html`<g key=${i} class="creer-boutique">
         <rect x=${x} y=${y} width=${w} height=${h} fill=${MURS[i % 6]} />
         <rect x=${x + w * .18} y=${y + 10} width=${w * .22} height="14" rx="2" fill=${toi ? "#ffd98a" : "#1d1934"} />
         <rect x=${x + w * .6} y=${y + 10} width=${w * .22} height="14" rx="2" fill=${toi ? "#ffd98a" : (i % 2 ? "#1d1934" : "#6b5c3a")} />
