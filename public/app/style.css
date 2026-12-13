@@ -2235,3 +2235,15 @@ html[data-theme="sombre"] .etoile-fin:not(.on) path { fill: #2C2846; stroke: #4A
 html[data-theme="sombre"] .etoile-fin { filter: drop-shadow(3px 3px 0 rgba(0,0,0,.6)); }
 html[data-theme="sombre"] .conditions-fin .cond { border-color: #3A3557; }
 html[data-theme="sombre"] .conditions-fin .cond:not(.ok):not(.avant) .coche { color: #4A4566; }
+/* ---------- connexion : ta boutique dans la rue ---------- */
+.cx { background: #17152A; min-height: 100vh; min-height: 100dvh; padding-top: var(--haut, 0px); }
+.cx-rue { display: block; width: 100%; height: auto; background: #141B3D; }
+.cx-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.cx-form { display: flex; flex-direction: column; gap: 12px; padding: 8px 20px calc(24px + var(--bas, 0px)); max-width: 460px; margin: 0 auto; }
+.cx-accroche { margin: 0 0 2px; text-align: center; font-size: 15px; color: #B7AFC6; }
+.cx .champ label { color: #F4EEE4; }
+.cx.connexion .champ input { background: #211E37; border: 2px solid #2E2A47; color: #F4EEE4; box-shadow: none; }
+.cx.connexion .champ input:focus { border-color: #F2B134; outline: none; }
+.cx-bascule { text-align: center; font-size: 14px; color: #B7AFC6; margin: 2px 0 0; }
+.cx-bascule button { background: none; border: 0; color: #F2B134; font: inherit; font-weight: 800; padding: 4px; cursor: pointer; }
+.cx-form .erreur:empty { display: none; } .cx-form .champ { display: flex; flex-direction: column; gap: 4px; }
