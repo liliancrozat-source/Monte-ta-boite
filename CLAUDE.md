@@ -20,8 +20,9 @@ Le journal des versions est dans `docs/journal.md`. Lire le code seulement là o
   - créer une partie (rue qui suit le nombre de joueurs, toujours toute la France) ;
   - détails de la carte de campagne (en-tête, niveaux verrouillés numérotés) ;
   - transitions. Détail dans `docs/journal.md`.
-- **Prochaine étape** : demander à Lilian ce qui le gêne le plus en jouant. Toujours une maquette d'abord.
-- **Retours des testeurs** : les noter ici quand Lilian en rapporte.
+- **En discussion (13/12)** : une aide « Première partie », par joueur, dans la vraie partie (pas de version simplifiée à part). Le jeu se débloque année par année : année 1 prix + équipe, année 2 affaires + salaires, année 3 Grandir / Améliorer / Emprunter + coups en douce. Ce qui est caché est réglé de façon neutre (l'aide ne joue pas à sa place). Pas d'aide en classée. Maquette montrée, en attente de son avis.
+- **Retours des testeurs** :
+  - 13/12 : des nouveaux venus (amis, parents) ont eu peur face à la quantité d'infos et de choix, et on n'a pas le temps de leur faire faire le tuto quand on joue en soirée.
 
 ## Comment travailler avec Lilian (règles fixes)
 - Répondre en français, direct et concis, sans tiret cadratin. Ne jamais inventer de faits ni de chiffres. Donner son vrai avis et le contredire quand il a tort.
