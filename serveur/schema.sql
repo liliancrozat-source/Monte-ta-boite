@@ -135,3 +135,6 @@ alter table joueurs add column if not exists photo bytea;
 alter table joueurs add column if not exists photo_v integer not null default 0;
 alter table joueurs add column if not exists victoires_classees integer not null default 0;
 alter table participants add column if not exists resume jsonb;
+
+-- Première partie (13/12) : aide pour un débutant, réglée par joueur dans la salle d'attente
+alter table participants add column if not exists premiere boolean not null default false;

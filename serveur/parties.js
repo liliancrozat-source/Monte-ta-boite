@@ -58,6 +58,9 @@ async function signalerInvitations(partieId, de, ids) {
 
 const nettoyerCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
 function nouveauCode() { let c = ""; for (let i = 0; i < 4; i++) c += LETTRES[crypto.randomInt(LETTRES.length)]; return c; }
+// Première partie : proposée d'office à un compte qui n'a jamais fini de partie (jamais en classée)
+const DEBUTANT = `not exists (select 1 from participants x join parties y on y.id = x.partie_id where x.joueur_id = $J and y.etat = 'terminee')`;
+async function estDebutant(sql, joueurId) { return (await sql(`select ${DEBUTANT.replace("$J", "$1")} as d`, [joueurId])).rows[0].d; }
 class ErreurJeu extends Error { constructor(statut, msg) { super(msg); this.statut = statut; } }
 
 // Ce que voit un joueur d'une partie.
@@ -66,7 +69,7 @@ async function vue(code, joueurId, sql = q) {
     || (await sql("select id, code, hote_id, etat, reglages, cree_le, lance_le from parties where code = $1 order by id desc limit 1", [code])).rows[0];
   if (!p) return null;
   const parts = (await sql(
-    `select pa.place, pa.joueur_id, pa.bot_nom, j.pseudo, j.couleur from participants pa
+    `select pa.place, pa.joueur_id, pa.bot_nom, pa.premiere, j.pseudo, j.couleur from participants pa
      left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
   const moi = joueurId != null ? String(joueurId) : null;
   const jeu = p.etat === "en_cours" || p.etat === "terminee" ? await direct.vueJeu(p.code, moi).catch((e) => { console.error(e); return null; }) : null;
@@ -77,7 +80,7 @@ async function vue(code, joueurId, sql = q) {
     jeSuisDedans: parts.some((x) => x.joueur_id != null && String(x.joueur_id) === moi),
     participants: parts.map((x) => x.bot_nom
       ? { place: x.place, bot: true, pseudo: x.bot_nom, couleur: x.place }
-      : { place: x.place, bot: false, joueurId: String(x.joueur_id), pseudo: x.pseudo, couleur: x.couleur, moi: String(x.joueur_id) === moi })
+      : { place: x.place, bot: false, joueurId: String(x.joueur_id), pseudo: x.pseudo, couleur: x.couleur, moi: String(x.joueur_id) === moi, premiere: !p.reglages.classe && !!x.premiere })
   };
 }
 
@@ -101,7 +104,7 @@ async function creerEtLancer(joueurId, reglages, nbBots) {
         await sql("insert into participants (partie_id, place, joueur_id) values ($1, 0, $2)", [p.id, joueurId]);
         const noms = NOMS_BOTS.slice().sort(() => crypto.randomInt(3) - 1).slice(0, nbBots);
         for (const [k, nom] of noms.entries()) await sql("insert into participants (partie_id, place, bot_nom) values ($1, $2, $3)", [p.id, k + 1, nom]);
-        const complets = (await sql(`select pa.place, pa.bot_nom, j.pseudo from participants pa left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
+        const complets = (await sql(`select pa.place, pa.bot_nom, pa.premiere, j.pseudo from participants pa left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
         await direct.lancer(sql, p, complets);
         await sql("update parties set etat = 'en_cours', lance_le = now(), maj_le = now() where id = $1", [p.id]);
       });
@@ -159,7 +162,7 @@ function routes() {
       try {
         await transaction(async (sql) => {
           const p = (await sql("insert into parties (code, hote_id, reglages) values ($1, $2, $3) returning id", [c, req.joueur.id, reglages])).rows[0];
-          await sql("insert into participants (partie_id, place, joueur_id) values ($1, 0, $2)", [p.id, req.joueur.id]);
+          await sql("insert into participants (partie_id, place, joueur_id, premiere) values ($1, 0, $2, $3)", [p.id, req.joueur.id, !classe && await estDebutant(sql, req.joueur.id)]);
           // invitations : seulement à de vrais amis
           if (invites.length) await sql(INVITER, [p.id, req.joueur.id, invites]);
           partieId = p.id;
@@ -207,7 +210,7 @@ function routes() {
       if (parts.some((x) => String(x.joueur_id) === String(req.joueur.id))) return; // déjà dedans
       if (p.etat !== "attente") throw new ErreurJeu(409, "Cette partie a déjà commencé.");
       if (parts.length >= p.reglages.maxJoueurs) throw new ErreurJeu(409, "La partie est complète.");
-      await sql("insert into participants (partie_id, place, joueur_id) values ($1, $2, $3)", [p.id, placeLibre(parts), req.joueur.id]);
+      await sql("insert into participants (partie_id, place, joueur_id, premiere) values ($1, $2, $3, $4)", [p.id, placeLibre(parts), req.joueur.id, !p.reglages.classe && await estDebutant(sql, req.joueur.id)]);
       await sql("delete from invitations where partie_id = $1 and joueur_id = $2", [p.id, req.joueur.id]);
       await sql("update parties set maj_le = now() where id = $1", [p.id]);
     });
@@ -229,6 +232,23 @@ function routes() {
     });
     prevenir(code);
     res.json({ ok: true });
+  }));
+
+  // Première partie : chacun la règle pour lui, l'hôte peut la régler pour un joueur. Jamais en classée.
+  r.post("/:code/premiere", action(async (req, res) => {
+    const code = nettoyerCode(req.params.code), b = req.body || {};
+    await transaction(async (sql) => {
+      const { p, parts } = await verrouiller(sql, code);
+      if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a déjà commencé.");
+      if (p.reglages.classe) throw new ErreurJeu(409, "Pas d'aide en partie classée.");
+      const cible = b.place == null ? parts.find((x) => String(x.joueur_id) === String(req.joueur.id)) : parts.find((x) => x.place === parseInt(b.place, 10));
+      if (!cible || cible.joueur_id == null) throw new ErreurJeu(404, "Ce joueur n'est plus là.");
+      if (String(cible.joueur_id) !== String(req.joueur.id) && String(p.hote_id) !== String(req.joueur.id)) throw new ErreurJeu(403, "Seul l'hôte peut régler l'aide d'un autre joueur.");
+      await sql("update participants set premiere = $3 where partie_id = $1 and place = $2", [p.id, cible.place, !!b.active]);
+      await sql("update parties set maj_le = now() where id = $1", [p.id]);
+    });
+    prevenir(code);
+    res.json({ partie: await vue(code, req.joueur.id) });
   }));
 
   // Bots : seul l'hôte en ajoute ou en retire, avant le lancement.
@@ -270,7 +290,7 @@ function routes() {
       if (p.etat !== "attente") throw new ErreurJeu(409, "La partie a déjà commencé.");
       if (parts.length < MIN_JOUEURS) throw new ErreurJeu(409, "Il faut au moins 2 joueurs (ou un joueur et un bot).");
       if (p.reglages.classe && parts.filter((x) => x.joueur_id != null).length < 2) throw new ErreurJeu(409, "Une partie classée se joue à au moins 2 vrais joueurs.");
-      const complets = (await sql(`select pa.place, pa.bot_nom, j.pseudo from participants pa left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
+      const complets = (await sql(`select pa.place, pa.bot_nom, pa.premiere, j.pseudo from participants pa left join joueurs j on j.id = pa.joueur_id where pa.partie_id = $1 order by pa.place`, [p.id])).rows;
       await direct.lancer(sql, p, complets);
       await sql("update parties set etat = 'en_cours', lance_le = now(), maj_le = now() where id = $1", [p.id]);
     });

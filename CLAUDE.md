@@ -20,7 +20,7 @@ Le journal des versions est dans `docs/journal.md`. Lire le code seulement là o
   - créer une partie (rue qui suit le nombre de joueurs, toujours toute la France) ;
   - détails de la carte de campagne (en-tête, niveaux verrouillés numérotés) ;
   - transitions. Détail dans `docs/journal.md`.
-- **En discussion (13/12)** : une aide « Première partie », par joueur, dans la vraie partie (pas de version simplifiée à part). Le jeu se débloque année par année : année 1 prix + équipe, année 2 affaires + salaires, année 3 Grandir / Améliorer / Emprunter + coups en douce. Ce qui est caché est réglé de façon neutre (l'aide ne joue pas à sa place). Pas d'aide en classée. Maquette montrée, en attente de son avis.
+- **Sur le serveur test (v156), pas encore en prod** : l'aide « Première partie » (détail dans le journal). Code : `serveur/parties.js` (route `/premiere`, colonne `participants.premiere`), `serveur/direct.js` (`etat.premiere`), `serveur/jeu/deroule4.js` (`niveauPremiere`, `nettoyer` bride les décisions, `vueAnnee.premiere`), `public/app/ecrans/partie.js` (carte de la salle d'attente), `public/app/ecrans/jeu-b4.js` (écran de l'année). Test : `node outils/tests/premiere-partie.js nom`. À faire si Lilian le demande : aider aussi l'ouverture (choix du local).
 - **Retours des testeurs** :
   - 13/12 : des nouveaux venus (amis, parents) ont eu peur face à la quantité d'infos et de choix, et on n'a pas le temps de leur faire faire le tuto quand on joue en soirée.
 

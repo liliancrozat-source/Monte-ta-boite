@@ -181,7 +181,16 @@ function debuterAnnee(etat) {
     return out;
   } catch (err) { return null; } });
 }
+// Première partie : le jeu se débloque année après année (1 : prix et équipe, 2 : + affaires et salaires, 3 : tout).
+// Renvoie 0 pour un joueur sans aide. Ce qui n'est pas encore débloqué est réglé de façon neutre.
+function niveauPremiere(etat, id) { return (etat.premiere || []).includes(String(id)) ? Math.min(3, etat.b4.an) : 0; }
 function nettoyer(etat, id, x = {}) {
+  const d = nettoyerBrut(etat, id, x), n = niveauPremiere(etat, id);
+  if (n && n < 2) Object.assign(d, { salaire: "normal", affaires: {} });
+  if (n && n < 3) Object.assign(d, { amelio: [], agrandir: 0, emprunt: 0, coup: null, ouvrir2: null, renov: false });
+  return d;
+}
+function nettoyerBrut(etat, id, x = {}) {
   const e = etat.b4, j = jb(etat, id), G = P.GAMMES[j.gamme];
   const prix = Math.max(G.bande[0], Math.min(G.bande[1], Math.round((+x.prix || j.prix) * 2) / 2));
   const staff = Math.max(1, Math.min(30, Math.round(+x.staff || j.staff || 1)));
@@ -420,6 +429,7 @@ function vueAnnee(etat, id) {
     rang: cl.indexOf(j.id) + 1,
     handicap: j.h ? { baton: j.h.type ? { type: j.h.type, texte: BATON[j.h.type], niveau: j.h.niveau, effet: j.h.type === "loyer" ? Math.round((j.h.loyer - 1) * 100) : j.h.type === "salaire" ? Math.round((j.h.salaire - 1) * 100) : Math.round((1 - j.h.attrait) * 100) } : null,
       aide: j.h.aide ? { type: j.h.aide, texte: AIDE[j.h.aide] } : null } : null,
+    premiere: niveauPremiere(etat, id) ? { niveau: niveauPremiere(etat, id), ref: G.ref } : null,
     imprevu: e.imprevuAnnonce ? { ic: e.imprevuAnnonce.ic, nom: e.imprevuAnnonce.nom, texte: e.imprevuAnnonce.texte } : null, embauche: (j.h && j.h.embauche) || P.EMBAUCHE,
     sansEmprunt: !!e.sansEmprunt,
     nouveaux: (() => { const h = etat.historique.at(-1); return h && h.b4 && h.rapport.b2Infos ? h.rapport.b2Infos.filter((x) => x.id !== id) : []; })(),

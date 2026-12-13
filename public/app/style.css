@@ -2282,3 +2282,34 @@ html[data-theme="sombre"] .conditions-fin .cond:not(.ok):not(.avant) .coche { co
 .chap-entete2 .cadenas { color: var(--encre-2); flex-shrink: 0; }
 .chap-entete2 .et { flex-shrink: 0; text-align: right; }
 .chap-entete2 .et-sous { max-width: 140px; margin-left: auto; line-height: 1.25; white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* Première partie (v156) : l'aide pour un débutant */
+.pp-carte { background: var(--carte); border: 2px solid var(--trait); border-radius: 16px; padding: 14px; transition: border-color .2s; }
+.pp-carte.on { border-color: var(--or); }
+.pp-haut { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.pp-haut b { display: block; font-size: 15px; }
+.pp-haut span { display: block; font-size: 13px; color: var(--encre-2); margin-top: 2px; }
+.pp-inter { appearance: none; -webkit-appearance: none; border: 0; padding: 0; width: 52px; height: 30px; border-radius: 30px; background: var(--trait); position: relative; flex-shrink: 0; cursor: pointer; transition: background .15s; }
+.pp-inter::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--encre); transition: transform .15s, background .15s; }
+.pp-inter[aria-checked="true"] { background: var(--or); }
+.pp-inter[aria-checked="true"]::after { transform: translateX(22px); background: #1E1B2E; }
+.pp-inter:disabled { opacity: .6; }
+.pp-pliable { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s; }
+.pp-pliable > div { overflow: hidden; }
+.pp-carte.on .pp-pliable { grid-template-rows: 1fr; }
+.pp-frise { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--trait); display: grid; gap: 8px; }
+.pp-frise li { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 8px; font-size: 14px; }
+.pp-frise b { color: var(--or); }
+.pp-autres { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--trait); display: grid; gap: 8px; }
+.pp-autres small { color: var(--encre-2); font-size: 13px; }
+.pp-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; }
+.b3-pil.pp-pil { background: var(--or); color: #1E1B2E; border-color: #0B0916; font-weight: 800; }
+.pp-aide { margin-top: 10px; font-size: 14px; background: var(--nuit-2); border-radius: 12px; padding: 10px 12px; }
+.pp-aide b { color: var(--or); }
+.pp-conseil { margin-top: 8px; width: 100%; border: 2px solid var(--trait); background: none; color: var(--encre); border-radius: 12px; padding: 10px; font-weight: 700; font-size: 14px; }
+.pp-tag { display: inline-block; font-size: 11.5px; font-weight: 800; color: #1E1B2E; background: var(--or); border-radius: 6px; padding: 2px 7px; vertical-align: middle; }
+.pp-nouveau { background: var(--carte); border: 2px solid var(--or); border-radius: 16px; padding: 12px 14px; display: grid; gap: 4px; justify-items: start; font-size: 14px; }
+.pp-nouveau b { font-size: 15px; }
+.pp-ferme { border: 2px dashed var(--trait); border-radius: 16px; padding: 12px 14px; font-size: 14px; color: var(--encre-2); }
+.pp-ferme b { display: block; color: var(--encre); font-size: 15px; margin-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) { .pp-inter, .pp-inter::after, .pp-pliable { transition: none; } }

@@ -2,6 +2,7 @@
 
 Une ligne par version, pour savoir ce qui est en ligne sans relire l'historique.
 
+- v156 (13/12) : aide « Première partie », par joueur, dans la vraie partie. Cochée d'office pour un compte qui n'a jamais fini de partie, réglable par le joueur ou par l'hôte dans la salle d'attente (jamais en classée), avec la frise de ce qui se débloque. Année 1 : prix et équipe, avec un réglage conseillé. Année 2 : + affaires et salaires (bloc « Nouveau »). Année 3 : + Grandir, Améliorer, Emprunter et coups en douce. Le serveur règle de façon neutre ce qui n'est pas débloqué. Sur le serveur test.
 - v155 (13/12) : « Créer une partie », la boutique ajoutée au + restait invisible (3 boutiques pour 4 joueurs, 5 pour 6). Corrigé. En prod.
 - v154 (13/12) : carte de campagne, avec l'en-tête du chapitre qui n'est plus coupé, les niveaux verrouillés numérotés avec un petit cadenas, le nom du niveau sur les enseignes fermées et des cadenas dessinés à la place des emojis. « Créer une partie » : le choix Paris / toute la France est retiré, toujours toute la France (demande de Lilian). En prod.
 - v153 (13/12) : « Créer une partie », avec la rue de nuit qui suit le nombre de joueurs (ta boutique allumée, les autres à louer), le repli des options en classée, un interrupteur pour les coups en douce et un récap au-dessus du bouton. En prod.

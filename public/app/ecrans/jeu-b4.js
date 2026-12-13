@@ -26,7 +26,7 @@ const Avatar = ({ jeu, id, t = 28 }) => html`<span class=${"b4-av" + (id && id =
 // pastille + prénom dessous : on sait toujours qui est qui, et « Toi » saute aux yeux
 const AvNom = ({ jeu, id, t = 36 }) => html`<span class=${"b4-avnom" + (id && id === jeu.moi.id ? " moi" : "")}><${Avatar} jeu=${jeu} id=${id} t=${t} /><small>${id ? (id === jeu.moi.id ? "Toi" : nomJ(jeu, id)) : "?"}</small></span>`;
 const Etoiles = ({ v }) => html`<span class="b4-etoiles" role="img" aria-label=${"Réputation " + fmt1(v) + " sur 5"}><span>★★★★★</span><span style=${"width:" + Math.max(0, Math.min(100, v / 5 * 100)) + "%"}>★★★★★</span></span>`;
-export function Haut({ jeu, titre, etapes, ici, onEtape }) {
+export function Haut({ jeu, titre, etapes, ici, onEtape, premiere }) {
   const [plan, setPlan] = useState(false), [prof, setProf] = useState(false);
   const pr = jeu.moi && jeu.moi.profil && jeu.moi.profil.ic && !(jeu.campagne && jeu.campagne.tuto) ? jeu.moi.profil : null;
   const q = jeu.quartier4 && jeu.quartier4.locaux.some((l) => l.joueur !== undefined) ? jeu.quartier4 : null;
@@ -40,7 +40,7 @@ export function Haut({ jeu, titre, etapes, ici, onEtape }) {
       ${jeu.moi.commerce && html`<small style="margin-top:8px">TON COMMERCE</small><b>${jeu.moi.commerce.ic} ${jeu.moi.commerce.nom}</b>${jeu.moi.commerce.clientele && html`<p>Attire un peu plus les ${jeu.moi.commerce.clientele.plus}, un peu moins les ${jeu.moi.commerce.clientele.moins} (±10 %).</p>`}`}
       <button type="button" class="b3-pil clair" onClick=${() => setProf(false)}>Fermer</button></div></div>`}
   <div class="b3-haut">
-    <div class="b3-pills"><span class="b3-pil">${titre}</span>${pr && etapes && html`<button type="button" class="b3-pil clair" onClick=${() => setProf(true)} aria-label=${"Ton profil : " + pr.nom}>${pr.ic} Profil</button>`}${!etapes && q && html`<button type="button" class="b3-pil clair" onClick=${ouvrir}>🗺️ Quartier</button>`}</div>
+    <div class="b3-pills"><span class="b3-pil">${titre}</span>${premiere && html`<span class="b3-pil pp-pil">1re partie</span>`}${pr && etapes && html`<button type="button" class="b3-pil clair" onClick=${() => setProf(true)} aria-label=${"Ton profil : " + pr.nom}>${pr.ic} Profil</button>`}${!etapes && q && html`<button type="button" class="b3-pil clair" onClick=${ouvrir}>🗺️ Quartier</button>`}</div>
     <${Chrono} jeu=${jeu} /><${MenuPartie} jeu=${jeu} />
   </div>
   ${etapes && html`<div class="b3-etapes">${etapes.map((n, i) => onEtape ? html`<button type="button" class=${i + 1 === ici ? "ici" : ""} onClick=${() => onEtape(i + 1)}>${i + 1 + " · " + n}</button>`
@@ -370,8 +370,13 @@ export function EcranAnnee4({ code, jeu }) {
 
   const valider = async () => { const ok = await agir("decisions", { ...d, valide: true }); if (ok) jouer("caisse"); };
   const aller = (n) => { setVue(null); setEtape(n); };
-  const seule = !a.affaires.length && !a.coups.length; // campagne, niveau 1 : pas d'affaires, une seule étape
-  const haut = seule ? html`<${Haut} jeu=${jeu} titre=${titre} />` : html`<${Haut} jeu=${jeu} titre=${titre} etapes=${["Ta boutique", "Les affaires"]} ici=${etape} onEtape=${aller} />`;
+  // Première partie : 1 = prix et équipe, 2 = + affaires et salaires, 3 = tout (3 aussi pour un joueur sans aide)
+  const pp = a.premiere, niv = pp ? pp.niveau : 3, nouveauAn = pp && a.an === niv ? niv : 0;
+  const seule = (!a.affaires.length && !a.coups.length) || niv < 2; // campagne niveau 1, ou année 1 d'une première partie : une seule étape
+  const coupsOk = niv >= 3 && a.coups.length > 0;
+  // réglage conseillé : prix de référence, et juste assez de salariés pour servir ceux qui viennent (dans la limite de la salle)
+  const conseil = () => { const dem = calculer(a, { ...d, prix: pp.ref }).dem; const st = Math.max(1, Math.min(30, Math.ceil(Math.min(dem, a.capSalle) / a.prod))); maj({ prix: pp.ref, staff: st }); };
+  const haut = seule ? html`<${Haut} jeu=${jeu} titre=${titre} premiere=${!!pp} />` : html`<${Haut} jeu=${jeu} titre=${titre} etapes=${["Ta boutique", "Les affaires"]} ici=${etape} onEtape=${aller} premiere=${!!pp} />`;
   const ouvrirVue = (v) => { setAvantVue({ agrandir: d.agrandir, ouvrir2: d.ouvrir2, amelio: d.amelio, renov: d.renov, emprunt: d.emprunt }); setVue(v); };
   const annuler = () => { if (avantVue) maj(avantVue); setVue(null); };
   const finSous = "Il te restera fin décembre";
@@ -447,7 +452,7 @@ export function EcranAnnee4({ code, jeu }) {
       !seule && html`<button type="button" class=${"b4-tuile" + (d.ouvrir2 || d.agrandir ? " fait" : "")} onClick=${() => ouvrirVue("grandir")}><span class="b4-ic">🏗️</span><b>Grandir</b><small>${d.ouvrir2 && loB2 ? "2e boutique · " + d.ouvrir2.surface + " m²" : d.agrandir ? "+" + d.agrandir + " m² · " + euros(d.agrandir * a.agrandirM2) : a.palier && !a.b2 ? "Agrandir ou ouvrir une 2e" : "Agrandir ta boutique"}</small></button>`,
       !seule && html`<button type="button" class=${"b4-tuile" + (am || d.renov ? " fait" : "")} onClick=${() => ouvrirVue("ameliorer")}><span class="b4-ic">⭐</span><b>Améliorer</b><small>${am ? am.nom + " niv. " + (am.niveau + 1) + (d.renov ? " + rénovation" : "") : d.renov ? "Grande rénovation" : "1 par an"}</small></button>`,
       !a.sansEmprunt && html`<button type="button" class=${"b4-tuile" + (d.emprunt ? " fait" : "")} onClick=${() => ouvrirVue("emprunt")}><span class="b4-ic">🏦</span><b>Emprunter</b><small>${d.emprunt ? "+ " + euros(d.emprunt) : "7 % par an"}</small></button>`,
-    ].filter(Boolean);
+    ].filter((x) => x && niv >= 3);
     const lignes = [["Ventes − marchandises", c.marge], ["Loyer" + (a.loyerPaye ? " (déjà payé à l'ouverture)" : a.loyerMult !== 1 ? " (" + (a.loyerMult > 1 ? "+" : "−") + Math.round(Math.abs(a.loyerMult - 1) * 100) + " %)" : ""), a.loyerPaye ? 0 : -c.loyer], ["Salaires (" + d.staff + ")", -c.sal]];
     if (c.impot > 0) lignes.push(["Impôt", -c.impot]);
     return html`<div class="b3">${haut}
@@ -472,12 +477,17 @@ export function EcranAnnee4({ code, jeu }) {
           <${Pas} label="Salariés" val=${d.staff} moins=${() => maj({ staff: Math.max(1, d.staff - 1) })} plus=${() => maj({ staff: Math.min(30, d.staff + 1) })} aMoins=${d.staff > 1} /></div>
         <div class="b4-gens" aria-hidden="true">${Array.from({ length: d.staff }, (_, i) => html`<svg key=${i} viewBox="0 0 18 26"><circle cx="9" cy="6" r="4.5" fill="#E9B48F" stroke="#0E0C1A" stroke-width="1.4" /><rect x="3" y="11" width="12" height="13" rx="4" fill="#7B4FC0" stroke="#0E0C1A" stroke-width="1.4" /></svg>`)}</div>
         <${Goulot} equipe=${c.capEquipe} salle=${c.capSalle} dem=${c.dem} />
-        <div style="margin-top:8px"><b>Salaires</b></div>
+        ${pp && html`<div class="pp-aide">Chaque salarié sert <b>${a.prod} clients par jour</b>. Cette année, environ ${Math.round(c.dem)} clients veulent venir chez toi.</div>
+          <button type="button" class="pp-conseil" onClick=${conseil}>Mettre le réglage conseillé</button>`}
+        ${niv >= 2 && html`<div style="margin-top:8px"><b>Salaires</b>${nouveauAn === 2 && html` <span class="pp-tag">Nouveau</span>`}</div>
         <${Puces} val=${d.salaire} onChoix=${(v) => maj({ salaire: v })} options=${[["sous", "Bas"], ["normal", "Normal"], ["bien", "Bien payés"]]} />
-        <small class="b4-aide">${eff[0]}<b class=${eff[2]}>${eff[1]}</b></small>
+        <small class="b4-aide">${eff[0]}<b class=${eff[2]}>${eff[1]}</b></small>`}
       </div>
       <${JaugeVive} dem=${c.dem} cap=${c.cap} rep=${a.rep} cause=${causeClients(c.dem, c.cap, c.capSalle, c.capEquipe)} />
+      ${nouveauAn === 3 && tuiles.length > 0 && html`<div class="pp-nouveau"><span class="pp-tag">Nouveau</span><b>Grandir, Améliorer, Emprunter</b><span>Agrandis ta boutique, améliore-la une fois par an, ou emprunte à la banque. Rien ne t'oblige : tu peux tout laisser.</span></div>`}
       ${tuiles.length > 0 && html`<div class="b4-tuiles" style=${"grid-template-columns:repeat(" + tuiles.length + ",1fr)"}>${tuiles}</div>`}
+      ${niv < 3 && html`<div class="pp-ferme">${niv < 2 ? html`<b>Les affaires arrivent en année 2.</b><span>Grandir, Améliorer et Emprunter en année 3. D'ici là, ta boutique reste comme elle est.</span>`
+        : html`<b>Grandir, Améliorer et Emprunter arrivent en année 3.</b><span>Avec les coups en douce. D'ici là, ta boutique reste comme elle est.</span>`}</div>`}
       <details class="b3-carte b4-details"><summary><b>Ton année estimée</b><small><${Roule} v=${c.activite} f=${(x) => (x < 0 ? "− " : "+ ") + euros(Math.abs(x))} /></small></summary>
         <${Cascade} lignes=${lignes} total=${c.activite} />
         <small class="b4-aide">Les rivaux sont supposés garder leurs prix : une indication, pas une promesse.</small>
@@ -500,6 +510,7 @@ export function EcranAnnee4({ code, jeu }) {
   return html`<div class="b3">${haut}
     <div class="b3-corps">
       <b class="b3-t" style="font-size:21px">Les affaires</b>
+      ${nouveauAn === 2 && html`<div class="pp-nouveau"><span class="pp-tag">Nouveau</span><span>Chaque année, des occasions arrivent. Tout le monde répond en secret, le plus offrant gagne. Tu ne paies que si tu gagnes. Dans le doute, passe.</span></div>`}
       ${a.annonces.length > 0 && html`<div class="b4-info">${a.annonces.map((x) => html`<div>${x.baton ? "🪵" : "🤝"} ${nomJ(jeu, x.id)} : ${x.texte.toLowerCase()}</div>`)}</div>`}
       <div class="b4-intro"><b>${a.affaires.length} affaires cette année.</b> Chacun répond en secret. Tu ne paies que si tu gagnes. Égalité : le moins bien classé l'emporte.</div>
       ${a.affaires.map((af) => { const r = d.affaires[af.i], pris = r !== undefined && r !== null;
@@ -521,7 +532,7 @@ export function EcranAnnee4({ code, jeu }) {
             : html`<${Puces} val=${pris ? r : null} onChoix=${(v) => setR(v)} options=${[[null, "Passer"], [0, "+0 %"], [.1, "+10 %"], [.2, "+20 %"], [.3, "+30 %"], [.5, "+50 %"]]} />`}
           ${pris && !sansCout && html`<small class="b4-aide">Si tu gagnes, tu paies ${euros(Math.round(af.prix * (1 + r)))}.${af.type === "voisin" ? " Pense aux salariés pour la faire tourner." : ""}</small>`}
         </div>`; })}
-      ${a.coups.length > 0 && (!coupVisible ? html`<button type="button" class="b4-coup-ligne" onClick=${() => setCoupOuvert(true)}><span class="b4-ic">🤫</span><b>Coup en douce</b><small>facultatif</small><b>›</b></button>`
+      ${coupsOk && (!coupVisible ? html`<button type="button" class="b4-coup-ligne" onClick=${() => setCoupOuvert(true)}><span class="b4-ic">🤫</span><b>Coup en douce</b><small>${nouveauAn === 3 ? "nouveau · facultatif" : "facultatif"}</small><b>›</b></button>`
         : html`<div class="b4-coup">
           <div class="b4-lig"><span class="b4-coup-t"><span class="b4-ic">🤫</span><b class="b3-t">Coup en douce</b></span><button type="button" class="b4-coup-x" onClick=${() => { maj({ coup: null }); setCoupOuvert(false); }}>${d.coup ? "Annuler" : "Fermer"}</button></div>
           <div class="b4-coup-risque"><span class="b4-des" aria-hidden="true"><i class="r"></i><i></i><i></i></span><span>1 chance sur 3 de te faire prendre : tu verses alors le double à ta victime, et tout le monde le sait.</span></div>

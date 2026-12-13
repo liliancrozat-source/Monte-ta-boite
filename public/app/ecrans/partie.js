@@ -72,7 +72,7 @@ function dessinerRue(s, liste, max, hote, nouveaux) {
       texte(cx, py - 2, j.pseudo.charAt(0).toUpperCase(), { "font-size": 12, fill: "#fff" }, g);
     }
     if (!j.bot && j.joueurId === hote) texte(cx, top - 10, "👑", { "font-size": 16 }, g);
-    texte(cx, sol + 17, j.bot ? "Bot" : j.joueurId === hote ? "Hôte" : "Joueur", { "font-weight": 700, "font-size": 10.5, fill: "#B7AFC6" }, g);
+    texte(cx, sol + 17, j.bot ? "Bot" : j.premiere ? "1re partie" : j.joueurId === hote ? "Hôte" : "Joueur", { "font-weight": j.premiere ? 800 : 700, "font-size": 10.5, fill: j.premiere ? "#F2B134" : "#B7AFC6" }, g);
     if (nouveaux.has(j.place + ":" + j.pseudo) && douce()) {
       // il vient d'arriver : le rideau remonte, la vitrine et l'enseigne s'allument, une petite gerbe part
       const rh = sol - top - 60, clip = sel("clipPath", { id: "sa-c" + i }, s); sel("rect", { x: fx, y: top + 60, width: fw, height: rh }, clip);
@@ -87,6 +87,23 @@ function dessinerRue(s, liste, max, hote, nouveaux) {
     }
   }
 }
+// Première partie : l'interrupteur du joueur, la frise de ce qui se débloque, et ceux que l'hôte peut aider
+const FRISE = [["Année 1", "Ton prix et ton équipe"], ["Année 2", "+ les affaires et les salaires"], ["Année 3", "+ Grandir, Améliorer, Emprunter et les coups en douce"]];
+function Interrupteur({ actif, onChange, label, occupe }) {
+  return html`<button type="button" class="pp-inter" role="switch" aria-checked=${actif} aria-label=${label} disabled=${occupe} onClick=${() => onChange(!actif)}></button>`;
+}
+function PremierePartie({ v, estHote, occupe, agir }) {
+  if (v.reglages.classe) return null;
+  const moi = v.participants.find((p) => p.moi), autres = estHote ? v.participants.filter((p) => !p.bot && !p.moi) : [];
+  if (!moi) return null;
+  return html`<section class=${"pp-carte" + (moi.premiere ? " on" : "")}>
+    <div class="pp-haut"><div><b>C'est ta première partie ?</b><span>Moins de choix au début, le jeu se débloque année après année. Tes potes jouent normalement.</span></div>
+      <${Interrupteur} actif=${!!moi.premiere} occupe=${occupe} label="Première partie" onChange=${(x) => agir("/premiere", { active: x })} /></div>
+    <div class="pp-pliable"><div><ol class="pp-frise">${FRISE.map(([a, t]) => html`<li><b>${a}</b><span>${t}</span></li>`)}</ol></div></div>
+    ${autres.length > 0 && html`<div class="pp-autres"><small>Tu es l'hôte : tu peux l'activer pour un joueur.</small>
+      ${autres.map((p) => html`<div class="pp-ligne"><span>${p.pseudo}</span><${Interrupteur} actif=${!!p.premiere} occupe=${occupe} label=${"Première partie pour " + p.pseudo} onChange=${(x) => agir("/premiere", { place: p.place, active: x })} /></div>`)}</div>`}
+  </section>`;
+}
 function RueSalle({ v, estHote, occupe, agir }) {
   const ref = useRef(null), vus = useRef(null), [fil, setFil] = useState({ t: "", k: 0 });
   const max = v.reglages.maxJoueurs, liste = v.participants, rangs = Math.ceil(max / 3);
@@ -100,7 +117,7 @@ function RueSalle({ v, estHote, occupe, agir }) {
     }
     vus.current = maintenant;
     if (ref.current) dessinerRue(ref.current, liste, max, v.hote, nouveaux);
-  }, [liste.map((p) => p.place + ":" + p.pseudo).join("|"), max]);
+  }, [liste.map((p) => p.place + ":" + p.pseudo + (p.premiere ? ":1" : "")).join("|"), max]);
   const px = (vx) => (vx / 390 * 100) + "%", py = (vy) => (vy / (rangs * H) * 100) + "%";
   const premiereLibre = liste.length < max ? liste.length : -1;
   return html`<div class="sa-rue"><svg ref=${ref} viewBox=${"0 0 390 " + rangs * H} role="img" aria-label=${"La rue de la partie : " + liste.map((p) => p.pseudo + (p.bot ? " (bot)" : p.joueurId === v.hote ? " (hôte)" : "")).join(", ") + ", " + (max - liste.length) + " places libres"}></svg>
@@ -217,6 +234,7 @@ export function Partie({ code, joueur }) {
       </section>
       <div class="sa-t"><b>JOUEURS · ${n} SUR ${max}</b><span>Chaque joueur ouvre une boutique</span></div>
       <${RueSalle} v=${v} estHote=${estHote} occupe=${occupe} agir=${agir} />
+      <${PremierePartie} v=${v} estHote=${estHote} occupe=${occupe} agir=${agir} />
     </main>
     <div class="pied" style="display:flex;flex-direction:column;gap:8px">
       ${estHote

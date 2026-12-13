@@ -161,6 +161,8 @@ function planifier(P, reveil) {
 async function lancer(sql, partie, parts) {
   const participants = parts.map((x) => ({ id: String(x.place), nom: x.bot_nom || x.pseudo, bot: !!x.bot_nom }));
   const etat = R.demarrer(crypto.randomBytes(8).toString("hex"), participants, partie.reglages, Date.now());
+  // Première partie : les joueurs aidés (jamais en classée)
+  if (!partie.reglages.classe) etat.premiere = parts.filter((x) => x.premiere && !x.bot_nom).map((x) => String(x.place));
   R.avancer(etat, Date.now());
   await sql("update parties set jeu = $2 where id = $1", [partie.id, etat]);
   parties.delete(partie.code);
