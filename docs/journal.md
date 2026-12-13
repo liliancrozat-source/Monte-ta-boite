@@ -2,7 +2,7 @@
 
 Une ligne par version, pour savoir ce qui est en ligne sans relire l'historique.
 
-- v155 (13/12) : « Créer une partie », la boutique ajoutée au + restait invisible (3 boutiques pour 4 joueurs, 5 pour 6). Corrigé. Sur le serveur test.
+- v155 (13/12) : « Créer une partie », la boutique ajoutée au + restait invisible (3 boutiques pour 4 joueurs, 5 pour 6). Corrigé. En prod.
 - v154 (13/12) : carte de campagne, avec l'en-tête du chapitre qui n'est plus coupé, les niveaux verrouillés numérotés avec un petit cadenas, le nom du niveau sur les enseignes fermées et des cadenas dessinés à la place des emojis. « Créer une partie » : le choix Paris / toute la France est retiré, toujours toute la France (demande de Lilian). En prod.
 - v153 (13/12) : « Créer une partie », avec la rue de nuit qui suit le nombre de joueurs (ta boutique allumée, les autres à louer), le repli des options en classée, un interrupteur pour les coups en douce et un récap au-dessus du bouton. En prod.
 - v152 (13/12) : écran de connexion, la rue de nuit où le local « À LOUER » devient ta boutique quand tu tapes ton pseudo. En prod.

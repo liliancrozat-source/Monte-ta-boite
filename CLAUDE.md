@@ -13,7 +13,7 @@ Le journal des versions est dans `docs/journal.md`. Lire le code seulement là o
 
 ## Où on en est (à mettre à jour à la fin de chaque session)
 - **Chantier en cours** : le visuel, la fluidité et la finition (pas le gameplay). Le but de Lilian est de passer de « 10/20 » à une appli qui le « choque » avant de la partager plus largement.
-- **Fait et en ligne (v154)** :
+- **Fait et en ligne (v155)** :
   - accueil, connexion, début de partie ;
   - écran de décision, affaires, « Ce qui s'est passé », année en direct + bilan, fin de partie, fin de niveau de campagne ;
   - classement, profil, salle d'attente ;
