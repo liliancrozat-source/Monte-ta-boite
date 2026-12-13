@@ -86,7 +86,7 @@ function plaque(x, y, n, etat, boss) {
   add(`<g transform="translate(${x} ${y})">${boss ? `<path d="M-12 -24 l5 8 l7 -10 l7 10 l5 -8 v11 h-24z" fill="#F2B134" stroke="${INK}" stroke-width="1.8" transform="translate(0 4)"/>` : ""}
     <rect x="-17" y="-12" width="34" height="24" rx="6" fill="${INK}" transform="translate(2 2)"/><rect x="-17" y="-12" width="34" height="24" rx="6" fill="${bleu}" stroke="#E7F0E4" stroke-width="2"/>
     <rect x="-17" y="-12" width="34" height="24" rx="6" fill="none" stroke="${INK}" stroke-width="1.6"/>
-    <text y="5.5" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="15" fill="#fff">${etat === "verrou" ? "🔒" : n}</text></g>`);
+    <text y="5.5" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="15" fill="#fff">${etat === "verrou" ? "" : n}</text>${etat === "verrou" ? `<g transform="translate(-4 -4) scale(1.3)"><rect x="0" y="4" width="8" height="6.5" rx="1.2" fill="#fff"/><path d="M1.7 4 v-2 a2.3 2.3 0 0 1 4.6 0 v2" fill="none" stroke="#fff" stroke-width="1.6"/></g>` : ""}</g>`);
 }
 function etoilesSur(x, y, n) { add([-14, 0, 14].map((d, k) => etoile(x + d, y - (k === 1 ? 4 : 0), 7, k < n)).join("")); }
 // façade haussmannienne : x, sol, largeur, étages
@@ -153,7 +153,7 @@ function boutiqueNiveau(x, sol, w, n, etat, titre, R = 2) {
     add(`<rect x="${x + 14 + w * .6}" y="${sol - 38}" width="${w * .28}" height="38" fill="#4B4560" stroke="${INK}" stroke-width="1.8"/><circle cx="${x + 18 + w * .6}" cy="${sol - 18}" r="1.6" fill="#F2B134"/>`);
     // bulle « à toi »
   } else if (etat === "verrou") {
-    add(`<rect x="${x + 4}" y="${sol - 52}" width="${w - 8}" height="13" fill="#8E889A" stroke="${INK}" stroke-width="1.8"/>`);
+    add(`<rect x="${x + 4}" y="${sol - 52}" width="${w - 8}" height="13" fill="#8E889A" stroke="${INK}" stroke-width="1.8"/><text x="${g}" y="${sol - 42.5}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="${Math.min(8, (w - 14) / titre.length * 1.5)}" fill="#D9D3E2" letter-spacing=".4">${titre.toUpperCase()}</text>`);
     add(`<rect x="${x + 6}" y="${sol - 39}" width="${w - 12}" height="37" fill="url(#cp-rideau)" stroke="${INK}" stroke-width="1.8"/><rect x="${x + 6}" y="${sol - 41}" width="${w - 12}" height="5" fill="#7D7F8C" stroke="${INK}" stroke-width="1.4"/>`);
     add(`<path d="M${x + w * .2} ${sol - 25} q8 -6 16 0 q8 6 16 0" fill="none" stroke="#C8553D" stroke-width="2" opacity=".6"/>`);
   } else {
@@ -329,7 +329,8 @@ function noeud(n, [x, y], etat, boss) {
 </g>`);
   if (etat === "verrou") { const rr = boss ? 26 : 21; return add(`<g data-n="${n}" class="cr-n"><circle cx="${x}" cy="${y + 4}" r="${rr}" fill="${INK}"/><circle cx="${x}" cy="${y}" r="${rr}" fill="${boss ? "#E8D9A8" : "#D9CFC1"}" stroke="${INK}" stroke-width="3"/>
     ${boss ? `<path d="M${x - 13} ${y - 26} l5 9 l8 -11 l8 11 l5 -9 v12 h-26z" fill="#F2B134" stroke="${INK}" stroke-width="2"/>` : ""}
-    <rect x="${x - 7}" y="${y - 1}" width="14" height="11" rx="2" fill="#8E889A"/><path d="M${x - 4} ${y - 1} v-4 a4 4 0 0 1 8 0 v4" fill="none" stroke="#8E889A" stroke-width="2.4"/></g>`); }
+    <text x="${x}" y="${y + 6.5}" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="${boss ? 19 : 17}" fill="#8E889A">${n}</text>
+    <g transform="translate(${x + rr * .72} ${y + rr * .72})"><circle r="9" fill="#8E889A" stroke="${INK}" stroke-width="2"/><rect x="-4" y="-1" width="8" height="6" rx="1.2" fill="#fff"/><path d="M-2.3 -1 v-2 a2.3 2.3 0 0 1 4.6 0 v2" fill="none" stroke="#fff" stroke-width="1.6"/></g></g>`); }
   add(`<g data-n="${n}" class="cr-n"><circle cx="${x}" cy="${y + 4}" r="24" fill="${INK}"/><circle cx="${x}" cy="${y}" r="24" fill="#FFF8EE" stroke="${INK}" stroke-width="3"/>
     <text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="20" fill="${INK}">${n}</text>${arc(x, y, etat)}${cour}</g>`);
 }
@@ -434,7 +435,7 @@ function boutiqueNiveau(x, sol, w, n, etat, titre, R) {
     add(`<g transform="translate(${x + 8 + w * .3} ${sol - 19}) rotate(-6)"><rect x="-24" y="-9" width="48" height="18" rx="2" fill="#fff" stroke="#C8553D" stroke-width="2.2"/><text y="4" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="8.5" fill="#C8553D">À LOUER</text></g>`);
     add(`<rect x="${x + 14 + w * .6}" y="${sol - 38}" width="${w * .28}" height="38" fill="#4B4560" stroke="${INK}" stroke-width="1.8"/>`);
   } else if (etat === "verrou") {
-    add(`<rect x="${x + 4}" y="${sol - 52}" width="${w - 8}" height="13" fill="#8E889A" stroke="${INK}" stroke-width="1.8"/>`);
+    add(`<rect x="${x + 4}" y="${sol - 52}" width="${w - 8}" height="13" fill="#8E889A" stroke="${INK}" stroke-width="1.8"/><text x="${g}" y="${sol - 42.5}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="${Math.min(8, (w - 14) / titre.length * 1.5)}" fill="#D9D3E2" letter-spacing=".4">${titre.toUpperCase()}</text>`);
     add(`<rect x="${x + 6}" y="${sol - 39}" width="${w - 12}" height="37" fill="url(#cm-rideau)" stroke="${INK}" stroke-width="1.8"/><rect x="${x + 6}" y="${sol - 41}" width="${w - 12}" height="5" fill="#7D7F8C" stroke="${INK}" stroke-width="1.4"/>`);
   } else {
     const st = [{ fond: "#8C7B6B", txt: "#FFF8EE", a1: "#B9A58C", a2: "#B9A58C", cadre: INK, police: "Inter,sans-serif" },
@@ -561,7 +562,8 @@ function noeud(n, [x, y], etat, boss) {
     <text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="24" fill="#fff">${n}</text>${cour}</g>`);
   if (etat === "verrou") { const rr = boss ? 26 : 21; return add(`<g data-n="${n}" class="cr-n"><circle cx="${x}" cy="${y + 4}" r="${rr}" fill="${INK}"/><circle cx="${x}" cy="${y}" r="${rr}" fill="${boss ? "#E8D9A8" : "#D9CFC1"}" stroke="${INK}" stroke-width="3"/>
     ${boss ? `<path d="M${x - 13} ${y - 26} l5 9 l8 -11 l8 11 l5 -9 v12 h-26z" fill="#F2B134" stroke="${INK}" stroke-width="2"/>` : ""}
-    <rect x="${x - 7}" y="${y - 1}" width="14" height="11" rx="2" fill="#8E889A"/><path d="M${x - 4} ${y - 1} v-4 a4 4 0 0 1 8 0 v4" fill="none" stroke="#8E889A" stroke-width="2.4"/></g>`); }
+    <text x="${x}" y="${y + 6.5}" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="${boss ? 19 : 17}" fill="#8E889A">${n}</text>
+    <g transform="translate(${x + rr * .72} ${y + rr * .72})"><circle r="9" fill="#8E889A" stroke="${INK}" stroke-width="2"/><rect x="-4" y="-1" width="8" height="6" rx="1.2" fill="#fff"/><path d="M-2.3 -1 v-2 a2.3 2.3 0 0 1 4.6 0 v2" fill="none" stroke="#fff" stroke-width="1.6"/></g></g>`); }
   add(`<g data-n="${n}" class="cr-n"><circle cx="${x}" cy="${y + 4}" r="24" fill="${INK}"/><circle cx="${x}" cy="${y}" r="24" fill="#FFF8EE" stroke="${INK}" stroke-width="3"/>
     <text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="19" fill="${INK}">${n}</text>${arc(x, y, etat)}${cour}</g>`);
 }
@@ -579,7 +581,7 @@ function passage(y, ouvert, seuil) {
     ${Array.from({ length: 6 }, (_, k) => `<path d="M${k * 70 - 10} 110 V96 Q${k * 70 + 25} 80 ${k * 70 + 60} 96 V110" fill="#E4D6BC" stroke="${INK}" stroke-width="1.6"/>`).join("")}
     <g class="cr-train"><g transform="translate(0 52)"><path d="M0 26 V8 Q0 0 14 0 H120 V26Z" fill="#F3EEE3" stroke="${INK}" stroke-width="2"/><path d="M0 18 H120" stroke="#2F4B8C" stroke-width="4"/>${[22, 46, 70, 94].map((x) => `<rect x="${x}" y="5" width="16" height="8" rx="2" fill="#B9CCDA" stroke="${INK}" stroke-width="1"/>`).join("")}<path d="M124 26 V0 H240 V26Z" fill="#F3EEE3" stroke="${INK}" stroke-width="2"/><path d="M124 18 H240" stroke="#2F4B8C" stroke-width="4"/>${[134, 158, 182, 206].map((x) => `<rect x="${x}" y="5" width="16" height="8" rx="2" fill="#B9CCDA" stroke="${INK}" stroke-width="1"/>`).join("")}</g></g>
     <g transform="translate(195 32)"><rect x="-92" y="-14" width="184" height="30" rx="10" fill="#2A9D8F" stroke="${INK}" stroke-width="2.5"/><text y="0" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="9" fill="#DFF3EF" letter-spacing="1">CHAPITRE 2 · MARSEILLE</text>
-      <text y="12" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="10" fill="#fff">${ouvert ? "Ouvert : en voiture !" : "🔒 " + seuil + " ★ au chapitre 1 pour y aller"}</text></g></g>`;
+      <text y="12" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="10" fill="#fff">${ouvert ? "Ouvert : en voiture !" : "Fermé : " + seuil + " ★ au chapitre 1 pour y aller"}</text></g></g>`;
 }
 export function dessinerCarte({ etats, titres, seuil, ouvert2, nuit }) {
   NUIT = !!nuit;

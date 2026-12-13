@@ -46,7 +46,7 @@ export function Creer({ arg }) {
   const [duree, setDuree] = useState("normale");
   const [max, setMax] = useState(4);
   const [coups, setCoups] = useState(true);
-  const [region, setRegion] = useState("paris");
+  const region = "france"; // toujours toute la France (choix retiré le 13/12)
   const [difficulte, setDifficulte] = useState("normal");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -95,12 +95,6 @@ export function Creer({ arg }) {
         </div>
       </section>
       <div class=${"creer-pliable" + (classe ? " ferme" : "")} inert=${classe}><div>
-      <section class="rubrique" aria-labelledby="t-lieux">
-        <h2 id="t-lieux" class="surtitre" style="color:var(--encre-2);margin:0">Lieux possibles</h2>
-        <div class="choix-3" style="grid-template-columns:1fr 1fr">
-          ${[["paris", "Paris seulement", "6 quartiers"], ["france", "Toute la France", "+ Marseille, Nice, Lyon, Lille"]].map(([cle, nom, d]) => html`<button type="button" class="choix" aria-pressed=${region === cle} onClick=${() => setRegion(cle)}>${nom}<span>${d}</span></button>`)}
-        </div>
-      </section>
       <section class="rubrique" aria-labelledby="t-bots">
         <h2 id="t-bots" class="surtitre" style="color:var(--encre-2);margin:0">Niveau des bots</h2>
         <div class="choix-3">
@@ -122,7 +116,7 @@ export function Creer({ arg }) {
       <p class="erreur" role="alert">${erreur}</p>
     </main>
     <div class="pied creer-pied">
-      <p class="creer-recap"><b>${classe ? "Classée" : "Entre potes"}</b>, ${DUREES.find((d) => d[0] === duree)[1]}, ${Math.max(max, invites.length + 1)} joueurs, ${classe || region === "france" ? "Toute la France" : "Paris"}${classe ? "" : ", bots " + difficulte}</p>
+      <p class="creer-recap"><b>${classe ? "Classée" : "Entre potes"}</b>, ${DUREES.find((d) => d[0] === duree)[1]}, ${Math.max(max, invites.length + 1)} joueurs, Toute la France${classe ? "" : ", bots " + difficulte}</p>
       <button class="btn btn-plein btn-large" type="button" disabled=${envoi} onClick=${creer}>${envoi ? "Création…" : "Créer et inviter"}</button>
     </div>
   </div>`;

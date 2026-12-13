@@ -92,9 +92,11 @@ export function Campagne({ arg }) {
   const sousTitre = vueC === 1 ? (ouvert2 ? "Marseille est ouvert !" : "encore " + (seuil - etoiles) + " ★ pour Marseille") : (!ouvert2 ? "fermé pour l'instant" : etoiles >= 30 ? "chapitre bouclé !" : "chapitre 3 bientôt");
   const titreSuivant = suivant > 0 ? titres[suivant] || "Niveau " + suivant : "";
   return html`<div class="ecran campagne2">
-    <div class="chap-entete"><div class="l1"><div style="flex:1;min-width:0"><small>${vueC === 2 ? "CHAP. 2 · MARSEILLE" : "CHAP. 1 · PARIS"}</small><b>${vueC === 2 ? "Le Vieux-Port" : "Montmartre"}${vueC === 2 && !ouvert2 ? " 🔒" : ""}</b></div>
-      <button type="button" class="chap-saut" onClick=${allerChap} aria-label=${vueC === 2 ? "Descendre à Montmartre" : "Monter au Vieux-Port"}>${vueC === 2 ? "↓ Chap. 1" : "↑ Chap. 2"}</button>
-      <span class="et">${etoiles}<span> / 30</span> <i>★</i><small class="et-sous">${sousTitre}</small></span></div></div>
+    <div class="chap-entete chap-entete2">
+      <div class="g"><div class="l-chap"><small>${vueC === 2 ? "CHAP. 2 · MARSEILLE" : "CHAP. 1 · PARIS"}</small>
+        <button type="button" class="chap-saut" onClick=${allerChap} aria-label=${vueC === 2 ? "Descendre à Montmartre" : "Monter au Vieux-Port"}>${vueC === 2 ? "↓ Chap. 1" : "↑ Chap. 2"}</button></div>
+        <b>${vueC === 2 ? "Le Vieux-Port" : "Montmartre"}${vueC === 2 && !ouvert2 ? html`<svg class="cadenas" width="15" height="17" viewBox="0 0 15 17" role="img" aria-label="fermé"><rect x="1" y="7" width="13" height="9.5" rx="2" fill="currentColor"/><path d="M4 7 V5 a3.5 3.5 0 0 1 7 0 V7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>` : null}</b></div>
+      <span class="et">${etoiles}<span> / 30</span> <i>★</i><small class="et-sous">${sousTitre}</small></span></div>
     <div class="carte-rue-boite" onClick=${ouvrir} dangerouslySetInnerHTML=${{ __html: carte.svg }}></div>
     <div class="pied pied-campagne">${suivant > 0 ? html`<button type="button" class="jouer-niv" disabled=${!d} onClick=${() => setFiche(suivant)}><span><small>NIVEAU ${suivant} · À TOI</small><b>${titreSuivant}</b></span><i>${d && d.enCours[suivant] ? "Reprendre ›" : "Jouer ›"}</i></button>`
       : html`<div class="chap-fini">${!ouvert2 ? "Chapitre 1 fini. Encore " + (seuil - etoilesChap(progres, 1)) + " ★ pour ouvrir Marseille : rejoue des niveaux pour gagner des étoiles." : "Campagne bouclée, bravo ! D'autres chapitres arrivent."}</div>`}</div>
