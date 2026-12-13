@@ -11,6 +11,17 @@ Le journal des versions est dans `docs/journal.md`. Lire le code seulement là o
 - Règles en vigueur : **bêta 4** (la trésorerie au cœur, des affaires disputées sous enveloppe, des coups en douce, des bâtons pour le 1er et une aide pour le dernier).
 - Les écrans d'une année : ta boutique → les affaires → « Ce qui s'est passé » → l'année en direct + le bilan.
 
+## Où on en est (à mettre à jour à la fin de chaque session)
+- **Chantier en cours** : le visuel, la fluidité et la finition (pas le gameplay). Le but de Lilian est de passer de « 10/20 » à une appli qui le « choque » avant de la partager plus largement.
+- **Fait et en ligne (v152)** :
+  - accueil, connexion, début de partie ;
+  - écran de décision, affaires, « Ce qui s'est passé », année en direct + bilan, fin de partie, fin de niveau de campagne ;
+  - classement, profil, salle d'attente ;
+  - transitions. Détail dans `docs/journal.md`.
+- **Prochaine amélioration proposée** : l'écran « Créer une partie » (durée, nombre de joueurs, options). Toujours une maquette d'abord.
+- **Ensuite, possibles** : des détails sur la carte de campagne. Puis demander à Lilian ce qui le gêne le plus en jouant.
+- **Retours des testeurs** : les noter ici quand Lilian en rapporte.
+
 ## Comment travailler avec Lilian (règles fixes)
 - Répondre en français, direct et concis, sans tiret cadratin. Ne jamais inventer de faits ni de chiffres. Donner son vrai avis et le contredire quand il a tort.
 - **Avant tout changement visuel : faire une maquette** (HTML autonome, publiée en artifact) et attendre son avis. Ne pas lui demander d'aller vérifier sur le serveur test.
