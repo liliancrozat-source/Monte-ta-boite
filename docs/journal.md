@@ -1,0 +1,15 @@
+# Journal des versions (récent en haut)
+
+Une ligne par version, pour savoir ce qui est en ligne sans relire l'historique.
+
+- v152 (13/12) : écran de connexion, la rue de nuit où le local « À LOUER » devient ta boutique quand tu tapes ton pseudo. En prod.
+- v151 (12/12) : fin de niveau de campagne en sombre (étoiles ratées sombres, enseigne = nom du commerce, « +N étoiles » en or). En prod.
+- v150 (12/12) : les affaires, avec une enveloppe scellée sur une affaire prise, le coup en douce en sombre et les cibles en portraits. En prod.
+- v149 (12/12) : fin de partie, avec la rue de la remise des prix, le classement en liste (pas de podium), la carte elo et la course année par année. En prod.
+- v147-148 (12/12) : transitions, avec la pastille de la barre qui glisse, l'entrée des écrans à part et un fondu entre les étapes de partie. La v148 corrige la barre du bas. En prod.
+- v146 (12/12) : profil, avec ta boutique la nuit, la courbe d'elo (le serveur renvoie les 12 dernières classées), les chiffres qui défilent et les succès sur une étagère. En prod.
+- v145 (12/12) : salle d'attente en rue, où chaque joueur qui rejoint ouvre sa boutique. En prod.
+- v143-144 (12/12) : « Ce qui s'est passé » redevient une page avant le bilan, et les lignes de « La jauge prévoyait » se déplient (qui a changé son prix, etc.). En prod.
+- v142 (12/12) : écran de décision, avec la jauge au milieu qui s'arrête en haut en version fine, la rue des prix, les barres équipe contre salle, Grandir / Améliorer / Emprunter en feuilles et l'année estimée en cascade. En prod.
+- v140-141 (12/12) : classement, avec la rue des ligues (départ à 1000 = Bronze), le podium, ta ligne en bas et les flèches ▲▼. En prod.
+- v139 et avant (11-12/12) : thème sombre par défaut, accueil en rue vivante, début de partie en 2 onglets, l'année en direct qui explique la jauge → le réel, le bilan sur une seule page, le tableau admin (temps passé dans les menus, revenus pub estimés).
