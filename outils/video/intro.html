@@ -1,0 +1,68 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#120F24}svg{display:block;width:360px;height:640px}</style></head>
+<body><svg id="s" viewBox="0 0 360 640" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+// Intro de la vidéo : la rue de nuit, 3 boutiques fermées qui ouvrent l'une après l'autre (restaurant, coiffeur, bar),
+// un commerçant devant chacune avec sa liasse de billets. Le haut reste libre pour le texte ajouté sur TikTok.
+const INK = "#1E1B2E", LUM = "#FFD98A";
+const B = [
+  { nom: "RESTAURANT", mur: "#E9D2AE", store: "#C8553D", ens: "#C8553D", perso: "#7B4FC0" },
+  { nom: "COIFFEUR", mur: "#CFE3DA", store: "#2A9D8F", ens: "#2A9D8F", perso: "#E07A3F" },
+  { nom: "BAR", mur: "#D9CCEA", store: "#5B4A9E", ens: "#5B4A9E", perso: "#2F7BC0" },
+];
+const cl = (x) => Math.max(0, Math.min(1, x)), ease = (x) => 1 - Math.pow(1 - cl(x), 3);
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const etoiles = Array.from({ length: 40 }, () => [rnd() * 360, rnd() * 300, rnd() < .2 ? 1.4 : .8, rnd()]);
+function draw(t) {
+  let s = `<rect width="360" height="640" fill="#141B3D"/>`;
+  etoiles.forEach(([x, y, r, ph]) => { s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#fff" opacity="${(.35 + .35 * Math.sin(t * 3 + ph * 6)).toFixed(2)}"/>`; });
+  s += `<circle cx="300" cy="70" r="20" fill="#F4EEE4"/><circle cx="291" cy="64" r="19" fill="#141B3D"/>`;
+  // immeubles du fond
+  s += `<path d="M0 330 h40 v-40 h50 v20 h60 v-50 h70 v30 h60 v-20 h80 V640 H0Z" fill="#1B2350"/>`;
+  // le sol
+  s += `<rect x="0" y="520" width="360" height="120" fill="#24203A"/><rect x="0" y="520" width="360" height="4" fill="#3A3557"/>`;
+  for (let k = 0; k < 8; k++) s += `<rect x="${k * 50 + 10}" y="585" width="26" height="5" rx="2" fill="#3A3557"/>`;
+  B.forEach((b, i) => {
+    const x = 12 + i * 114, w = 108, top = 300, sol = 520, cx = x + w / 2;
+    const ouv = ease((t - .35 - i * .55) / .6);          // le rideau monte
+    const on = cl((t - .55 - i * .55) / .3);              // la lumière s'allume
+    // façade et étage
+    s += `<rect x="${x}" y="${top}" width="${w}" height="${sol - top}" fill="${b.mur}" stroke="${INK}" stroke-width="3"/>`;
+    s += `<rect x="${x - 4}" y="${top - 8}" width="${w + 8}" height="10" fill="#2A2440" stroke="${INK}" stroke-width="2.5"/>`;
+    for (let k = 0; k < 3; k++) s += `<rect x="${x + 12 + k * 31}" y="${top + 14}" width="22" height="26" rx="3" fill="${on > .5 && k !== 1 ? LUM : "#4A4566"}" stroke="${INK}" stroke-width="2"/>`;
+    // enseigne
+    s += `<rect x="${x + 6}" y="${top + 54}" width="${w - 12}" height="26" rx="5" fill="${INK}" stroke="${on > .2 ? b.ens : "#3A3557"}" stroke-width="3"/>`;
+    s += `<text x="${cx}" y="${top + 72}" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="800" font-size="${b.nom.length > 8 ? 12 : 15}" letter-spacing="1" fill="#F4EEE4" opacity="${(.25 + .75 * on).toFixed(2)}">${b.nom}</text>`;
+    // store
+    for (let k = 0; k < 6; k++) s += `<path d="M${x + k * w / 6} ${top + 86} h${w / 6} v12 q-${w / 12} 7 -${w / 6} 0z" fill="${k % 2 ? "#F4EEE4" : b.store}" stroke="${INK}" stroke-width="1.4"/>`;
+    // vitrine éclairée puis rideau
+    const vy = top + 104, vh = sol - vy - 6;
+    s += `<rect x="${x + 8}" y="${vy}" width="${w - 16}" height="${vh}" fill="#2A2440" stroke="${INK}" stroke-width="2.4"/>`;
+    s += `<rect x="${x + 12}" y="${vy + 4}" width="${w - 24}" height="${vh - 8}" fill="${LUM}" opacity="${(.9 * on).toFixed(2)}"/>`;
+    if (on > 0) { // ce qu'on voit dans la vitrine
+      if (i === 0) s += `<g opacity="${on}"><rect x="${x + 22}" y="${vy + 60}" width="64" height="8" fill="#C8553D"/><circle cx="${x + 38}" cy="${vy + 56}" r="7" fill="#fff" stroke="${INK}" stroke-width="1.5"/><circle cx="${x + 70}" cy="${vy + 56}" r="7" fill="#fff" stroke="${INK}" stroke-width="1.5"/></g>`;
+      if (i === 1) s += `<g opacity="${on}" stroke="${INK}" stroke-width="2.4" fill="none"><circle cx="${cx - 9}" cy="${vy + 62}" r="6"/><circle cx="${cx + 9}" cy="${vy + 62}" r="6"/><path d="M${cx - 5} ${vy + 57} L${cx + 12} ${vy + 34} M${cx + 5} ${vy + 57} L${cx - 12} ${vy + 34}"/></g>`;
+      if (i === 2) s += `<g opacity="${on}"><path d="M${cx - 22} ${vy + 34} h16 l-8 14z M${cx + 6} ${vy + 34} h16 l-8 14z" fill="#E86A8A" stroke="${INK}" stroke-width="1.6"/><path d="M${cx - 14} ${vy + 48} v14 M${cx + 14} ${vy + 48} v14" stroke="${INK}" stroke-width="2"/><rect x="${x + 16}" y="${vy + 64}" width="${w - 32}" height="6" fill="#5B4A9E"/></g>`;
+    }
+    const rh = vh * (1 - ouv);
+    if (rh > .5) {
+      s += `<rect x="${x + 8}" y="${vy}" width="${w - 16}" height="${rh.toFixed(1)}" fill="#5E587C" stroke="${INK}" stroke-width="2"/>`;
+      for (let k = 1; k * 9 < rh; k++) s += `<path d="M${x + 8} ${(vy + k * 9).toFixed(1)} h${w - 16}" stroke="${INK}" stroke-width=".8" opacity=".5"/>`;
+    }
+    // le commerçant devant, avec sa liasse de billets
+    const py = sol + 34, saut = on > 0 && on < 1 ? -Math.sin(on * Math.PI) * 10 : 0;
+    s += `<g transform="translate(0 ${saut.toFixed(1)})">`;
+    s += `<ellipse cx="${cx}" cy="${py + 30}" rx="18" ry="4" fill="#000" opacity=".25"/>`;
+    s += `<rect x="${cx - 14}" y="${py}" width="28" height="30" rx="11" fill="${b.perso}" stroke="${INK}" stroke-width="2.4"/>`;
+    s += `<circle cx="${cx}" cy="${py - 12}" r="12" fill="#E9B48F" stroke="${INK}" stroke-width="2.4"/>`;
+    s += `<circle cx="${cx - 4}" cy="${py - 13}" r="1.6" fill="${INK}"/><circle cx="${cx + 4}" cy="${py - 13}" r="1.6" fill="${INK}"/>`;
+    // liasse
+    const lx = cx + 14, ly = py + 4;
+    for (let k = 2; k >= 0; k--) s += `<rect x="${lx + k * 2}" y="${ly - k * 3}" width="22" height="12" rx="2" fill="#7BC97F" stroke="${INK}" stroke-width="1.6"/>`;
+    s += `<rect x="${lx + 8}" y="${ly - 6}" width="5" height="12" fill="#F2B134" stroke="${INK}" stroke-width="1"/>`;
+    s += `</g>`;
+  });
+  document.getElementById("s").innerHTML = s;
+}
+window.draw = draw; draw(0);
+</script></body></html>

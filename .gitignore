@@ -1,3 +1,8 @@
 node_modules/
 .env
 captures/
+outils/video/rush/
+outils/video/sortie/
+outils/video/intro/
+outils/video/sc/
+outils/video/*.mp4

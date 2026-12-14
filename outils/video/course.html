@@ -1,0 +1,141 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#141B3D;position:relative}svg{display:block;width:360px;height:640px}#clip{position:absolute;display:none;object-fit:cover;object-position:top}</style></head>
+<body><img id="clip" alt=""><svg id="s" viewBox="0 0 360 640" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+// Vidéo TikTok « 3 potes, 50 000 € chacun » : la course des 3 boutiques sur 5 ans, d'après une vraie partie.
+// Chaque immeuble grandit ou rétrécit avec la valeur de la boutique. Zone de texte en haut, rien d'important à droite (boutons TikTok).
+const INK = "#1E1B2E", LUM = "#FFD98A", OR = "#F2B134", F = "Inter Display, Inter, Arial, sans-serif";
+const SH = [
+  { nom: "RESTAURANT", court: "le resto", mur: "#E9D2AE", c: "#C8553D", perso: "#7B4FC0" },
+  { nom: "COIFFEUR", court: "le coiffeur", mur: "#CFE3DA", c: "#2A9D8F", perso: "#E07A3F" },
+  { nom: "BAR", court: "le bar", mur: "#D9CCEA", c: "#5B4A9E", perso: "#2F7BC0" },
+];
+// valeur de chaque boutique (départ, puis fin des années 1 à 5) : partie réelle, départ arrondi à 50 000 €
+const V = [[50000, 34546, 20674, 50251, 32700, 17794], [50000, 44509, 47472, 48788, 49828, 41336], [50000, 52121, 56601, 68570, 44680, 45394]];
+const AN = [
+  { t: 5.0, l: ["Le bar embauche", "le meilleur chef du quartier"] },
+  { t: 8.3, l: ["Le resto rafle un contrat…", "et plonge quand même"] },
+  { t: 11.6, l: ["Le resto remonte.", "Le bar s'envole."] },
+  { t: 14.9, l: ["Le bar ouvre une 2e boutique.", "Le coiffeur passe 1er !"] },
+  { t: 18.2, l: ["Contrôle d'hygiène surprise :", "−6 000 € pour tout le monde"] },
+];
+const SUSP = 21.3, REV = 23.0, FIN = 26.4, DUREE = 28.6;
+const cl = (x) => Math.max(0, Math.min(1, x)), ease = (x) => 1 - Math.pow(1 - cl(x), 3);
+const back = (x) => { x = cl(x); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const eur = (v) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " €";
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const ETOILES = Array.from({ length: 46 }, () => [rnd() * 360, rnd() * 330, rnd() < .2 ? 1.4 : .8, rnd()]);
+const CONF = Array.from({ length: 70 }, () => ({ x: 40 + rnd() * 280, vx: (rnd() - .5) * 160, vy: -260 - rnd() * 200, r: rnd() * 6.28, vr: (rnd() - .5) * 14, c: [OR, "#C8553D", "#2A9D8F", "#FFF8EE", "#E86A8A"][Math.floor(rnd() * 5)] }));
+
+// valeur affichée de la boutique i à l'instant t (la 5e année reste cachée jusqu'à la révélation)
+function valeur(i, t) {
+  let v = V[i][0];
+  for (let n = 1; n <= 4; n++) { const a = AN[n - 1].t; v = V[i][n - 1] + (V[i][n] - V[i][n - 1]) * ease((t - a - 0.9) / 1.2); if (t < a + 2.1) break; v = V[i][n]; }
+  if (t >= REV) v = V[i][4] + (V[i][5] - V[i][4]) * ease((t - REV - 0.3) / 1.3);
+  return v;
+}
+const cache = (t) => t >= AN[4].t + 1.0 && t < REV + 0.3;
+function chef(t) { if (cache(t)) return -1; const v = [0, 1, 2].map((i) => valeur(i, t)); if (t < AN[0].t + 1.5) return -1; return v.indexOf(Math.max(...v)); }
+
+function immeuble(i, t) {
+  const s = SH[i], w = 88, x = 12 + i * 98, base = 510, cx = x + w / 2, v = valeur(i, t);
+  const h = 100 + v / 70000 * 190, top = base - h, lead = chef(t) === i;
+  const ouv = ease((t - 0.8 - i * 0.45) / 0.55), on = cl((t - 1.0 - i * 0.45) / 0.3);
+  const gagne = t >= REV + 0.8 && i === 2;
+  let o = "";
+  if (lead || gagne) o += `<ellipse cx="${cx}" cy="${top + 40}" rx="${w * .8}" ry="${h * .55}" fill="${OR}" opacity=".16"/>`;
+  o += `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="${s.mur}" stroke="${INK}" stroke-width="3"/>`;
+  o += `<rect x="${x - 4}" y="${top - 7}" width="${w + 8}" height="9" fill="#2A2440" stroke="${INK}" stroke-width="2.5"/>`;
+  // étages
+  for (let y = top + 10, k = 0; y + 16 < base - 98; y += 26, k++)
+    for (let c = 0; c < 3; c++) { const lit = lead || gagne || (on > .5 && (c + k + i) % 3 !== 1); o += `<rect x="${x + 12 + c * 24}" y="${y}" width="16" height="16" rx="2.5" fill="${lit ? LUM : "#4A4566"}" stroke="${INK}" stroke-width="1.8"/>`; }
+  // enseigne, store, vitrine
+  const ey = base - 96;
+  o += `<rect x="${x + 5}" y="${ey}" width="${w - 10}" height="21" rx="4" fill="${INK}" stroke="${on > .2 ? s.c : "#3A3557"}" stroke-width="2.6"/>`;
+  o += `<text x="${cx}" y="${ey + 15}" text-anchor="middle" font-family="${F}" font-weight="900" font-size="${s.nom.length > 8 ? 10.5 : 13}" letter-spacing=".6" fill="#FFF8EE" opacity="${(.3 + .7 * on).toFixed(2)}">${s.nom}</text>`;
+  for (let k = 0; k < 6; k++) o += `<path d="M${x + k * w / 6} ${ey + 25} h${w / 6} v10 q-${w / 12} 6 -${w / 6} 0z" fill="${k % 2 ? "#F4EEE4" : s.c}" stroke="${INK}" stroke-width="1.3"/>`;
+  const vy = ey + 40, vh = base - vy - 5;
+  o += `<rect x="${x + 7}" y="${vy}" width="${w - 14}" height="${vh}" fill="#2A2440" stroke="${INK}" stroke-width="2.2"/>`;
+  o += `<rect x="${x + 11}" y="${vy + 4}" width="${w - 22}" height="${vh - 8}" fill="${LUM}" opacity="${(.9 * on).toFixed(2)}"/>`;
+  if (on > 0) {
+    if (i === 0) o += `<g opacity="${on}"><rect x="${x + 20}" y="${vy + 34}" width="48" height="6" fill="#C8553D"/><circle cx="${x + 33}" cy="${vy + 30}" r="6" fill="#fff" stroke="${INK}" stroke-width="1.4"/><circle cx="${x + 55}" cy="${vy + 30}" r="6" fill="#fff" stroke="${INK}" stroke-width="1.4"/></g>`;
+    if (i === 1) o += `<g opacity="${on}" stroke="${INK}" stroke-width="2.2" fill="none"><circle cx="${cx - 8}" cy="${vy + 34}" r="5"/><circle cx="${cx + 8}" cy="${vy + 34}" r="5"/><path d="M${cx - 4} ${vy + 30} L${cx + 10} ${vy + 10} M${cx + 4} ${vy + 30} L${cx - 10} ${vy + 10}"/></g>`;
+    if (i === 2) o += `<g opacity="${on}"><path d="M${cx - 20} ${vy + 9} h14 l-7 12z M${cx + 6} ${vy + 9} h14 l-7 12z" fill="#E86A8A" stroke="${INK}" stroke-width="1.5"/><path d="M${cx - 13} ${vy + 21} v12 M${cx + 13} ${vy + 21} v12" stroke="${INK}" stroke-width="1.8"/><rect x="${x + 15}" y="${vy + 36}" width="${w - 30}" height="5" fill="#5B4A9E"/></g>`;
+  }
+  const rh = vh * (1 - ouv);
+  if (rh > .5) { o += `<rect x="${x + 7}" y="${vy}" width="${w - 14}" height="${rh.toFixed(1)}" fill="#5E587C" stroke="${INK}" stroke-width="2"/>`; for (let k = 1; k * 8 < rh; k++) o += `<path d="M${x + 7} ${(vy + k * 8).toFixed(1)} h${w - 14}" stroke="${INK}" stroke-width=".8" opacity=".5"/>`; }
+  // la valeur au-dessus du toit
+  const cv = back((t - 1.1 - i * 0.45) / 0.4);
+  if (t > 1.1 + i * 0.45) {
+    const txt = cache(t) ? "? ? ?" : eur(v);
+    o += `<g transform="translate(${cx} ${top - 15}) scale(${cv.toFixed(3)})"><text text-anchor="middle" font-family="${F}" font-weight="900" font-size="16" fill="${lead || gagne ? OR : "#FFF8EE"}" stroke="#0B0916" stroke-width="5" paint-order="stroke">${txt}</text></g>`;
+  }
+  // couronne du premier
+  if (lead || gagne) { const k = gagne ? back((t - REV - 0.8) / 0.4) : 1; o += `<g transform="translate(${cx} ${top - 44}) scale(${(1.1 * k).toFixed(3)})"><path d="M-14 8 l-3 -16 l9 7 l8 -12 l8 12 l9 -7 l-3 16z" fill="${OR}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><circle cx="0" cy="-13" r="2.6" fill="#fff" stroke="${INK}" stroke-width="1.4"/></g>`; }
+  // variation de l'année, en pastille sur le haut de l'immeuble
+  for (let n = 1; n <= 4; n++) { const a = AN[n - 1].t + 2.1, p = t - a; if (p < 0 || p > 1.1) continue; const d = V[i][n] - V[i][n - 1], k = back(p / .25) * (1 - cl((p - .9) / .2));
+    o += `<g transform="translate(${cx} ${top + 16}) scale(${k.toFixed(3)})"><rect x="-34" y="-11" width="68" height="20" rx="10" fill="${d >= 0 ? "#2F9E6A" : "#C8392B"}" stroke="${INK}" stroke-width="2"/><text y="4.5" text-anchor="middle" font-family="${F}" font-weight="900" font-size="12" fill="#fff">${(d >= 0 ? "+" : "−") + eur(Math.abs(d)).replace(" €", "")}</text></g>`; }
+  // −6 000 € de l'année 5 qui s'envole
+  { const p = t - AN[4].t - 0.6; if (p > 0 && p < 1.6) o += `<text x="${cx}" y="${(top + 44 - p * 30).toFixed(1)}" text-anchor="middle" font-family="${F}" font-weight="900" font-size="15" fill="#FF6B5B" stroke="#0B0916" stroke-width="4" paint-order="stroke" opacity="${(1 - cl((p - 1.1) / .5)).toFixed(2)}">−6 000 €</text>`; }
+  // rang final
+  if (t >= REV + 0.8) { const rang = [3, 2, 1][i], k = back((t - REV - 0.8 - (3 - rang) * 0.15) / 0.35);
+    o += `<g transform="translate(${x + 15} ${top + 17}) scale(${k.toFixed(3)})"><circle r="13" fill="${rang === 1 ? OR : "#FFF8EE"}" stroke="${INK}" stroke-width="2.4"/><text y="5" text-anchor="middle" font-family="${F}" font-weight="900" font-size="14" fill="${INK}">${rang}</text></g>`; }
+  // le commerçant devant, avec ses billets
+  const py = base + 34, saut = gagne ? -Math.abs(Math.sin((t - REV) * 7)) * 12 : (on > 0 && on < 1 ? -Math.sin(on * Math.PI) * 10 : 0);
+  o += `<g transform="translate(0 ${saut.toFixed(1)})"><ellipse cx="${cx}" cy="${py + 30}" rx="17" ry="4" fill="#000" opacity=".25"/><rect x="${cx - 13}" y="${py}" width="26" height="28" rx="10" fill="${s.perso}" stroke="${INK}" stroke-width="2.3"/><circle cx="${cx}" cy="${py - 11}" r="11" fill="#E9B48F" stroke="${INK}" stroke-width="2.3"/><circle cx="${cx - 4}" cy="${py - 12}" r="1.5" fill="${INK}"/><circle cx="${cx + 4}" cy="${py - 12}" r="1.5" fill="${INK}"/>`;
+  for (let k = 2; k >= 0; k--) o += `<rect x="${cx + 13 + k * 2}" y="${py + 4 - k * 3}" width="20" height="11" rx="2" fill="#7BC97F" stroke="${INK}" stroke-width="1.5"/>`;
+  o += `</g>`;
+  return o;
+}
+function titre(lignes, t0, t, opts = {}) {
+  const p = t - t0; if (p < 0) return "";
+  const k = back(p / .3), op = cl(p / .15);
+  const taille = opts.taille || 27, y0 = opts.y || 112;
+  return lignes.map((l, j) => { const kk = j ? back((p - .12) / .3) : k; return `<text class="fit" x="180" y="${y0 + j * (taille + 6)}" text-anchor="middle" font-family="${F}" font-weight="900" font-size="${taille}" fill="${(opts.couleurs || [])[j] || "#FFF8EE"}" stroke="#0B0916" stroke-width="6" paint-order="stroke" stroke-linejoin="round" opacity="${op}" transform="translate(180 ${y0 + j * (taille + 6)}) scale(${kk.toFixed(3)}) translate(-180 ${-(y0 + j * (taille + 6))})">${l}</text>`; }).join("");
+}
+function draw(t, sansTexte) {
+  let s = `<rect width="360" height="640" fill="#141B3D"/>`;
+  ETOILES.forEach(([x, y, r, ph]) => { s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#fff" opacity="${(.3 + .35 * Math.sin(t * 3 + ph * 6)).toFixed(2)}"/>`; });
+  s += `<circle cx="318" cy="40" r="15" fill="#F4EEE4"/><circle cx="311" cy="35" r="14" fill="#141B3D"/>`;
+  s += `<path d="M0 400 h30 v-30 h44 v18 h50 v-40 h60 v26 h56 v-18 h60 v22 h60 V640 H0Z" fill="#1B2350"/>`;
+  s += `<rect x="0" y="510" width="360" height="130" fill="#24203A"/><rect x="0" y="510" width="360" height="4" fill="#3A3557"/>`;
+  for (let k = 0; k < 8; k++) s += `<rect x="${k * 50 + 8}" y="${600}" width="26" height="5" rx="2" fill="#3A3557"/>`;
+  for (let i = 0; i < 3; i++) s += immeuble(i, t);
+  // le suspense : la rue s'assombrit, un projecteur balaie les boutiques
+  if (t >= SUSP && t < REV + 0.6) { const o = cl((t - SUSP) / .3) * (1 - cl((t - REV - 0.1) / .4)); s += `<rect width="360" height="640" fill="#05040C" opacity="${(.55 * o).toFixed(2)}"/>`;
+    const sx = 56 + 98 * (1 - Math.cos((t - SUSP) * 4.2)) ; s += `<path d="M${180} -10 L${sx - 46} 540 L${sx + 46} 540 Z" fill="#FFF8EE" opacity="${(.14 * o).toFixed(2)}"/><ellipse cx="${sx}" cy="540" rx="50" ry="10" fill="#FFF8EE" opacity="${(.18 * o).toFixed(2)}"/>`; }
+  // confettis
+  if (t >= REV + 0.8) { const p = t - REV - 0.8; CONF.forEach((c) => { const x = c.x + c.vx * p, y = 200 + c.vy * p + 300 * p * p; if (y > 660) return; s += `<rect x="-4" y="-2.5" width="8" height="5" fill="${c.c}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${((c.r + c.vr * p) * 57.3).toFixed(0)})"/>`; }); }
+  // les textes
+  if (sansTexte) {}
+  else if (t < 3.0) s += titre(["3 potes. 50 000 € chacun."], 0.2, t, { y: 106 }) + titre(["Un resto, un coiffeur, un bar."], 1.0, t, { y: 142, taille: 21, couleurs: [OR] });
+  else if (t < AN[0].t) s += titre(["Qui sera le plus riche", "dans 5 ans ?"], 3.0, t, { y: 100, taille: 29 }) + (t > 3.5 ? titre(["Fais ton pronostic en commentaire"], 3.5, t, { y: 175, taille: 15, couleurs: [OR] }) : "");
+  else if (t < SUSP) { const n = AN.filter((a) => a.t <= t).length - 1, a = AN[n];
+    s += titre(["ANNÉE " + (n + 1) + " / 5"], a.t, t, { y: 74, taille: 17, couleurs: [OR] }) + titre(a.l, a.t + .25, t, { y: 112, taille: 25, couleurs: n === 3 ? ["#FFF8EE", OR] : n === 4 ? ["#FFF8EE", "#FF6B5B"] : [] }); }
+  else if (t < REV + 0.6) s += titre(["Et le plus riche", "après 5 ans est…"], SUSP, t, { y: 104, taille: 29 });
+  else if (t < FIN) s += titre(["LE BAR !"], REV + 0.6, t, { y: 112, taille: 50, couleurs: [OR] }) + titre(["4 058 € devant le coiffeur."], REV + 1.4, t, { y: 152, taille: 18 }) + titre(["Le resto termine à 17 794 €."], REV + 1.9, t, { y: 178, taille: 15, couleurs: ["#FF9C8F"] });
+  // la fin : le nom du jeu
+  if (t >= FIN && !sansTexte) { const p = t - FIN, o = cl(p / .3); s += `<rect width="360" height="640" fill="#0B0916" opacity="${(.82 * o).toFixed(2)}"/>`;
+    const k = back((p - .15) / .4);
+    s += `<g opacity="${o}" transform="translate(180 260) scale(${k.toFixed(3)})"><rect x="-150" y="-44" width="300" height="74" rx="16" fill="${INK}" stroke="${OR}" stroke-width="4"/><text y="8" text-anchor="middle" font-family="${F}" font-weight="900" font-size="40"><tspan fill="#FFF8EE">Monte ta </tspan><tspan fill="${OR}">boîte</tspan></text></g>`;
+    s += titre(["Et toi, t'aurais ouvert quoi ?"], FIN + .6, t, { y: 350, taille: 21 }) + titre(["Joue contre tes potes"], FIN + 1.0, t, { y: 384, taille: 17, couleurs: [OR] }); }
+  const svg = document.getElementById("s"); svg.innerHTML = s;
+  // les textes trop longs rétrécissent pour tenir dans 330 px
+  svg.querySelectorAll("text.fit").forEach((e) => { const w = e.getComputedTextLength(); if (w > 330) e.setAttribute("font-size", (parseFloat(e.getAttribute("font-size")) * 330 / w).toFixed(2)); });
+}
+// un passage du vrai jeu, dans un téléphone posé sur la rue (assombrie, figée à l'instant « fond »)
+async function drawClip(fond, src, legende, p) {
+  draw(fond, true);
+  const svg = document.getElementById("s"), k = .8 + .2 * back(p / .22), W = 248, H = W * 16 / 9, X = 180 - W / 2, Y = 150;
+  let o = `<rect width="360" height="640" fill="#05040C" opacity=".62"/>`;
+  o += `<g transform="translate(180 ${Y + H / 2}) scale(${k.toFixed(3)}) translate(-180 ${-(Y + H / 2)})"><rect x="${X - 7}" y="${Y - 7}" width="${W + 14}" height="${H + 14}" rx="26" fill="#0B0916" stroke="${OR}" stroke-width="2.5"/></g>`;
+  o += titre(legende, 0, p, { y: legende.length > 1 ? 96 : 118, taille: 24 });
+  svg.insertAdjacentHTML("beforeend", o);
+  svg.querySelectorAll("text.fit").forEach((e) => { const w = e.getComputedTextLength(); if (w > 330) e.setAttribute("font-size", (parseFloat(e.getAttribute("font-size")) * 330 / w).toFixed(2)); });
+  const img = document.getElementById("clip"), w = W * k, h = H * k;
+  Object.assign(img.style, { display: "block", left: (180 - w / 2) + "px", top: (Y + H / 2 - h / 2) + "px", width: w + "px", height: h + "px", borderRadius: (20 * k) + "px" });
+  if (img.getAttribute("src") !== src) { img.src = src; await img.decode(); }
+}
+window.drawAnim = (t) => { document.getElementById("clip").style.display = "none"; draw(t); };
+window.drawClip = drawClip; window.draw = draw; window.DUREE = DUREE; draw(0);
+</script></body></html>
