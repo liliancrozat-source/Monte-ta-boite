@@ -10,7 +10,6 @@ const MESURE_COURTE = { valeur: "Classé sur la valeur finale", tresorerie: "Cla
   nette: "Classé sur la valeur moins la dette", rang: "Classé sur ta place, puis ta valeur", ecart3: "Classé sur ton avance sur le 3e" };
 const JOURS = ["D", "L", "M", "M", "J", "V", "S"];
 const lettreJour = (j) => JOURS[new Date(j + "T12:00:00Z").getUTCDay()];
-const dureeTexte = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") : m + " min"; };
 
 async function jouerDefi() {
   try { const r = await api("/defi/jouer", {}); location.hash = "#/partie/" + r.code; }
@@ -28,17 +27,14 @@ export function CarteDefi() {
   if (!d) return null;
   const fini = d.etat === "fini", enCours = d.etat === "en_cours";
   const ouvrir = () => fini ? (location.hash = "#/defi") : enCours ? (location.hash = "#/partie/" + d.code) : jouerDefi();
+  const infos = (d.depart > 1 ? "Année " + d.depart + " sur " + d.total + " · " : "") + (d.secteur ? d.secteur.nom : "");
+  const qui = d.nb ? d.nb + " joueur" + (d.nb > 1 ? "s" : "") + (d.amis ? " dont " + d.amis + " ami" + (d.amis > 1 ? "s" : "") : "") : "Sois le premier";
   return html`<h2 class="j2-t">Défi du jour</h2>
     <button type="button" class=${"df-carte" + (fini ? " fini" : "")} onClick=${ouvrir}>
-      <span class="df-tete"><small>${d.nb ? d.nb + " joueur" + (d.nb > 1 ? "s" : "") + (d.amis ? " dont " + d.amis + " ami" + (d.amis > 1 ? "s" : "") : "") : "Sois le premier"}</small>
-        ${d.serie.jours > 0 && html`<span class="df-serie">Série : ${d.serie.jours} jour${d.serie.jours > 1 ? "s" : ""}</span>`}</span>
+      <span class="df-tete"><small>${qui}</small>${d.serie.jours > 0 && html`<span class="df-serie">Série : ${d.serie.jours} jour${d.serie.jours > 1 ? "s" : ""}</span>`}</span>
       <b class="df-titre">${d.titre}</b>
-      <span class="df-accroche">${d.accroche}</span>
-      <span class="df-infos">${d.depart > 1 ? "Année " + d.depart + " sur " + d.total + " · " : ""}3 ans à jouer${d.secteur ? " · " + d.secteur.nom : ""}</span>
-      ${fini ? html`<span class="df-res">${d.rang ? html`<b>${rang(d.rang)}</b> sur ${d.nb}` : "Défi joué"}<em>Voir le classement ›</em></span>`
-        : html`<span class="df-go">${enCours ? "Reprendre le défi" : "Jouer le défi"}</span>`}
-      <${Semaine} serie=${d.serie} />
-      <span class="df-pied">${fini ? "Nouveau défi dans " + dureeTexte(d.prochainDans) : MESURE_COURTE[d.mesure] + ". Seule ta première partie compte."}</span>
+      <span class="df-bas"><span class="df-infos">${infos}<br />3 ans à jouer</span>
+        ${fini ? html`<span class="df-res">${d.rang ? html`<b>${rang(d.rang)}</b> sur ${d.nb}` : "Joué"}</span>` : html`<span class="df-go">${enCours ? "Reprendre" : "Jouer"}</span>`}</span>
     </button>`;
 }
 
@@ -121,6 +117,7 @@ export function ClassementDefi({ jour, res, revoir }) {
       <small>Défi du jour${c ? " · " + c.titre : ""}</small>
       <div class="df-rang">${c && c.rang ? html`${rang(c.rang)} <span>sur ${c.nb}</span>` : c ? html`<span>${c.nb} joueur${c.nb > 1 ? "s" : ""}</span>` : "…"}</div>
       ${res && html`<div class="df-lig"><span>Ton score</span><b>${res.texte}</b></div>`}
+      ${c && c.serie && html`<div class="df-lig df-lig-serie"><span>Ta série</span><b>${c.serie.jours} jour${c.serie.jours > 1 ? "s" : ""}</b></div><${Semaine} serie=${c.serie} />`}
     </header>
     <main class="contenu">
       <div class="df-choix" role="tablist"><button type="button" role="tab" aria-selected=${vue === "tous"} onClick=${() => setVue("tous")}>Tous les joueurs</button>

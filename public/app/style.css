@@ -2315,24 +2315,25 @@ html[data-theme="sombre"] .conditions-fin .cond:not(.ok):not(.avant) .coche { co
 @media (prefers-reduced-motion: reduce) { .pp-inter, .pp-inter::after, .pp-pliable { transition: none; } }
 
 /* ---------- Défi du jour (15/12) : carte de l'accueil, situation de départ, bandeau, classement du jour ---------- */
-.df-carte { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; font: inherit; color: var(--sur-nuit); background: var(--nuit); border: 2px solid var(--or); border-radius: 16px; padding: 14px; cursor: pointer; }
+.df-carte { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; font: inherit; color: var(--sur-nuit); background: var(--nuit); border: 2px solid var(--or); border-radius: 16px; padding: 12px 14px; cursor: pointer; }
 .df-carte.fini { border-color: var(--trait); background: var(--carte); color: var(--encre); }
 .df-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .df-tete small { font-size: 12px; font-weight: 700; color: var(--or); }
 .df-serie { font-size: 12px; font-weight: 700; color: var(--or); white-space: nowrap; }
-.df-titre { font-family: var(--titre); font-weight: 800; font-size: 21px; line-height: 1.15; letter-spacing: -.01em; }
-.df-accroche { font-size: 14px; line-height: 1.4; color: var(--sur-nuit-2); }
-.df-carte.fini .df-accroche, .df-carte.fini .df-infos, .df-carte.fini .df-pied { color: var(--encre-2); }
+.df-titre { font-family: var(--titre); font-weight: 800; font-size: 19px; line-height: 1.15; letter-spacing: -.01em; }
+.df-carte.fini .df-infos { color: var(--encre-2); }
 .df-infos { font-size: 13px; color: var(--sur-nuit-2); }
-.df-go { margin-top: 4px; text-align: center; font-weight: 800; font-size: 16px; padding: 12px; border-radius: 12px; background: var(--or); color: #1E1B2E; }
-.df-res { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; font-size: 15px; }
-.df-res b { font-family: var(--titre); font-weight: 800; font-size: 30px; color: var(--or); }
-.df-res em { margin-left: auto; font-style: normal; font-weight: 700; font-size: 13px; }
+.df-bas { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.df-bas .df-infos { flex: 1; min-width: 0; line-height: 1.35; }
+.df-go { flex: none; font-weight: 800; font-size: 15px; padding: 10px 18px; border-radius: 12px; background: var(--or); color: #1E1B2E; }
+.df-res { flex: none; display: flex; align-items: baseline; gap: 6px; font-size: 15px; }
+.df-res b { font-family: var(--titre); font-weight: 800; font-size: 26px; color: var(--or); }
+.df-fin-h .df-lig-serie { margin-top: 6px; }
+.df-fin-h .df-semaine { margin-top: 8px; color: var(--sur-nuit-2); }
 .df-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 4px; text-align: center; font-size: 11px; color: var(--encre-2); }
 .df-semaine i { display: block; height: 18px; border-radius: 5px; margin-bottom: 3px; background: var(--trait); }
 .df-semaine i.fait { background: var(--vert); }
 .df-semaine i.auj { background: transparent; border: 2px solid var(--or); }
-.df-pied { font-size: 12px; color: var(--sur-nuit-2); }
 
 .df-bandeau { position: sticky; top: 0; z-index: 25; display: flex; align-items: baseline; gap: 8px; padding: calc(7px + var(--haut)) 14px 7px; background: #2A2412; border-bottom: 1px solid #5A4A1C; color: var(--or); font-size: 13px; }
 .df-bandeau span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sur-nuit); }

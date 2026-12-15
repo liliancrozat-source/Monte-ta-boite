@@ -117,7 +117,7 @@ function routes() {
     const k = tous.findIndex((x) => String(x.joueur_id) === moi);
     const garder = new Set([0, 1, 2]); if (k >= 0) [k - 1, k, k + 1].forEach((i) => i >= 0 && i < tous.length && garder.add(i));
     const ids = new Set((await q(AMIS, [moi])).rows.map((x) => String(Object.values(x)[0]))); ids.add(moi);
-    res.json({ jour, titre: d.meta.titre, nb: tous.length, rang: k >= 0 ? k + 1 : null,
+    res.json({ jour, titre: d.meta.titre, nb: tous.length, rang: k >= 0 ? k + 1 : null, serie: await serie(moi),
       tous: [...garder].filter((i) => i < tous.length).sort((a, b) => a - b).map((i) => ligne(tous[i])), amis: tous.filter((x) => ids.has(String(x.joueur_id))).map(ligne) });
   }));
   return r;
