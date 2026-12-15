@@ -3,12 +3,13 @@
 // actuel sont ici ; les autres attendent leur règle spéciale.
 // total : durée de la partie (le joueur joue toujours les 3 dernières années) ; place : la boutique reprise
 // (premier, deuxieme, dernier) ; moi / eux : réglages appliqués à la reprise ("+n", "-n", "xn" ou une valeur) ;
+// choixLocal : le joueur choisit lui-même son local (rare : 3 scénarios sur 30, le défi doit aller vite) ;
 // bots : style des concurrents ; mesure : valeur (défaut), tresorerie, clients, nette, rang, ecart3.
 module.exports = [
   { id: "caisse-qui-dort", famille: "argent", titre: "La caisse qui dort", total: 5, secteurs: ["boulangerie"],
     accroche: "Ta boulangerie est petite mais rentable, et ta caisse déborde. Un local est libre dans la rue.",
     moi: { caisse: "+90000", surface: "x0.7" }, bots: ["bon", "normal", "prudent"] },
-  { id: "heritage", famille: "argent", titre: "L'héritage", total: 3, apport: 180000, apportBots: 60000,
+  { id: "heritage", famille: "argent", titre: "L'héritage", total: 3, choixLocal: true, apport: 180000, apportBots: 60000,
     accroche: "Tu démarres avec trois fois plus d'argent que les autres, face à trois experts.", bots: ["expert", "expert", "expert"] },
   { id: "pret-qui-etrangle", famille: "dette", titre: "Le prêt qui étrangle", total: 5, secteurs: ["restaurant"], sansEmprunt: true,
     accroche: "Ton restaurant croule sous un gros emprunt, ta caisse est vide et la banque ne prête plus.",
@@ -24,7 +25,7 @@ module.exports = [
   { id: "zinc-en-face", famille: "concurrence", titre: "Le Zinc ouvre en face", total: 5, secteurs: ["bar", "bar"],
     accroche: "Ton bar a une belle réputation. Un concurrent agressif s'installe à côté, avec des prix bas.",
     moi: { rep: 4.2 }, bots: ["agressif", "normal", "bon"] },
-  { id: "trois-contre-un", famille: "concurrence", titre: "Trois contre un", total: 3, secteurs: ["restaurant", "restaurant", "restaurant", "restaurant"],
+  { id: "trois-contre-un", famille: "concurrence", titre: "Trois contre un", total: 3, choixLocal: true, secteurs: ["restaurant", "restaurant", "restaurant", "restaurant"],
     accroche: "Quatre restaurants dans la même rue, et trois d'entre eux veulent ta peau.", bots: ["agressif", "agressif", "agressif"] },
   { id: "le-geant", famille: "concurrence", titre: "Le géant", total: 8, place: "deuxieme", mesure: "ecart3",
     accroche: "Le 1er est hors d'atteinte. Ton but : finir le plus loin possible devant le 3e.", bots: ["gros", "bon", "bon"] },
@@ -50,6 +51,6 @@ module.exports = [
     accroche: "Une vague de froid est annoncée pour l'an prochain. Prépare le creux." },
   { id: "la-panne", famille: "durs", titre: "La panne", total: 5, imprevu: { type: "panne", an: 1 },
     accroche: "Ton matériel lâche dès la première année. Grosse dépense imprévue." },
-  { id: "le-pur", famille: "contrainte", titre: "Sans banque, sans affaires", total: 3, sansEmprunt: true, sansAffaires: true, sansCoups: true,
+  { id: "le-pur", famille: "contrainte", titre: "Sans banque, sans affaires", total: 3, choixLocal: true, sansEmprunt: true, sansAffaires: true, sansCoups: true,
     accroche: "Pas de prêt, pas d'affaires, pas de coups : seulement ton prix, ton équipe et tes améliorations." },
 ];

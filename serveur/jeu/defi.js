@@ -29,6 +29,9 @@ function fabriquer(sc, graine) {
   for (const l of e.q.locaux) l.foule = M4.foule(e, l.zone, 1);
   e.joueurs.forEach((j, i) => { j.secteur = secteurs[i]; j.strat = i === 0 ? sc.passe || "bon" : (sc.bots || [])[i - 1] || "bon";
     if (sc.apport) j.caisse = j.apport = i === 0 ? sc.apport : sc.apportBots || sc.apport; });
+  // choix du local par le joueur : on garde l'état juste avant l'ouverture, pour le jeu en ligne
+  // (pour le contrôle du défi, l'ouverture est jouée par un bot)
+  const avantOuverture = sc.choixLocal ? clone(etat) : null;
   // ouverture et années passées, jouées par les bots
   D4.resoudreOuverture(etat, {}); D4.resoudreOffres(etat); etat.deroule.perdants = []; D4.finirOuverture(etat, {});
   for (let an = 1; an < depart; an++) { D4.debuterAnnee(etat); D4.resoudre(etat, {}); }
@@ -41,7 +44,7 @@ function fabriquer(sc, graine) {
   for (const k of ["sansEmprunt", "sansAffaires", "sansCoups", "sansHandicaps"]) if (sc[k]) e[k] = true;
   delete moi.strat;
   etat.joueurs[moi.ref].bot = false; etat.joueurs[moi.ref].nom = moi.nom = NOMS[0];
-  return { id: sc.id, titre: sc.titre, accroche: sc.accroche, mesure: sc.mesure || "valeur", graine, total, depart, place, etat: clone(etat) };
+  return { id: sc.id, titre: sc.titre, accroche: sc.accroche, mesure: sc.mesure || "valeur", graine, total, depart, place, choixLocal: !!sc.choixLocal, etat: clone(etat), avantOuverture };
 }
 
 // réglages du scénario sur une boutique : valeurs absolues, ou relatives avec "+"/"-" ou "x"
