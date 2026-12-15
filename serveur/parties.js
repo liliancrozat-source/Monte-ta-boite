@@ -116,6 +116,39 @@ async function creerEtLancer(joueurId, reglages, nbBots) {
   return code;
 }
 
+// Défi du jour : la partie préparée (déjà lancée, parfois en cours de route) reprise par le joueur, sans salle d'attente.
+// L'essai du jour est réservé dans la même transaction : un double clic ne lance pas deux parties.
+async function creerDefi(joueurId, pseudo, jour) {
+  const d = (await q("select etat, meta from defis where jour = $1", [jour])).rows[0];
+  if (!d) throw new ErreurJeu(404, "Pas de défi aujourd'hui.");
+  const etat = d.etat, place = etat.defi.place;
+  etat.defi.jour = jour;
+  etat.joueurs[place].nom = pseudo;
+  const j4 = etat.b4.joueurs[etat.b4.ordre.indexOf(place)]; if (j4) j4.nom = pseudo;
+  const DUREE = { 3: "rapide", 5: "normale", 8: "longue" };
+  const reglages = { duree: DUREE[etat.duree] || "rapide", exercices: etat.duree, maxJoueurs: Object.keys(etat.joueurs).length, coups: !etat.b4.sansCoups, region: "paris", difficulte: "normal", defi: jour };
+  let code = null;
+  for (let essai = 0; essai < 20 && !code; essai++) {
+    const c = nouveauCode();
+    try {
+      await transaction(async (sql) => {
+        const p = (await sql("insert into parties (code, hote_id, reglages) values ($1, $2, $3) returning *", [c, joueurId, reglages])).rows[0];
+        const pris = await sql("insert into defi_resultats (jour, joueur_id, partie_id) values ($1, $2, $3) on conflict do nothing returning jour", [jour, joueurId, p.id]);
+        if (!pris.rows.length) throw new ErreurJeu(409, "Tu as déjà joué le défi d'aujourd'hui.");
+        for (const id of Object.keys(etat.joueurs)) {
+          if (id === place) await sql("insert into participants (partie_id, place, joueur_id, dernier_an) values ($1, $2, $3, $4)", [p.id, +id, joueurId, etat.annee + 1]);
+          else await sql("insert into participants (partie_id, place, bot_nom) values ($1, $2, $3)", [p.id, +id, etat.joueurs[id].nom]);
+        }
+        await sql("update parties set jeu = $2, etat = 'en_cours', lance_le = now(), maj_le = now() where id = $1", [p.id, etat]);
+      });
+      code = c;
+    } catch (e) { if (e.code !== "23505") throw e; }
+  }
+  if (!code) throw new ErreurJeu(503, "Réessaie dans un instant.");
+  await direct.apresLancement(code);
+  return code;
+}
+
 function routes() {
   const r = express.Router();
   r.use(exigerConnexion);
@@ -305,4 +338,4 @@ function routes() {
   return r;
 }
 
-module.exports = { routes, vue, brancherPrevenir, brancherPrevenirJoueur, nettoyerCode, creerEtLancer, ErreurJeu, LACHEE };
+module.exports = { routes, vue, brancherPrevenir, brancherPrevenirJoueur, nettoyerCode, creerEtLancer, creerDefi, ErreurJeu, LACHEE };

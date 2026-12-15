@@ -9,7 +9,7 @@ for (const sc of X.SCENARIOS.filter((s) => !id || s.id === id)) {
     const t = Date.now(); let d, ev;
     try { d = X.fabriquer(sc, "test:" + sc.id + ":" + g); ev = X.evaluer(d); } catch (err) { lignes.push("  ERREUR " + err.stack.split("\n").slice(0, 3).join(" | ")); continue; }
     if (ev.ok) ok++;
-    const j = d.etat.b4.joueurs[d.place];
+    const j = d.etat.b4.joueurs[d.etat.b4.ordre.indexOf(d.place)];
     lignes.push(`  ${ev.ok ? "ok " : "NON"} passif ${k(ev.passif)} normal ${k(ev.normal)} bon ${k(ev.bon)} expert ${k(ev.expert)}  écart ${Math.round(ev.ecart * 100)} %  (${j.secteur}, an ${d.depart}, caisse ${k(j.caisse)}, ${Date.now() - t} ms)`);
   }
   console.log(`${sc.id} [${sc.mesure || "valeur"}] ${ok}/${N}`); lignes.forEach((l) => console.log(l));

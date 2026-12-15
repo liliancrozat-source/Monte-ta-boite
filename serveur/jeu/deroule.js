@@ -670,7 +670,24 @@ function vue4(etat, id, v) {
   if (d.phase === "annee") { v.annee4 = D4.vueAnnee(etat, id); v.mesDecisions = d.decisions[id] || null; }
   if (d.phase === "bilan" || d.phase === "fin") { v.bilan4 = D4.vueBilan(etat, id); v.bilan = vueBilan(etat, id); }
   if (d.phase === "fin") { v.fin = vueFin(etat, id); if (etat.elo) v.fin.elo = etat.elo[id] || null; if (etat.campagneRes) v.fin.campagne = etat.campagneRes; if (etat.succesNouveaux && etat.succesNouveaux[id]) v.fin.succes = etat.succesNouveaux[id]; }
+  if (etat.defi) { v.defi = vueDefi(etat, id); if (v.fin) v.fin.defi = etat.defiRes || null; }
   return v;
+}
+// Défi du jour : de quoi dessiner la situation de départ (le passé joué par les bots, où tu en es) et le bandeau
+function vueDefi(etat, id) {
+  const M4 = require("./beta4/moteur"), e = etat.b4, x = etat.defi, j = e.joueurs[e.ordre.indexOf(id)], d = etat.deroule;
+  const nom = (ref) => etat.joueurs[ref].nom, sect = (ref) => { const s = D.SECTEURS[etat.joueurs[ref].secteur]; return s ? s.nom : null; };
+  return {
+    jour: x.jour, titre: x.titre, accroche: x.accroche, mesure: x.mesure, total: x.total, depart: x.depart, choixLocal: !!x.choixLocal,
+    // année jouée dans le défi : 1 à 3
+    an: Math.min(3, Math.max(1, etat.annee - x.depart + (d.phase === "annee" ? 2 : 1))),
+    regles: { emprunt: !e.sansEmprunt, affaires: !e.sansAffaires, coups: !e.sansCoups },
+    passe: (x.passe || []).map((h) => ({ annee: h.annee, scores: h.scores })),
+    boutiques: e.joueurs.map((b) => ({ id: b.ref, nom: nom(b.ref), commerce: sect(b.ref), moi: b.ref === id, valeur: b.local ? Math.round(M4.valeur(b)) : null }))
+      .sort((a, b) => (b.valeur ?? 0) - (a.valeur ?? 0)),
+    moi: j && j.local ? { caisse: Math.round(j.caisse), dette: Math.round(M4.dette(j)), staff: j.staff, rep: Math.round(j.rep * 10) / 10, surface: Math.round(M4.surfTot(j)),
+      niv: { ...j.niv }, b2: !!j.b2, valeur: Math.round(M4.valeur(j)) } : { caisse: Math.round(j.caisse) },
+  };
 }
 function vueBilan(etat, id) {
   const h = etat.historique.at(-1), prec = etat.historique.at(-2);
@@ -715,4 +732,4 @@ function decaler(etat, ms) {
   if (d.fin) d.fin += ms;
   if (d.enchere) { if (d.enchere.fin) d.enchere.fin += ms; for (const k of Object.keys(d.enchere.bots || {})) d.enchere.bots[k] += ms; }
 }
-module.exports = { resume, demarrer, agir, avancer, vue, decaler, ErreurAction, DUREES };
+module.exports = { resume, demarrer, agir, avancer, etape, vue, decaler, ErreurAction, DUREES };

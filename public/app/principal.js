@@ -9,6 +9,7 @@ import { Accueil } from "./ecrans/accueil.js";
 import { Profil } from "./ecrans/profil.js";
 import { Parties, Regles } from "./ecrans/autres.js";
 import { Campagne } from "./ecrans/campagne.js";
+import { PageDefi } from "./ecrans/defi.js";
 import { Classement, AjoutParLien } from "./ecrans/social.js";
 import { Creer } from "./ecrans/creer.js";
 import { Rejoindre } from "./ecrans/rejoindre.js";
@@ -168,6 +169,7 @@ function Appli() {
     : r === "regles" ? html`<${Regles} ...${p} />`
     : r === "campagne" ? html`<${Campagne} ...${p} arg=${route.arg} key=${route.arg || ""} />`
     : r === "classement" ? html`<${Classement} ...${p} />`
+    : r === "defi" ? html`<${PageDefi} ...${p} />`
     : r === "creer" ? html`<${Creer} ...${p} arg=${route.arg} key=${route.arg} />`
     : r === "ami" ? html`<${AjoutParLien} ...${p} arg=${route.arg} />`
     : r === "rejoindre" ? html`<${Rejoindre} ...${p} />`

@@ -138,3 +138,24 @@ alter table participants add column if not exists resume jsonb;
 
 -- Première partie (13/12) : aide pour un débutant, réglée par joueur dans la salle d'attente
 alter table participants add column if not exists premiere boolean not null default false;
+
+-- Défi du jour (15/12) : une partie imposée par jour, la même pour tous ; fabriquée une fois et gardée
+create table if not exists defis (
+  jour        date primary key,
+  scenario    text not null,
+  meta        jsonb not null,
+  etat        jsonb not null,
+  cree_le     timestamptz not null default now()
+);
+-- un seul essai par joueur et par jour : la ligne naît au lancement (score vide), le score arrive à la fin
+create table if not exists defi_resultats (
+  jour        date not null references defis(jour) on delete cascade,
+  joueur_id   bigint not null references joueurs(id) on delete cascade,
+  partie_id   bigint references parties(id) on delete set null,
+  score       bigint,
+  detail      jsonb,
+  commence_le timestamptz not null default now(),
+  fini_le     timestamptz,
+  primary key (jour, joueur_id)
+);
+create index if not exists defi_resultats_joueur on defi_resultats (joueur_id, jour);

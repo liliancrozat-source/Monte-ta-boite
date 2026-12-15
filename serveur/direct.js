@@ -68,6 +68,7 @@ async function sauver(P) {
   const fini = P.etat.deroule.phase === "fin";
   if (fini && P.etat.classe && !P.etat.elo) await calculerElo(P).catch((e) => console.error("elo", e.message));
   if (fini && P.etat.campagne && !P.etat.campagneRes) await etoilesCampagne(P).catch((e) => console.error("campagne", e.message));
+  if (fini && P.etat.defi && !P.etat.defiRes) await require("./defi").enregistrer(P).catch((e) => console.error("défi", e.message));
   if (fini && !P.etat.resumeFait) await resumer(P).catch((e) => console.error("résumé", e.message));
   await q(`update parties set jeu = $2, maj_le = now()${fini ? ", etat = 'terminee'" : ""} where id = $1`, [P.id, P.etat]);
   // succès débloqués par cette partie (une fois la partie enregistrée comme terminée), montrés sur l'écran de fin

@@ -6,6 +6,7 @@ import { Glyphe, murDe } from "./vitrine.js";
 import { surEvenement } from "../temps-reel.js";
 import { jouer } from "../son.js";
 import { RueVivante, ouvertureDuJour, PorteScene, ouvrirEnCercle } from "./accueil-rue.js";
+import { CarteDefi } from "./defi.js";
 
 const NOM_DUREE = { rapide: "Partie rapide", normale: "Partie normale", longue: "Partie longue" };
 const DUREES = [["rapide", "Rapide", "3 années"], ["normale", "Normale", "5 années"], ["longue", "Longue", "8 années"]];
@@ -137,7 +138,8 @@ export function Accueil({ joueur }) {
     return () => { arret(); document.removeEventListener("visibilitychange", auPremierPlan); };
   }, []);
   // l'accueil ne montre que les parties lancées (en ligne ou solo) ; les salles d'attente restent dans « toutes tes parties »
-  const actives = (parties || []).filter((p) => p.etat === "en_cours");
+  // (la partie du défi du jour a sa propre carte)
+  const actives = (parties || []).filter((p) => p.etat === "en_cours" && !p.reglages.defi);
   const enCours = actives.filter((p) => p.etat === "en_cours").sort((a, b) => ((b.resume && b.resume.aJouer) ? 1 : 0) - ((a.resume && a.resume.aJouer) ? 1 : 0));
   const cartes = () => html`<div class="modes">
     <button type="button" class="mode porte" style="background:#C8553D" onClick=${(e) => { jouer("choix"); ouvrirEnCercle(e, "#C8553D", () => ouvrir("ligne")); }}><${PorteScene} type="ligne" /><b>En ligne</b><span>Avec tes potes</span><span class="tags"><em>Privée</em><em>Classée</em></span></button>
@@ -148,6 +150,7 @@ export function Accueil({ joueur }) {
       <a class="hero-avatar" href="#/profil" aria-label="Mon profil"><${Avatar} joueur=${joueur} taille=${40} /></a></div>
     <main class=${"panneau" + (pret ? " av-pret" : " av-attend")}>
       ${invitations.map((inv) => html`<${Invitation} inv=${inv} retirer=${(c) => setInvitations(invitations.filter((x) => x.code !== c))} />`)}
+      <${CarteDefi} />
       ${!parties ? html`<${Squelette} n=${2} haut=${70} />`
         : enCours.length ? html`<h2 class="j2-t">Tes parties</h2>${enCours.slice(0, 2).map((p) => html`<${CarteEnCours} p=${p} />`)}
           ${actives.length > 2 && html`<a class="voir-tout" href="#/parties">Voir toutes tes parties (${actives.length})</a>`}`

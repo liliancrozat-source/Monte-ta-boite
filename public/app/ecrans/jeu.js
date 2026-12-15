@@ -11,6 +11,7 @@ import { Vitrine, RueLocaux, RueJoueurs, Quartier, Glyphe, kEuros, murDe, RueEnc
 import { Plan } from "./plan.js";
 import { dejaVu, marquerVu } from "../vus.js";
 import { DebutPartie4 } from "./debut4.js";
+import { BandeauDefi, SituationDefi, situationAMontrer, ClassementDefi } from "./defi.js";
 
 const NOM_K = { aises: "aisés", etudiants: "étudiants", familles: "familles", touristes: "touristes" };
 export const euros = (n) => (n < 0 ? "−" : "") + new Intl.NumberFormat("fr-FR").format(Math.abs(Math.round(n))).replace(/\s/g, " ") + " €";
@@ -106,6 +107,8 @@ export function useAgir(code) {
 
 export function Jeu({ code, partie, joueur }) {
   const jeu = partie.jeu;
+  // défi du jour : la situation de départ avant la première décision, et le classement du jour à la fin
+  const [situVue, setSituVue] = useState(false), [revoir, setRevoir] = useState(false);
   if (jeu && jeu.joueurs) nomsPartie = jeu.joueurs.map((j) => j.nom);
   const phase = jeu && jeu.phase;
   useEffect(() => {
@@ -129,7 +132,9 @@ export function Jeu({ code, partie, joueur }) {
   if (!jeu) return html`<div class="ecran"><main class="contenu"><div class="carte vide">Chargement de la partie…</div></main></div>`;
   codeCourant = code;
   const p = { code, jeu, joueur };
-  return html`<${BandeauArret} jeu=${jeu} />${ecranPhase(jeu, p)}${jeu.campagne && jeu.campagne.tuto && html`<${Tuto} phase=${jeu.phase} />`}${jeu.campagne && jeu.campagne.nouveau && jeu.phase === "annee" && html`<${Tuto} phase=${"nouveau-" + jeu.campagne.n} texte=${jeu.campagne.nouveau} />`}`;
+  if (jeu.defi && !situVue && situationAMontrer(jeu)) return html`<${SituationDefi} jeu=${jeu} suite=${() => setSituVue(true)} />`;
+  if (jeu.defi && jeu.phase === "fin" && !revoir) return html`<${ClassementDefi} jour=${jeu.defi.jour} res=${jeu.fin && jeu.fin.defi} revoir=${() => setRevoir(true)} />`;
+  return html`<${BandeauArret} jeu=${jeu} />${jeu.defi && html`<${BandeauDefi} jeu=${jeu} />`}${ecranPhase(jeu, p)}${jeu.campagne && jeu.campagne.tuto && html`<${Tuto} phase=${jeu.phase} />`}${jeu.campagne && jeu.campagne.nouveau && jeu.phase === "annee" && html`<${Tuto} phase=${"nouveau-" + jeu.campagne.n} texte=${jeu.campagne.nouveau} />`}`;
 }
 
 // ---------------- Tutoriel du niveau 1 de campagne : une bulle par étape, une seule fois ----------------
